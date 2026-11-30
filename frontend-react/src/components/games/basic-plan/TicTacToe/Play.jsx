@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import blueTeamImg from '../../../../assets/tictactoe/blueteam.png';
 import redTeamImg from '../../../../assets/tictactoe/redteam.png';
 import SvgEmoji from '../../../SvgEmoji';
+import soundManager from '../../../../services/soundManager';
 
 const WINNING_COMBOS = [
   [0, 1, 2], [3, 4, 5], [6, 7, 8], // Rows
@@ -67,6 +68,7 @@ export default function TicTacToePlay({ profiles = [], setupData = {}, onSelectW
     if (foundWinner) {
       setWinner(foundWinner);
       setWinningLine(foundLine);
+      soundManager.playDynamicSfx('tictactoe', 'line_win', 0.9);
 
       const winnerComp = foundWinner === 'blue' ? bluePlayer : redPlayer;
       if (onSelectWinner) {
@@ -78,10 +80,12 @@ export default function TicTacToePlay({ profiles = [], setupData = {}, onSelectW
     // Check Draw Condition
     if (newBoard.every(cell => cell !== null)) {
       setWinner('draw');
+      soundManager.playDynamicSfx('tictactoe', 'draw', 0.8);
       return;
     }
 
     // Next Player Turn
+    soundManager.playDynamicSfx('tictactoe', 'mark_place', 0.75);
     setCurrentTurn(prev => (prev === 'blue' ? 'red' : 'blue'));
   };
 

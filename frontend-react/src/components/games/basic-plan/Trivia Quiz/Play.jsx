@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import SvgEmoji from '../../../SvgEmoji';
+import soundManager from '../../../../services/soundManager';
 
 const DEFAULT_QUESTIONS = [
   { question: "What is the capital of France?", answer: "Paris" },
@@ -51,6 +52,7 @@ export default function TriviaQuizPlay({ profiles = [], setupData = {} }) {
   const handleNextQuestion = () => {
     if (questionNumber >= maxQuestions) {
       setIsRoundCompleted(true);
+      soundManager.playDynamicSfx('triviaquiz', 'round_complete', 0.9);
       return;
     }
 
@@ -70,6 +72,7 @@ export default function TriviaQuizPlay({ profiles = [], setupData = {} }) {
     setCurrentQuestion(chosen);
     setShowAnswer(false);
     setQuestionNumber(prev => prev + 1);
+    soundManager.playDynamicSfx('triviaquiz', 'question_next', 0.75);
   };
 
   const handleRestartRoundCycle = () => {
@@ -153,7 +156,10 @@ export default function TriviaQuizPlay({ profiles = [], setupData = {} }) {
             <div className="flex flex-wrap justify-center gap-4 z-10 pt-2 w-full">
               {!showAnswer && (
                 <button
-                  onClick={() => setShowAnswer(true)}
+                  onClick={() => {
+                    setShowAnswer(true);
+                    soundManager.playDynamicSfx('triviaquiz', 'answer_reveal', 0.85);
+                  }}
                   className="flex-1 max-w-xs bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 text-slate-950 font-black text-xs uppercase tracking-wider py-3.5 px-6 rounded-xl shadow-lg transition-all active:scale-95 cursor-pointer"
                 >
                   <SvgEmoji name="eye" className="mr-1.5" /> Show Answer

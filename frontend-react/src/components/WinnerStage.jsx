@@ -1,16 +1,27 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import SvgEmoji from './SvgEmoji';
-
-const DEFAULT_AVATAR = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%236366f1'%3E%3Cpath d='M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z'/%3E%3C/svg%3E";
+import soundManager from '../services/soundManager';
+import TrophyPodium3D from './three/TrophyPodium3D';
+import {
+  generateInitialsAvatarDataUrl,
+  resolveParticipantAvatar
+} from '../utils/avatarGenerator';
 
 export default function WinnerStage({ matchData, onNavigate }) {
+  useEffect(() => {
+    soundManager.playDynamicSfx('winner', 'champion_fanfare', 0.9);
+    return () => {
+      soundManager.stopAll();
+    };
+  }, []);
   const profiles = Array.isArray(matchData?.profiles) ? matchData.profiles : [];
   const scores = (matchData?.scores && typeof matchData.scores === 'object') ? matchData.scores : {};
   const gameMode = matchData?.gameMode || '1vs1';
 
-  // Sort competitors by score descending
-  const sortedCompetitors = [...profiles].map(p => ({
+  // Sort competitors by score descending while keeping original participant index for matte color consistency
+  const sortedCompetitors = profiles.map((p, origIdx) => ({
     ...p,
+    colorIndex: origIdx,
     score: scores[p?.id] || 0
   })).sort((a, b) => b.score - a.score);
 
@@ -22,47 +33,42 @@ export default function WinnerStage({ matchData, onNavigate }) {
   const primaryWinner = winners[0] || sortedCompetitors[0];
 
   return (
-    <div className="w-full max-w-5xl bg-[#141929] border border-amber-500/30 rounded-[2.5rem] p-6 md:p-12 shadow-[0_0_90px_rgba(245,158,11,0.25)] flex flex-col items-center animate-fadeIn text-slate-200 relative overflow-hidden">
-      
-      {/* BACKGROUND DECORATIVE GLOW */}
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-96 h-96 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-0 right-0 w-96 h-96 bg-purple-500/10 rounded-full blur-3xl pointer-events-none" />
+    <div className="w-full max-w-5xl gsc-panel border-amber-500/35 p-6 md:p-10 flex flex-col items-center animate-fadeIn text-gsc-text-primary relative overflow-hidden">
 
       {/* CELEBRATION HEADER */}
-      <div className="text-center mb-8 relative z-10">
-        <span className="text-xs font-black tracking-[0.3em] text-amber-400 uppercase bg-amber-500/10 px-4 py-1.5 rounded-full border border-amber-500/20 shadow-md inline-flex items-center gap-1.5">
-          <SvgEmoji name="crown" /> Grand Finale — Match Champion
+      <div className="text-center mb-8">
+        <span className="text-xs font-bold tracking-wider text-gsc-gold-text uppercase bg-amber-500/10 px-3.5 py-1.5 rounded-lg border border-amber-500/30 inline-flex items-center gap-1.5">
+          <SvgEmoji name="crown" size={14} /> Grand Finale · Match Champion
         </span>
-        <h2 className="text-3xl md:text-5xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-yellow-400 to-amber-500 mt-3 drop-shadow-[0_4px_12px_rgba(245,158,11,0.4)]">
-          {winners.length > 1 ? 'CO-CHAMPIONS OF THE ARENA!' : 'CHAMPION OF THE ARENA!'}
-        </h2>
-        <p className="text-xs text-slate-400 mt-1 uppercase tracking-widest font-bold">
+        <h1 className="text-3xl md:text-5xl font-extrabold text-gsc-gold-text mt-3 tracking-tight">
+          {winners.length > 1 ? 'Co-Champions of the Arena' : 'Champion of the Arena'}
+        </h1>
+        <p className="text-xs text-gsc-text-muted mt-1.5 uppercase tracking-wider font-mono font-semibold">
           Game Mode: {gameMode}
         </p>
       </div>
 
+      {/* 3D CHAMPIONSHIP TROPHY & BROADCAST PODIUM (Three.js + Spline-ready) */}
+      <TrophyPodium3D />
+
       {/* WINNER SPOTLIGHT */}
-      <div className="mb-10 flex flex-col items-center relative z-10">
-        <div className="relative group">
+      <div className="mb-10 flex flex-col items-center gsc-motion-reveal-blur">
+        <div className="relative">
           {/* CROWN BADGE */}
-          <div className="absolute -top-6 left-1/2 -translate-x-1/2 z-20 bg-gradient-to-r from-amber-500 to-yellow-400 text-slate-950 font-black text-xs px-4 py-1 rounded-full shadow-lg border border-yellow-200 uppercase tracking-wider flex items-center gap-1.5 animate-bounce">
-            <SvgEmoji name="crown" /> <span>{winners.length > 1 ? 'Co-Winner' : 'Winner'}</span>
+          <div className="gsc-spell-crown-pop absolute -top-4 left-1/2 z-20 bg-gsc-gold text-gsc-canvas font-extrabold text-xs px-3.5 py-1 rounded-full shadow-md border border-amber-200 uppercase tracking-wider inline-flex items-center gap-1.5 whitespace-nowrap">
+            <SvgEmoji name="crown" size={14} /> <span>{winners.length > 1 ? 'Co-Winner' : 'Winner'}</span>
           </div>
 
           {/* MAIN SPOTLIGHT CIRCLE */}
-          <div className="w-40 h-40 md:w-48 md:h-48 rounded-full p-1.5 bg-gradient-to-tr from-amber-600 via-yellow-300 to-amber-500 shadow-[0_0_60px_rgba(245,158,11,0.6)] flex items-center justify-center relative">
-            <div className="w-full h-full rounded-full bg-[#0d111c] border-4 border-amber-400 overflow-hidden flex items-center justify-center relative shadow-inner">
-              {primaryWinner?.avatar ? (
+          <div className="gsc-spell-shimmer w-40 h-40 md:w-44 md:h-44 rounded-full p-1 bg-gsc-gold shadow-xl shadow-amber-950/50 flex items-center justify-center">
+            <div className="w-full h-full rounded-full bg-gsc-canvas border-4 border-gsc-surface overflow-hidden flex items-center justify-center">
+              {primaryWinner && (
                 <img 
-                  src={primaryWinner.avatar} 
+                  src={resolveParticipantAvatar(primaryWinner, primaryWinner.name, primaryWinner.colorIndex ?? 0)} 
                   alt={primaryWinner.name} 
                   className="w-full h-full object-cover"
-                  onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = DEFAULT_AVATAR; }}
+                  onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = generateInitialsAvatarDataUrl(primaryWinner.name, primaryWinner.colorIndex ?? 0); }}
                 />
-              ) : (
-                <span className="text-6xl text-amber-400 font-bold flex items-center justify-center">
-                  <SvgEmoji name="user" />
-                </span>
               )}
             </div>
           </div>
@@ -70,14 +76,14 @@ export default function WinnerStage({ matchData, onNavigate }) {
 
         {/* WINNER NAME & SCORE */}
         <div className="text-center mt-5">
-          <h3 className="text-2xl md:text-4xl font-black text-slate-100 tracking-tight">
+          <h2 className="text-2xl md:text-4xl font-extrabold text-gsc-text-primary tracking-tight">
             {winners.length > 1 
               ? winners.map(w => w.name).join(' & ') 
               : (primaryWinner?.name || 'Winner')}
-          </h3>
-          <div className="inline-flex items-center gap-2 bg-gradient-to-r from-amber-500/20 to-yellow-500/20 border border-amber-500/40 px-5 py-2 rounded-2xl mt-3 shadow-lg">
-            <SvgEmoji name="trophy" className="text-xl" />
-            <span className="text-lg font-black text-amber-300 font-mono tracking-wider">
+          </h2>
+          <div className="inline-flex items-center gap-2 bg-amber-500/10 border border-amber-500/35 px-5 py-2 rounded-xl mt-3">
+            <SvgEmoji name="trophy" size={18} />
+            <span className="text-lg font-extrabold text-gsc-gold-text font-mono gsc-tabular">
               {topScore} POINTS
             </span>
           </div>
@@ -85,87 +91,84 @@ export default function WinnerStage({ matchData, onNavigate }) {
       </div>
 
       {/* FINAL STANDINGS LEADERBOARD */}
-      <div className="w-full mb-10 relative z-10">
-        <h4 className="text-xs font-black text-indigo-300 uppercase tracking-widest mb-4 text-center flex items-center justify-center gap-1.5">
-          <SvgEmoji name="chart" /> Final Match Standings & Leaderboard
-        </h4>
+      <section className="w-full mb-10" aria-label="Final standings">
+        <h3 className="text-xs font-bold text-gsc-text-secondary uppercase tracking-wider mb-4 text-center flex items-center justify-center gap-1.5">
+          <SvgEmoji name="chart" size={14} /> Final Match Standings &amp; Leaderboard
+        </h3>
 
-        <div className="space-y-3 max-w-2xl mx-auto">
+        <div className="space-y-2.5 max-w-2xl mx-auto">
           {sortedCompetitors.map((comp, idx) => {
             const rank = idx + 1;
             const isWinner = comp.score === topScore;
             
             let rankBadge = `${rank}th`;
-            let rankBg = 'bg-slate-800/60 border-slate-700 text-slate-400';
+            let rankBg = 'bg-gsc-surface border-gsc-border-subtle text-gsc-text-secondary';
 
             if (rank === 1) {
-              rankBadge = <span className="inline-flex items-center gap-1"><SvgEmoji name="medal-gold" /> 1st Place</span>;
-              rankBg = 'bg-amber-500/20 border-amber-500/40 text-amber-300 font-bold';
+              rankBadge = <span className="inline-flex items-center gap-1"><SvgEmoji name="medal-gold" size={14} /> 1st Place</span>;
+              rankBg = 'bg-amber-500/15 border-amber-500/40 text-gsc-gold-text font-bold';
             } else if (rank === 2) {
-              rankBadge = <span className="inline-flex items-center gap-1"><SvgEmoji name="medal-silver" /> 2nd Place</span>;
-              rankBg = 'bg-slate-400/20 border-slate-400/40 text-slate-200 font-bold';
+              rankBadge = <span className="inline-flex items-center gap-1"><SvgEmoji name="medal-silver" size={14} /> 2nd Place</span>;
+              rankBg = 'bg-slate-400/15 border-slate-400/35 text-gsc-text-primary font-bold';
             } else if (rank === 3) {
-              rankBadge = <span className="inline-flex items-center gap-1"><SvgEmoji name="medal-bronze" /> 3rd Place</span>;
-              rankBg = 'bg-amber-700/20 border-amber-700/40 text-amber-400 font-bold';
+              rankBadge = <span className="inline-flex items-center gap-1"><SvgEmoji name="medal-bronze" size={14} /> 3rd Place</span>;
+              rankBg = 'bg-amber-700/20 border-amber-600/40 text-amber-300 font-bold';
             }
 
             return (
               <div 
                 key={comp.id || idx}
-                className={`p-4 rounded-2xl border flex items-center justify-between gap-4 transition-all ${
+                style={{ animationDelay: `${idx * 75}ms` }}
+                className={`gsc-motion-stagger p-4 rounded-xl border flex items-center justify-between gap-4 ${
                   isWinner 
-                    ? 'bg-gradient-to-r from-[#1e1b30] to-[#171d33] border-amber-500/50 shadow-lg ring-1 ring-amber-500/30' 
-                    : 'bg-[#121624] border-slate-800/80'
+                    ? 'bg-gsc-elevated border-amber-500/45' 
+                    : 'bg-gsc-inset border-gsc-border-subtle'
                 }`}
               >
-                <div className="flex items-center gap-4">
-                  <span className={`text-xs px-3 py-1 rounded-xl uppercase tracking-wider border ${rankBg}`}>
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <span className={`text-xs px-3 py-1 rounded-lg font-mono gsc-tabular border whitespace-nowrap ${rankBg}`}>
                     {rankBadge}
                   </span>
 
-                  <div className="w-11 h-11 rounded-xl bg-[#0f121d] border border-slate-700 overflow-hidden flex items-center justify-center shrink-0">
-                    {comp.avatar ? (
-                      <img 
-                        src={comp.avatar} 
-                        alt={comp.name} 
-                        className="w-full h-full object-cover" 
-                        onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = DEFAULT_AVATAR; }}
-                      />
-                    ) : (
-                      <span className="text-base text-slate-500 font-bold flex items-center justify-center">
-                        <SvgEmoji name="user" />
-                      </span>
-                    )}
+                  <div className="w-11 h-11 rounded-lg bg-gsc-surface border border-gsc-border-subtle overflow-hidden flex items-center justify-center shrink-0">
+                    <img 
+                      src={resolveParticipantAvatar(comp, comp.name, comp.colorIndex ?? idx)} 
+                      alt={comp.name} 
+                      className="w-full h-full object-cover" 
+                      onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = generateInitialsAvatarDataUrl(comp.name, comp.colorIndex ?? idx); }}
+                    />
                   </div>
 
-                  <span className="text-sm font-bold text-slate-200">
+                  <span className="text-sm font-bold text-gsc-text-primary truncate">
                     {comp.name}
                   </span>
                 </div>
 
-                <span className="text-sm font-black font-mono text-amber-400 bg-amber-500/10 px-3.5 py-1.5 rounded-xl border border-amber-500/20">
+                <span className="text-sm font-extrabold font-mono gsc-tabular text-gsc-gold-text bg-amber-500/10 px-3.5 py-1.5 rounded-lg border border-amber-500/30 whitespace-nowrap">
                   {comp.score} pts
                 </span>
               </div>
             );
           })}
         </div>
-      </div>
+      </section>
 
       {/* ACTION BUTTONS */}
-      <div className="flex flex-wrap justify-center gap-4 relative z-10">
+      <div className="flex flex-wrap justify-center gap-3">
         <button
+          type="button"
           onClick={() => onNavigate('settings')}
-          className="bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs uppercase tracking-wider px-6 py-3.5 rounded-2xl transition-all shadow-lg flex items-center gap-2 cursor-pointer"
+          className="gsc-btn-primary px-6 py-3"
         >
-          <SvgEmoji name="refresh" /> Play Again / Configure Match
+          <SvgEmoji name="refresh" size={16} /> Play Again / Configure Match
         </button>
         
         <button
+          type="button"
           onClick={() => onNavigate('home')}
-          className="bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs uppercase tracking-wider px-6 py-3.5 rounded-2xl transition-all border border-slate-700 flex items-center gap-2 cursor-pointer"
+          className="gsc-btn-secondary px-6 py-3"
         >
-          <SvgEmoji name="home" /> Return to Home
+          <SvgEmoji name="home" size={16} /> Main Menu
         </button>
       </div>
 

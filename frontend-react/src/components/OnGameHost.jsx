@@ -1,8 +1,11 @@
 import React, { useState } from 'react';
 import SvgEmoji from './SvgEmoji';
 import { gamesRegistry } from './games/gamesRegistry';
-
-const DEFAULT_AVATAR = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%236366f1'%3E%3Cpath d='M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z'/%3E%3C/svg%3E";
+import {
+  generateInitialsAvatarDataUrl,
+  isCustomAvatar,
+  resolveParticipantAvatar
+} from '../utils/avatarGenerator';
 
 export default function OnGameHost({ selectedGames = [], gameMode = '1vs1', initialPlayers = {}, scorePresets, onNavigate }) {
   const [activeStepIndex, setActiveStepIndex] = useState(0);
@@ -12,33 +15,52 @@ export default function OnGameHost({ selectedGames = [], gameMode = '1vs1', init
   // --- STATE 1: PARTICIPANT PROFILES ---
   const [profiles, setProfiles] = useState(() => {
     if (initialPlayers?.profiles && Array.isArray(initialPlayers.profiles) && initialPlayers.profiles.length > 0) {
-      return initialPlayers.profiles.map((p, idx) => ({
-        id: p.id || `p_${idx + 1}`,
-        name: p.name || `Participant ${idx + 1}`,
-        avatar: p.avatar || DEFAULT_AVATAR
-      }));
+      return initialPlayers.profiles.map((p, idx) => {
+        const name = p.name || `Participant ${idx + 1}`;
+        const custom = isCustomAvatar(p.customAvatar || p.avatar) ? (p.customAvatar || p.avatar) : null;
+        return {
+          id: p.id || `p_${idx + 1}`,
+          name,
+          customAvatar: custom,
+          avatar: custom || generateInitialsAvatarDataUrl(name, idx)
+        };
+      });
     }
 
     if (gameMode === '1vs1') {
+      const p1Name = initialPlayers?.player1 || 'Player 1';
+      const p2Name = initialPlayers?.player2 || 'Player 2';
+      const p1Custom = isCustomAvatar(initialPlayers?.player1Avatar) ? initialPlayers.player1Avatar : null;
+      const p2Custom = isCustomAvatar(initialPlayers?.player2Avatar) ? initialPlayers.player2Avatar : null;
       return [
-        { id: 'p1', name: initialPlayers?.player1 || 'Player 1', avatar: initialPlayers?.player1Avatar || DEFAULT_AVATAR },
-        { id: 'p2', name: initialPlayers?.player2 || 'Player 2', avatar: initialPlayers?.player2Avatar || DEFAULT_AVATAR }
+        { id: 'p1', name: p1Name, customAvatar: p1Custom, avatar: p1Custom || generateInitialsAvatarDataUrl(p1Name, 0) },
+        { id: 'p2', name: p2Name, customAvatar: p2Custom, avatar: p2Custom || generateInitialsAvatarDataUrl(p2Name, 1) }
       ];
     } else if (gameMode === 'team') {
       const tCount = Math.min(4, Math.max(2, initialPlayers?.teamCount || (initialPlayers?.teams ? initialPlayers.teams.filter(Boolean).length : 2)));
       const defaultTeamNames = ['Team Red', 'Team Blue', 'Team Green', 'Team Gold'];
-      return Array.from({ length: tCount }).map((_, idx) => ({
-        id: `t${idx + 1}`,
-        name: initialPlayers?.teams?.[idx] || (idx === 0 ? initialPlayers?.team1 : idx === 1 ? initialPlayers?.team2 : null) || defaultTeamNames[idx % defaultTeamNames.length],
-        avatar: initialPlayers?.teamAvatars?.[idx] || DEFAULT_AVATAR
-      }));
+      return Array.from({ length: tCount }).map((_, idx) => {
+        const tName = initialPlayers?.teams?.[idx] || (idx === 0 ? initialPlayers?.team1 : idx === 1 ? initialPlayers?.team2 : null) || defaultTeamNames[idx % defaultTeamNames.length];
+        const tCustom = isCustomAvatar(initialPlayers?.teamAvatars?.[idx]) ? initialPlayers.teamAvatars[idx] : null;
+        return {
+          id: `t${idx + 1}`,
+          name: tName,
+          customAvatar: tCustom,
+          avatar: tCustom || generateInitialsAvatarDataUrl(tName, idx)
+        };
+      });
     } else {
       const count = Math.min(8, Math.max(3, initialPlayers?.ffaPlayerCount || 3));
-      return Array.from({ length: count }).map((_, idx) => ({
-        id: `ffa_${idx}`,
-        name: initialPlayers?.ffaPlayers?.[idx] || `Player ${idx + 1}`,
-        avatar: initialPlayers?.ffaAvatars?.[idx] || DEFAULT_AVATAR
-      }));
+      return Array.from({ length: count }).map((_, idx) => {
+        const fName = initialPlayers?.ffaPlayers?.[idx] || `Player ${idx + 1}`;
+        const fCustom = isCustomAvatar(initialPlayers?.ffaAvatars?.[idx]) ? initialPlayers.ffaAvatars[idx] : null;
+        return {
+          id: `ffa_${idx}`,
+          name: fName,
+          customAvatar: fCustom,
+          avatar: fCustom || generateInitialsAvatarDataUrl(fName, idx)
+        };
+      });
     }
   });
 
@@ -61,7 +83,15 @@ export default function OnGameHost({ selectedGames = [], gameMode = '1vs1', init
 
   // --- PROFILE HANDLERS ---
   const handleProfileNameChange = (id, newName) => {
-    setProfiles(profiles.map(p => p.id === id ? { ...p, name: newName } : p));
+    setProfiles(prev => prev.map((p, idx) => {
+      if (p.id !== id) return p;
+      const custom = isCustomAvatar(p.customAvatar) ? p.customAvatar : null;
+      return {
+        ...p,
+        name: newName,
+        avatar: custom || generateInitialsAvatarDataUrl(newName, idx)
+      };
+    }));
   };
 
   const handleAvatarChange = (id, e) => {
@@ -102,14 +132,14 @@ export default function OnGameHost({ selectedGames = [], gameMode = '1vs1', init
           ctx.drawImage(img, 0, 0, width, height);
 
           const optimizedDataUrl = canvas.toDataURL('image/jpeg', 0.88);
-          setProfiles(prev => prev.map(p => p.id === id ? { ...p, avatar: optimizedDataUrl } : p));
+          setProfiles(prev => prev.map(p => p.id === id ? { ...p, customAvatar: optimizedDataUrl, avatar: optimizedDataUrl } : p));
         } catch {
           // If canvas export fails, fall back to safe raw data URL
-          setProfiles(prev => prev.map(p => p.id === id ? { ...p, avatar: rawDataUrl } : p));
+          setProfiles(prev => prev.map(p => p.id === id ? { ...p, customAvatar: rawDataUrl, avatar: rawDataUrl } : p));
         }
       };
       img.onerror = () => {
-        setProfiles(prev => prev.map(p => p.id === id ? { ...p, avatar: rawDataUrl } : p));
+        setProfiles(prev => prev.map(p => p.id === id ? { ...p, customAvatar: rawDataUrl, avatar: rawDataUrl } : p));
       };
       img.src = rawDataUrl;
     };
@@ -123,7 +153,11 @@ export default function OnGameHost({ selectedGames = [], gameMode = '1vs1', init
   const handleRemoveAvatar = (id, e) => {
     e.stopPropagation();
     e.preventDefault();
-    setProfiles(prev => prev.map(p => p.id === id ? { ...p, avatar: DEFAULT_AVATAR } : p));
+    setProfiles(prev => prev.map((p, idx) => p.id === id ? {
+      ...p,
+      customAvatar: null,
+      avatar: generateInitialsAvatarDataUrl(p.name, idx)
+    } : p));
   };
 
   // --- CLIENT VALIDATION RULES ---
@@ -284,9 +318,9 @@ export default function OnGameHost({ selectedGames = [], gameMode = '1vs1', init
 
   // --- FINAL ACTION: CONFIRM AND TRANSITION TO ARENA ---
   const handleSaveAllJson = async () => {
-    const sanitizedProfiles = profiles.map(p => ({
+    const sanitizedProfiles = profiles.map((p, idx) => ({
       ...p,
-      avatar: p.avatar || DEFAULT_AVATAR
+      avatar: resolveParticipantAvatar(p, p.name, idx)
     }));
 
     const masterPackage = {
@@ -351,26 +385,25 @@ export default function OnGameHost({ selectedGames = [], gameMode = '1vs1', init
   };
 
   return (
-    <div className="w-full max-w-5xl bg-[#141929] border border-slate-800/60 rounded-[2.5rem] p-6 md:p-10 shadow-[0_30px_70px_-15px_rgba(0,0,0,0.8)] flex flex-col animate-fadeIn text-slate-200">
+    <div className="w-full max-w-5xl gsc-panel p-6 md:p-8 flex flex-col animate-fadeIn text-gsc-text-primary">
       
       {/* HEADER */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4 border-b border-slate-800/60 pb-6">
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4 border-b border-gsc-border-subtle pb-5">
         <div>
-          <span className="text-[10px] font-black tracking-widest text-emerald-400 uppercase bg-emerald-500/10 px-2.5 py-1 rounded-md border border-emerald-500/20">
-            Setup Wizard
-          </span>
-          <h2 className="text-2xl md:text-3xl font-black tracking-tight mt-2">Match Preparation</h2>
+          <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-gsc-text-primary">Match Preparation</h1>
+          <p className="text-sm text-gsc-text-secondary mt-1">Configure participant profiles and review each selected mini-game before entering the arena.</p>
         </div>
         <button 
+          type="button"
           onClick={() => onNavigate('settings')}
-          className="text-xs font-bold text-slate-400 hover:text-rose-400 flex items-center gap-1.5 uppercase tracking-wider transition-colors bg-slate-800/40 px-4 py-2 rounded-xl border border-slate-800 cursor-pointer"
+          className="gsc-btn-secondary py-2 px-3.5 text-xs"
         >
-          <SvgEmoji name="close" /> Exit to Settings
+          <SvgEmoji name="close" size={14} /> Exit to Settings
         </button>
       </div>
 
       {/* STEP PROGRESS WIZARD NAVIGATION */}
-      <div className="flex flex-wrap gap-2 mb-6 bg-[#0b0e17] p-2 rounded-2xl border border-slate-900">
+      <div className="flex flex-wrap gap-2 mb-6 gsc-inset p-2">
         {steps.map((step, idx) => {
           const isCurrent = activeStepIndex === idx;
           const isCompleted = completedSteps.has(idx);
@@ -378,21 +411,22 @@ export default function OnGameHost({ selectedGames = [], gameMode = '1vs1', init
 
           return (
             <button
+              type="button"
               key={idx}
               onClick={() => handleStepClick(idx)}
               disabled={!isAccessible}
-              className={`py-2.5 px-4 text-xs font-black uppercase tracking-wider rounded-xl transition-all flex items-center gap-2 cursor-pointer ${
+              className={`py-2 px-3.5 text-xs font-bold rounded-lg transition-all duration-150 ease-gsc-out flex items-center gap-2 cursor-pointer ${
                 isCurrent 
-                  ? 'bg-indigo-600 text-white shadow-md ring-2 ring-indigo-400/40' 
+                  ? 'bg-gsc-accent text-white shadow-sm' 
                   : isCompleted 
-                    ? 'bg-slate-800/80 text-emerald-400 border border-emerald-500/30 hover:bg-slate-800' 
+                    ? 'bg-gsc-elevated text-gsc-success-text border border-emerald-500/30 hover:border-emerald-400/50' 
                     : isAccessible
-                      ? 'text-slate-300 hover:bg-slate-800/40'
-                      : 'text-slate-600 opacity-40 cursor-not-allowed'
+                      ? 'text-gsc-text-secondary hover:text-gsc-text-primary hover:bg-gsc-elevated/60'
+                      : 'text-gsc-text-muted opacity-40 cursor-not-allowed'
               }`}
             >
-              <span>{isCompleted ? <SvgEmoji name="check" /> : `${idx + 1}.`}</span>
-              <SvgEmoji name={step.icon} />
+              <span className="font-mono gsc-tabular">{isCompleted ? <SvgEmoji name="check" size={14} /> : `${idx + 1}.`}</span>
+              <SvgEmoji name={step.icon} size={14} />
               <span>{step.title}</span>
             </button>
           );
@@ -401,13 +435,13 @@ export default function OnGameHost({ selectedGames = [], gameMode = '1vs1', init
 
       {/* VALIDATION ERROR ALERT */}
       {validationError && (
-        <div className="mb-6 p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs font-bold flex justify-between items-center animate-fadeIn">
+        <div role="alert" className="mb-6 p-4 rounded-xl bg-rose-950/60 border border-rose-500/40 text-rose-200 text-sm font-semibold flex justify-between items-center animate-fadeIn">
           <span className="flex items-center gap-2">
-            <SvgEmoji name="warning" />
+            <SvgEmoji name="warning" size={16} />
             <span className="whitespace-pre-line">{validationError}</span>
           </span>
-          <button onClick={() => setValidationError('')} className="text-rose-300 hover:text-white font-black text-sm ml-4 cursor-pointer flex items-center">
-            <SvgEmoji name="close" />
+          <button type="button" onClick={() => setValidationError('')} aria-label="Dismiss error" className="text-rose-200 hover:text-white font-bold text-sm ml-4 cursor-pointer flex items-center">
+            <SvgEmoji name="close" size={16} />
           </button>
         </div>
       )}
@@ -418,67 +452,72 @@ export default function OnGameHost({ selectedGames = [], gameMode = '1vs1', init
         {/* STEP 0: PROFILES SETUP */}
         {activeStepIndex === 0 && (
           <div className="space-y-6 animate-fadeIn">
-            <div className="bg-[#1b2238] p-6 rounded-2xl border border-slate-800">
-              <h3 className="text-sm font-black text-indigo-300 uppercase tracking-widest mb-2">Step 1: Players & Teams</h3>
-              <p className="text-slate-400 text-xs mb-6">Choose a name and an avatar for each participant before entering the arena.</p>
+            <div className="gsc-card p-6">
+              <h2 className="text-base font-bold text-gsc-text-primary mb-1">Step 1: Players &amp; Teams</h2>
+              <p className="text-gsc-text-secondary text-sm mb-6">Choose a name and an optional photo for each participant. If no photo is uploaded, an initials badge is generated automatically.</p>
               
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-                {profiles.map((profile) => (
-                  <div key={profile.id} className="bg-[#121624] p-4 rounded-xl border border-slate-800/80 flex items-center gap-4">
-                    <div className="relative group/avatar">
-                      <label className="w-16 h-16 shrink-0 rounded-xl bg-[#0f121d] border-2 border-dashed border-slate-700 hover:border-indigo-500 transition-colors flex flex-col items-center justify-center cursor-pointer overflow-hidden relative" title="Click to choose a photo or avatar">
-                        {profile.avatar && profile.avatar !== DEFAULT_AVATAR ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                {profiles.map((profile, idx) => {
+                  const hasCustom = isCustomAvatar(profile.customAvatar || profile.avatar);
+                  const avatarSrc = resolveParticipantAvatar(profile, profile.name, idx);
+                  return (
+                    <div key={profile.id} className="gsc-inset p-4 flex items-center gap-4">
+                      <div className="relative group/avatar">
+                        <label className="w-16 h-16 shrink-0 rounded-xl bg-gsc-surface border border-dashed border-gsc-border-strong hover:border-gsc-accent-text transition-colors flex flex-col items-center justify-center cursor-pointer overflow-hidden relative" title="Click to choose an optional photo">
                           <img
-                            src={profile.avatar}
-                            alt="Avatar"
+                            src={avatarSrc}
+                            alt={profile.name || 'Avatar'}
                             className="w-full h-full object-cover"
                             onError={(e) => {
                               e.currentTarget.onerror = null;
-                              e.currentTarget.src = DEFAULT_AVATAR;
+                              e.currentTarget.src = generateInitialsAvatarDataUrl(profile.name, idx);
                             }}
                           />
-                        ) : (
-                          <span className="text-xl text-slate-500 group-hover/avatar:text-indigo-400 font-bold">+</span>
+                          <div className="absolute inset-0 bg-black/50 opacity-0 group-hover/avatar:opacity-100 transition-opacity flex items-center justify-center">
+                            <span className="text-lg text-white font-bold">+</span>
+                          </div>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={(e) => handleAvatarChange(profile.id, e)}
+                            className="hidden"
+                          />
+                        </label>
+                        {hasCustom && (
+                          <button
+                            type="button"
+                            onClick={(e) => handleRemoveAvatar(profile.id, e)}
+                            className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-gsc-danger hover:bg-rose-500 text-white text-xs font-bold flex items-center justify-center shadow cursor-pointer transition-colors"
+                            title="Remove custom photo"
+                            aria-label={`Remove photo for ${profile.name}`}
+                          >
+                            ✕
+                          </button>
                         )}
-                        <input
-                          type="file"
-                          accept="image/*"
-                          onChange={(e) => handleAvatarChange(profile.id, e)}
-                          className="hidden"
-                        />
-                      </label>
-                      {profile.avatar && profile.avatar !== DEFAULT_AVATAR && (
-                        <button
-                          type="button"
-                          onClick={(e) => handleRemoveAvatar(profile.id, e)}
-                          className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center shadow cursor-pointer transition-all"
-                          title="Remove custom photo"
-                        >
-                          ✕
-                        </button>
-                      )}
-                    </div>
+                      </div>
 
-                    <div className="flex-1">
-                      <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Participant: {profile.id}</label>
-                      <input 
-                        type="text" 
-                        value={profile.name} 
-                        onChange={(e) => handleProfileNameChange(profile.id, e.target.value)}
-                        className="w-full bg-[#0f121d] border border-slate-800 rounded-lg px-3 py-2 text-sm font-semibold focus:outline-none focus:border-indigo-500 text-slate-200"
-                        placeholder="Enter name..."
-                      />
+                      <div className="flex-1 min-w-0">
+                        <label className="block text-xs font-semibold text-gsc-text-muted mb-1.5 font-mono gsc-tabular">Participant {idx + 1}</label>
+                        <input 
+                          type="text" 
+                          value={profile.name} 
+                          onChange={(e) => handleProfileNameChange(profile.id, e.target.value)}
+                          className="gsc-input"
+                          placeholder="Enter name…"
+                        />
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
 
-              <div className="border-t border-slate-800 pt-4 flex justify-end">
+              <div className="border-t border-gsc-border-subtle pt-4 flex justify-end">
                 <button
+                  type="button"
                   onClick={handleSaveProfilesStep}
-                  className="bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-3 px-6 rounded-xl text-xs uppercase tracking-wider transition-colors shadow-lg flex items-center gap-2 cursor-pointer"
+                  className="gsc-btn-primary"
                 >
-                  Save Participants & Continue →
+                  Save Participants &amp; Continue →
                 </button>
               </div>
             </div>
@@ -494,12 +533,14 @@ export default function OnGameHost({ selectedGames = [], gameMode = '1vs1', init
 
           return (
             <div key={game.name} className="space-y-6 animate-fadeIn">
-              <div className="bg-[#1b2238] p-6 rounded-2xl border border-slate-800 space-y-6">
-                <div className="flex justify-between items-center border-b border-slate-800 pb-3">
-                  <h3 className="text-sm font-black text-purple-300 uppercase tracking-widest">
+              <div className="gsc-card p-6 space-y-6">
+                <div className="flex justify-between items-center border-b border-gsc-border-subtle pb-3">
+                  <h2 className="text-base font-bold text-gsc-text-primary">
                     Step {stepIdx + 1}: {game.name} Settings
-                  </h3>
-                  <span className="text-xs text-slate-400">Game {gameIdx + 1} of {selectedGames.length}</span>
+                  </h2>
+                  <span className="text-xs font-semibold font-mono gsc-tabular text-gsc-text-secondary bg-gsc-inset px-3 py-1 rounded-lg border border-gsc-border-subtle">
+                    Game {gameIdx + 1} of {selectedGames.length}
+                  </span>
                 </div>
 
                 {GameSetupComponent ? (
@@ -515,21 +556,23 @@ export default function OnGameHost({ selectedGames = [], gameMode = '1vs1', init
                     players={profiles}
                   />
                 ) : (
-                  <div className="p-4 text-slate-400 text-xs">No settings panel found for {game.name}.</div>
+                  <div className="p-4 text-gsc-text-secondary text-sm">No settings panel found for {game.name}.</div>
                 )}
 
-                <div className="border-t border-slate-800 pt-4 flex justify-between items-center">
+                <div className="border-t border-gsc-border-subtle pt-4 flex justify-between items-center">
                   <button
+                    type="button"
                     onClick={() => setActiveStepIndex(stepIdx - 1)}
-                    className="text-xs font-bold text-slate-400 hover:text-slate-200 uppercase tracking-wider cursor-pointer"
+                    className="gsc-btn-secondary py-2 px-4 text-xs"
                   >
                     ← Back
                   </button>
                   <button
+                    type="button"
                     onClick={() => handleSaveGameStep(gameIdx)}
-                    className="bg-purple-600 hover:bg-purple-500 text-white font-bold py-3 px-6 rounded-xl text-xs uppercase tracking-wider transition-colors shadow-lg flex items-center gap-2 cursor-pointer"
+                    className="gsc-btn-primary"
                   >
-                    Save & Confirm {game.name} →
+                    Save &amp; Confirm {game.name} →
                   </button>
                 </div>
               </div>
@@ -540,31 +583,33 @@ export default function OnGameHost({ selectedGames = [], gameMode = '1vs1', init
         {/* FINAL STEP: SUMMARY AND ARENA LAUNCH */}
         {activeStepIndex === steps.length - 1 && (
           <div className="space-y-6 animate-fadeIn">
-            <div className="bg-[#1b2238] p-6 rounded-2xl border border-slate-800 text-center max-w-2xl mx-auto my-4">
-              <div className="text-4xl mb-4 flex items-center justify-center"><SvgEmoji name="rocket" size={48} /></div>
-              <h3 className="text-xl font-black text-emerald-400 uppercase tracking-wide">All Set for the Big Match!</h3>
-              <p className="text-slate-400 text-xs mt-2 leading-relaxed">
-                All participants and games have been configured successfully. Click below to launch the match in the main arena.
+            <div className="gsc-card p-6 md:p-8 text-center max-w-2xl mx-auto my-4">
+              <div className="mb-4 flex items-center justify-center"><SvgEmoji name="rocket" size={44} /></div>
+              <h2 className="text-2xl font-extrabold text-gsc-text-primary">All Set for the Big Match</h2>
+              <p className="text-gsc-text-secondary text-sm mt-2 leading-relaxed max-w-prose mx-auto">
+                All participants and games have been configured successfully. Launch the live arena when you are ready.
               </p>
 
-              <div className="my-6 border-t border-b border-slate-800 py-4 text-left space-y-2 text-xs">
-                <div className="flex justify-between"><span className="text-slate-500 font-bold">Game Mode:</span> <span className="font-mono uppercase">{gameMode}</span></div>
-                <div className="flex justify-between"><span className="text-slate-500 font-bold">Participants Ready:</span> <span>{profiles.length}</span></div>
-                <div className="flex justify-between"><span className="text-slate-500 font-bold">Selected Minigames:</span> <span className="text-purple-400 font-bold">{selectedGames.length}</span></div>
+              <div className="my-6 border-t border-b border-gsc-border-subtle py-4 text-left space-y-2.5 text-sm">
+                <div className="flex justify-between"><span className="text-gsc-text-muted font-medium">Game Mode</span> <span className="font-mono font-bold uppercase text-gsc-text-primary">{gameMode}</span></div>
+                <div className="flex justify-between"><span className="text-gsc-text-muted font-medium">Participants Ready</span> <span className="font-mono font-bold gsc-tabular text-gsc-text-primary">{profiles.length}</span></div>
+                <div className="flex justify-between"><span className="text-gsc-text-muted font-medium">Selected Mini-Games</span> <span className="font-mono font-bold gsc-tabular text-gsc-accent-text">{selectedGames.length}</span></div>
               </div>
 
-              <div className="flex justify-between items-center pt-2">
+              <div className="flex justify-between items-center pt-2 gap-3">
                 <button
+                  type="button"
                   onClick={() => setActiveStepIndex(steps.length - 2)}
-                  className="text-xs font-bold text-slate-400 hover:text-slate-200 uppercase tracking-wider cursor-pointer"
+                  className="gsc-btn-secondary py-2.5 px-4 text-xs"
                 >
                   ← Back to Edit
                 </button>
                 <button
+                  type="button"
                   onClick={handleSaveAllJson}
-                  className="bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-black text-sm py-4 px-8 rounded-xl shadow-lg transform active:scale-[0.99] transition-all uppercase tracking-wider cursor-pointer"
+                  className="gsc-btn-primary py-3.5 px-7 text-base"
                 >
-                  Enter Arena & Play!
+                  Enter Arena &amp; Play
                 </button>
               </div>
             </div>

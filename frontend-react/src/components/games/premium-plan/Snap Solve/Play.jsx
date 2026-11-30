@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import SvgEmoji from '../../../SvgEmoji';
+import soundManager from '../../../../services/soundManager';
 
 const DEFAULT_POOL = [
   "https://images.unsplash.com/photo-1546182990-dffeafbe841d?auto=format&fit=crop&w=1000&q=80",
@@ -90,17 +91,20 @@ export default function SnapSolvePlay({ profiles = [], setupData = {} }) {
     setDifficulty(0); // Start at Maximum difficulty
     setImageLoaded(false);
     setIsWaiting(false);
+    soundManager.playDynamicSfx('snapsolve', 'start_game', 0.85);
   };
 
   // Phase 3 & 4: Continue Guessing -> Reduce difficulty (0 -> 1 -> 2 -> 3)
   const handleContinueGuessing = () => {
     if (difficulty < 3) {
       setDifficulty((prev) => prev + 1);
+      soundManager.playDynamicSfx('snapsolve', 'next_filter', 0.8);
     }
   };
 
   // Phase 6: Next Image
   const handleNextImage = () => {
+    soundManager.playDynamicSfx('snapsolve', 'next_image', 0.8);
     if (roundNumber >= totalMatchRounds) {
       setIsMatchFinished(true);
       setIsWaiting(false);

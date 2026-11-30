@@ -332,7 +332,13 @@ export default function RapidRhythmPlay({ profiles = [], setupData = {}, onSelec
 
             {/* RULE 1 BUTTON: REVEAL / HIDE ANSWER AT ANY MOMENT */}
             <button
-              onClick={() => setIsAnswerRevealed(prev => !prev)}
+              onClick={() => {
+                const nextRevealed = !isAnswerRevealed;
+                setIsAnswerRevealed(nextRevealed);
+                if (nextRevealed && soundManager.playDynamicSfx('rapidrhythm', 'reveal_answer', 0.9)) {
+                  setIsPlaying(false);
+                }
+              }}
               className={`z-10 px-6 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider transition-all cursor-pointer flex items-center gap-2 border ${
                 isAnswerRevealed
                   ? 'bg-emerald-600/30 hover:bg-emerald-600/50 text-emerald-300 border-emerald-500/40'

@@ -11,6 +11,7 @@ import digit7 from '../../../../assets/guessthecharacter/digits/7.png';
 import digit8 from '../../../../assets/guessthecharacter/digits/8.png';
 import digit9 from '../../../../assets/guessthecharacter/digits/9.png';
 import SvgEmoji from '../../../SvgEmoji';
+import soundManager from '../../../../services/soundManager';
 
 const DIGIT_IMGS = [digit0, digit1, digit2, digit3, digit4, digit5, digit6, digit7, digit8, digit9];
 
@@ -88,6 +89,7 @@ export default function GuessCharacterPlay({ profiles = [], setupData = {}, onSe
           if (prev <= 1) {
             clearInterval(timerIntervalRef.current);
             setIsTimerRunning(false);
+            soundManager.playDynamicSfx('guessthecharacter', 'time_over', 0.9);
             return 0; // Rule 3: Timer stops at 0, image remains on screen
           }
           return prev - 1;
@@ -107,6 +109,7 @@ export default function GuessCharacterPlay({ profiles = [], setupData = {}, onSe
     setIsRoundActive(true);
     setImageLoaded(false);
     setTimeRemaining(timerInitialDuration);
+    soundManager.playDynamicSfx('guessthecharacter', 'start_game', 0.85);
     if (enableTimer) {
       setIsTimerRunning(true);
     }
@@ -119,6 +122,7 @@ export default function GuessCharacterPlay({ profiles = [], setupData = {}, onSe
       setIsMatchFinished(true);
       setIsRoundActive(false);
       setIsTimerRunning(false);
+      soundManager.playDynamicSfx('guessthecharacter', 'round_end', 0.9);
       return;
     }
 
@@ -138,6 +142,7 @@ export default function GuessCharacterPlay({ profiles = [], setupData = {}, onSe
     setCurrentImage(chosen);
     setImageLoaded(false);
     setRoundNumber((prev) => prev + 1);
+    soundManager.playDynamicSfx('guessthecharacter', 'next_image', 0.8);
 
     // Reset timer & start counting down for next image
     setTimeRemaining(timerInitialDuration);

@@ -20,66 +20,72 @@ export default function LegalModal({ isOpen, onClose, initialTab = 'privacy' }) 
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 backdrop-blur-md p-4 animate-fadeIn">
-      <div className="w-full max-w-3xl bg-[#141929] border border-slate-700/60 rounded-3xl p-6 md:p-8 shadow-[0_20px_60px_rgba(0,0,0,0.8)] text-slate-200 relative max-h-[90vh] flex flex-col">
+    <div role="dialog" aria-modal="true" aria-labelledby="legal-modal-title" className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-fadeIn">
+      <div className="w-full max-w-3xl gsc-panel border-gsc-border-strong p-6 md:p-8 text-gsc-text-primary relative max-h-[90vh] flex flex-col">
         
         {/* CLOSE BUTTON */}
         <button
+          type="button"
           onClick={onClose}
-          className="absolute top-4 right-4 text-slate-400 hover:text-white bg-slate-800/80 hover:bg-slate-700 w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm transition-all cursor-pointer"
+          className="absolute top-4 right-4 text-gsc-text-secondary hover:text-gsc-text-primary bg-gsc-elevated hover:bg-gsc-inset border border-gsc-border-subtle w-8 h-8 rounded-lg flex items-center justify-center font-bold text-sm transition-colors cursor-pointer"
           title="Close window"
+          aria-label="Close window"
         >
           ✕
         </button>
 
         {/* HEADER */}
-        <div className="mb-4 pr-8">
-          <h2 className="text-xl md:text-2xl font-black text-white flex items-center gap-2">
-            <SvgEmoji name="star" /> Information, Contact & Policies
+        <div className="mb-4 pr-10">
+          <h2 id="legal-modal-title" className="text-xl md:text-2xl font-extrabold text-gsc-text-primary flex items-center gap-2">
+            <SvgEmoji name="star" size={20} /> Information, Contact &amp; Policies
           </h2>
-          <p className="text-xs text-slate-400 mt-1">
+          <p className="text-sm text-gsc-text-secondary mt-1">
             Data protection, offline licensing, contact channels, and terms of service for Game Show Center.
           </p>
         </div>
 
         {/* TABS */}
-        <div className="flex border-b border-slate-800 mb-6 gap-2 overflow-x-auto pb-1">
+        <div className="flex border-b border-gsc-border-subtle mb-5 gap-2 overflow-x-auto pb-1">
           <button
+            type="button"
             onClick={() => setActiveTab('contact')}
-            className={`py-2 px-4 text-xs font-black uppercase tracking-wider border-b-2 transition-all cursor-pointer whitespace-nowrap ${
+            className={`py-2 px-4 text-xs font-bold uppercase tracking-wider border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
               activeTab === 'contact'
-                ? 'border-emerald-500 text-emerald-400 bg-emerald-500/10 rounded-t-lg'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
+                ? 'border-emerald-400 text-gsc-success-text bg-emerald-500/10 rounded-t-lg'
+                : 'border-transparent text-gsc-text-muted hover:text-gsc-text-primary'
             }`}
           >
             Contact Us
           </button>
           <button
+            type="button"
             onClick={() => setActiveTab('privacy')}
-            className={`py-2 px-4 text-xs font-black uppercase tracking-wider border-b-2 transition-all cursor-pointer whitespace-nowrap ${
+            className={`py-2 px-4 text-xs font-bold uppercase tracking-wider border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
               activeTab === 'privacy'
-                ? 'border-indigo-500 text-indigo-400 bg-indigo-500/10 rounded-t-lg'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
+                ? 'border-indigo-400 text-gsc-accent-text bg-indigo-500/10 rounded-t-lg'
+                : 'border-transparent text-gsc-text-muted hover:text-gsc-text-primary'
             }`}
           >
             Privacy Policy
           </button>
           <button
+            type="button"
             onClick={() => setActiveTab('terms')}
-            className={`py-2 px-4 text-xs font-black uppercase tracking-wider border-b-2 transition-all cursor-pointer whitespace-nowrap ${
+            className={`py-2 px-4 text-xs font-bold uppercase tracking-wider border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
               activeTab === 'terms'
-                ? 'border-purple-500 text-purple-400 bg-purple-500/10 rounded-t-lg'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
+                ? 'border-amber-400 text-gsc-gold-text bg-amber-500/10 rounded-t-lg'
+                : 'border-transparent text-gsc-text-muted hover:text-gsc-text-primary'
             }`}
           >
             Terms of Service
           </button>
           <button
+            type="button"
             onClick={() => setActiveTab('about')}
-            className={`py-2 px-4 text-xs font-black uppercase tracking-wider border-b-2 transition-all cursor-pointer whitespace-nowrap ${
+            className={`py-2 px-4 text-xs font-bold uppercase tracking-wider border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
               activeTab === 'about'
-                ? 'border-pink-500 text-pink-400 bg-pink-500/10 rounded-t-lg'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
+                ? 'border-indigo-400 text-gsc-text-primary bg-gsc-elevated rounded-t-lg'
+                : 'border-transparent text-gsc-text-muted hover:text-gsc-text-primary'
             }`}
           >
             About Us
@@ -87,7 +93,7 @@ export default function LegalModal({ isOpen, onClose, initialTab = 'privacy' }) 
         </div>
 
         {/* TAB CONTENT (SCROLLABLE) */}
-        <div className="overflow-y-auto pr-2 space-y-4 text-xs text-slate-300 leading-relaxed max-h-[60vh]">
+        <div className="overflow-y-auto pr-2 space-y-4 text-sm text-gsc-text-secondary leading-relaxed max-h-[60vh]">
           
           {/* TAB 0: CONTACT US & COMPLETE OFFLINE EDITION */}
           {activeTab === 'contact' && (

@@ -163,40 +163,41 @@ export default function ArenaRouletteModal({ isOpen, onClose, profiles = [] }) {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-fadeIn">
-      <div className="relative w-full max-w-2xl bg-[#141929] border-2 border-amber-500/40 rounded-3xl p-6 md:p-8 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.9)] flex flex-col items-center max-h-[90vh] overflow-y-auto">
+    <div role="dialog" aria-modal="true" aria-labelledby="roulette-title" className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-fadeIn">
+      <div className="relative w-full max-w-2xl gsc-panel border-amber-500/35 p-6 md:p-8 flex flex-col items-center max-h-[90vh] overflow-y-auto">
         
         {/* CLOSE BUTTON */}
         <button
+          type="button"
           onClick={onClose}
           disabled={isSpinning}
-          className="absolute top-4 right-4 text-slate-400 hover:text-white bg-slate-800/80 hover:bg-slate-700 px-3 py-1.5 rounded-xl text-xs font-black tracking-wider transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center gap-1.5"
+          className="gsc-btn-secondary absolute top-4 right-4 py-1.5 px-3 text-xs"
         >
-          <SvgEmoji name="close" /> Close
+          <SvgEmoji name="close" size={14} /> Close
         </button>
 
         {/* MODAL HEADER */}
         <div className="text-center mb-4">
-          <div className="inline-flex items-center gap-2 bg-amber-500/10 border border-amber-500/30 px-3 py-1 rounded-full text-amber-400 text-xs font-black uppercase tracking-widest mb-2">
-            <SvgEmoji name="slot-machine" />
+          <div className="inline-flex items-center gap-2 bg-amber-500/10 border border-amber-500/30 px-3 py-1 rounded-lg text-gsc-gold-text text-xs font-bold uppercase tracking-wider mb-2">
+            <SvgEmoji name="slot-machine" size={14} />
             <span>Arena Roulette</span>
           </div>
-          <h3 className="text-xl md:text-2xl font-black text-white">
-            Quick Draw • Equal Probability
-          </h3>
-          <p className="text-xs text-slate-400 mt-1">
-            Spin the roulette at any moment. You can temporarily exclude contestants (minimum 2).
+          <h2 id="roulette-title" className="text-xl md:text-2xl font-extrabold text-gsc-text-primary">
+            Quick Draw · Equal Probability
+          </h2>
+          <p className="text-sm text-gsc-text-secondary mt-1">
+            Spin at any moment. Temporarily exclude contestants as needed (minimum 2).
           </p>
         </div>
 
         {/* CONTESTANT SELECTOR / REMOVER CHIPS */}
-        <div className="w-full bg-[#0d101a] border border-slate-800 rounded-2xl p-3 mb-4">
-          <div className="flex items-center justify-between gap-2 mb-2">
-            <span className="text-[11px] font-bold text-slate-300 uppercase tracking-wider">
+        <div className="w-full gsc-inset p-3.5 mb-4">
+          <div className="flex items-center justify-between gap-2 mb-2.5">
+            <span className="text-xs font-bold font-mono gsc-tabular text-gsc-text-secondary">
               Contestants ({activeCompetitors.length} / {profiles.length} active)
             </span>
-            <span className="text-[10px] text-amber-400/80 font-medium">
-              * Minimum 2 to spin
+            <span className="text-xs text-gsc-gold-text font-medium">
+              Minimum 2 to spin
             </span>
           </div>
 
@@ -212,10 +213,10 @@ export default function ArenaRouletteModal({ isOpen, onClose, profiles = [] }) {
                   type="button"
                   disabled={isSpinning || (!canRemove && !isExcluded)}
                   onClick={() => toggleExclude(p)}
-                  className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
+                  className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold transition-all duration-150 cursor-pointer border ${
                     isExcluded
-                      ? 'bg-slate-900/60 border-slate-800 text-slate-500 line-through opacity-60 hover:opacity-100 hover:line-through-none'
-                      : 'bg-[#1b2238] border-slate-700 text-white hover:border-rose-500/60'
+                      ? 'bg-gsc-surface/60 border-gsc-border-subtle text-gsc-text-muted line-through opacity-70 hover:opacity-100'
+                      : 'bg-gsc-elevated border-gsc-border-strong text-gsc-text-primary hover:border-rose-500/60'
                   } ${!canRemove && !isExcluded ? 'cursor-not-allowed opacity-80' : ''}`}
                   title={
                     isExcluded
@@ -229,17 +230,17 @@ export default function ArenaRouletteModal({ isOpen, onClose, profiles = [] }) {
                     className="w-2.5 h-2.5 rounded-full flex-shrink-0"
                     style={{ backgroundColor: p.color || '#f59e0b' }}
                   />
-                  <span className="truncate max-w-[110px]">{p.name}</span>
+                  <span className="truncate max-w-[120px]">{p.name}</span>
                   <span
-                    className={`text-[10px] px-1 rounded font-mono inline-flex items-center ${
+                    className={`text-xs px-1 rounded inline-flex items-center ${
                       isExcluded
-                        ? 'text-emerald-400 bg-emerald-500/20'
+                        ? 'text-gsc-success-text bg-emerald-500/15'
                         : canRemove
-                        ? 'text-rose-400 hover:bg-rose-500/20'
-                        : 'text-slate-500'
+                        ? 'text-gsc-danger-text hover:bg-rose-500/15'
+                        : 'text-gsc-text-muted'
                     }`}
                   >
-                    {isExcluded ? <SvgEmoji name="plus" /> : canRemove ? <SvgEmoji name="close" /> : <SvgEmoji name="lock" />}
+                    {isExcluded ? <SvgEmoji name="plus" size={12} /> : canRemove ? <SvgEmoji name="close" size={12} /> : <SvgEmoji name="lock" size={12} />}
                   </span>
                 </button>
               );
@@ -324,44 +325,46 @@ export default function ArenaRouletteModal({ isOpen, onClose, profiles = [] }) {
         {/* WINNER DISPLAY OR ACTION BUTTON */}
         <div className="w-full mt-3 flex flex-col items-center">
           {winner ? (
-            <div className="w-full bg-gradient-to-r from-amber-500/20 via-yellow-500/20 to-amber-500/20 border border-amber-400/40 rounded-2xl p-3 text-center animate-bounce mb-3">
-              <span className="text-[10px] font-black uppercase tracking-widest text-amber-300 inline-flex items-center gap-1.5">
-                <SvgEmoji name="party" /> Contestant Selected!
+            <div className="w-full bg-amber-500/15 border border-amber-400/45 rounded-xl p-3.5 text-center animate-fadeIn mb-4">
+              <span className="text-xs font-bold uppercase tracking-wider text-gsc-gold-text inline-flex items-center gap-1.5">
+                <SvgEmoji name="party" size={14} /> Contestant Selected
               </span>
-              <h4 className="text-xl md:text-2xl font-black text-white mt-0.5">
+              <h3 className="text-xl md:text-2xl font-extrabold text-gsc-text-primary mt-0.5">
                 {winner.name}
-              </h4>
+              </h3>
             </div>
           ) : (
-            <div className="h-6 mb-2 text-xs text-slate-400 font-bold uppercase tracking-wider">
-              {isSpinning ? 'Spinning wheel...' : 'Ready to spin'}
+            <div className="h-6 mb-3 text-xs text-gsc-text-secondary font-semibold uppercase tracking-wider">
+              {isSpinning ? 'Spinning wheel…' : 'Ready to spin'}
             </div>
           )}
 
           <div className="flex gap-3">
             <button
+              type="button"
               onClick={spinRoulette}
               disabled={isSpinning || !sliceData || sliceData.length < 2}
-              className="bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 text-slate-950 font-black text-sm uppercase tracking-wider px-8 py-3 rounded-2xl shadow-lg shadow-amber-500/25 transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center gap-2"
+              className="gsc-btn-gold px-7 py-3"
             >
               {isSpinning ? (
                 <>
-                  <SvgEmoji name="vortex" /> Spinning...
+                  <SvgEmoji name="vortex" size={16} /> Spinning…
                 </>
               ) : winner ? (
                 <>
-                  <SvgEmoji name="refresh" /> Spin Again
+                  <SvgEmoji name="refresh" size={16} /> Spin Again
                 </>
               ) : (
                 <>
-                  <SvgEmoji name="target" /> Spin Wheel
+                  <SvgEmoji name="target" size={16} /> Spin Wheel
                 </>
               )}
             </button>
             <button
+              type="button"
               onClick={onClose}
               disabled={isSpinning}
-              className="bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-sm px-6 py-3 rounded-2xl border border-slate-700 transition-all cursor-pointer disabled:opacity-50"
+              className="gsc-btn-secondary px-5 py-3"
             >
               Back to Arena
             </button>

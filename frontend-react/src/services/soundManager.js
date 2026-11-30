@@ -6,10 +6,78 @@
  * - Switching games or navigating screens immediately halts all ongoing audio/music.
  */
 
+// Auto-discovery of per-dynamic audio assets (strictly co-located in src/assets/<dynamic>/)
+// Supports .mp3, .wav, and .ogg without requiring a shared sounds folder.
+const dynamicAudioAssets = import.meta.glob('../assets/*/*.{mp3,wav,ogg}', {
+  eager: true,
+  import: 'default'
+});
+
+const SUPPORTED_AUDIO_EXTS = ['mp3', 'wav', 'ogg'];
+
 class SoundManager {
   constructor() {
     this.activeAudio = null;
     this.activeTrackConfig = null;
+    this.muted = false;
+  }
+
+  /**
+   * Resolves a co-located sound asset URL from src/assets/<dynamicFolder>/<soundName>.<ext>
+   * Returns null if the file has not been added yet (fail-safe plug-and-play).
+   */
+  resolveDynamicSfx(dynamicFolder, soundName) {
+    if (!dynamicFolder || !soundName) return null;
+    const folder = String(dynamicFolder).trim().toLowerCase();
+    const name = String(soundName).trim().replace(/\.(mp3|wav|ogg)$/i, '').toLowerCase();
+
+    for (const ext of SUPPORTED_AUDIO_EXTS) {
+      const exactKey = `../assets/${folder}/${name}.${ext}`;
+      if (dynamicAudioAssets[exactKey]) {
+        return dynamicAudioAssets[exactKey];
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Returns true if a specific dynamic sound asset is currently installed.
+   */
+  hasDynamicSfx(dynamicFolder, soundName) {
+    return this.resolveDynamicSfx(dynamicFolder, soundName) !== null;
+  }
+
+  /**
+   * Plays a sound effect located inside src/assets/<dynamicFolder>/<soundName>.{mp3,wav,ogg}.
+   * Fails silently if the audio file is not yet present so development/production never breaks.
+   *
+   * @param {string} dynamicFolder - Dedicated asset folder for the dynamic (e.g. 'arena', 'settings', 'triviaquiz')
+   * @param {string} soundName - Base filename without extension (e.g. 'score_up', 'answer_reveal')
+   * @param {number} volume - Volume between 0.0 and 1.0
+   * @returns {boolean} True if an asset was found and triggered
+   */
+  playDynamicSfx(dynamicFolder, soundName, volume = 0.85) {
+    if (this.muted) return false;
+    const url = this.resolveDynamicSfx(dynamicFolder, soundName);
+    if (!url) return false;
+    this.playSfx(url, volume);
+    return true;
+  }
+
+  setMuted(muted) {
+    this.muted = Boolean(muted);
+    if (this.muted) {
+      this.stopAll();
+    }
+  }
+
+  isMuted() {
+    return this.muted;
+  }
+
+  toggleMute() {
+    this.setMuted(!this.muted);
+    return this.muted;
   }
 
   /**
@@ -43,7 +111,7 @@ class SoundManager {
    * @returns {HTMLAudioElement|null}
    */
   playSfx(src, volume = 1.0) {
-    if (!src) return null;
+    if (!src || this.muted) return null;
 
     // 1. Stop any currently playing audio immediately
     this.stopAll();

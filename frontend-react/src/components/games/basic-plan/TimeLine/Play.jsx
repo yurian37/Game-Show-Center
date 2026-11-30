@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import SvgEmoji from '../../../SvgEmoji';
+import soundManager from '../../../../services/soundManager';
 
 // Format year for display (e.g. -450 -> 450 BC, 1969 -> 1969 AD)
 const formatYear = (year) => {
@@ -110,7 +111,14 @@ export default function TimeLinePlay({ profiles = [], setupData = {}, onSelectWi
       isCorrect = currentEvent.year >= prevYear && currentEvent.year <= nextYear;
     }
 
-    playChime(isCorrect);
+    const playedCustom = soundManager.playDynamicSfx(
+      'timeline',
+      isCorrect ? 'place_correct' : 'place_wrong',
+      0.85
+    );
+    if (!playedCustom && !soundManager.isMuted()) {
+      playChime(isCorrect);
+    }
 
     if (isCorrect) {
       setTurnFeedback({
@@ -143,6 +151,7 @@ export default function TimeLinePlay({ profiles = [], setupData = {}, onSelectWi
     if (deck.length === 0) {
       // Game finishes when ALL configured milestone elements have been placed!
       setIsCompleted(true);
+      soundManager.playDynamicSfx('timeline', 'round_complete', 0.9);
       if (onSelectWinner) {
         onSelectWinner(activePlayer);
       }

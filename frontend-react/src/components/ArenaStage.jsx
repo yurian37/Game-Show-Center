@@ -1,20 +1,30 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import SvgEmoji from './SvgEmoji';
 import GameArenaDriver from './games/GameArenaDriver';
 import soundManager from '../services/soundManager';
 import ArenaRouletteModal from './ArenaRouletteModal';
-
-const DEFAULT_AVATAR = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%236366f1'%3E%3Cpath d='M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z'/%3E%3C/svg%3E";
+import CinematicGameTransition from './cinematic/CinematicGameTransition';
+import {
+  generateInitialsAvatarDataUrl,
+  resolveParticipantAvatar
+} from '../utils/avatarGenerator';
 
 export default function ArenaStage({ matchData, onNavigate }) {
   const [currentGameIndex, setCurrentGameIndex] = useState(0);
+  const [gameTransition, setGameTransition] = useState(null);
   const [isRouletteModalOpen, setIsRouletteModalOpen] = useState(false);
+  const [isMuted, setIsMuted] = useState(() => soundManager.isMuted());
+  const [scoreFx, setScoreFx] = useState({});
+  const prevLeaderIdRef = useRef(null);
+  const fxTimersRef = useRef({});
 
   // Stop any playing sound / song whenever switching minigames or unmounting
   useEffect(() => {
     soundManager.stopAll();
+    const timers = fxTimersRef.current;
     return () => {
       soundManager.stopAll();
+      Object.values(timers).forEach(clearTimeout);
     };
   }, [currentGameIndex]);
 
@@ -52,26 +62,99 @@ export default function ArenaStage({ matchData, onNavigate }) {
     return (Array.isArray(profiles) && profiles[0]?.id) ? profiles[0].id : null;
   });
 
-  const handleNextGame = () => {
+  const triggerGameTransition = (targetIndex) => {
+    if (
+      targetIndex < 0 ||
+      targetIndex >= selectedGames.length ||
+      targetIndex === currentGameIndex
+    ) {
+      return;
+    }
+    const targetGame = selectedGames[targetIndex];
     soundManager.stopAll();
+    soundManager.playDynamicSfx('arena', 'game_switch', 0.75);
+    setGameTransition({
+      id: Date.now(),
+      targetIndex,
+      index: targetIndex,
+      total: selectedGames.length,
+      gameName: targetGame?.name || `Activity ${targetIndex + 1}`,
+      plan: targetGame?.plan || 'basic'
+    });
+  };
+
+  const handleNextGame = () => {
     if (currentGameIndex < selectedGames.length - 1) {
-      setCurrentGameIndex(prev => prev + 1);
+      triggerGameTransition(currentGameIndex + 1);
     }
   };
 
   const handlePrevGame = () => {
-    soundManager.stopAll();
     if (currentGameIndex > 0) {
-      setCurrentGameIndex(prev => prev - 1);
+      triggerGameTransition(currentGameIndex - 1);
     }
   };
 
+  const handleSelectGameIndex = (idx) => {
+    triggerGameTransition(idx);
+  };
+
+  const handleToggleMute = () => {
+    const nextMuted = soundManager.toggleMute();
+    setIsMuted(nextMuted);
+  };
+
+  // Determine current leader(s) for the floating crown spell
+  const scoreValues = profiles.map(p => scores[p.id] || 0);
+  const highestScore = scoreValues.length > 0 ? Math.max(...scoreValues) : 0;
+  const leaderIds = highestScore > 0
+    ? profiles.filter(p => (scores[p.id] || 0) === highestScore).map(p => p.id)
+    : [];
+
   const handleAdjustScore = (profileId, valStr) => {
     const val = parseInt(valStr) || 0;
-    setScores(prev => ({
-      ...prev,
-      [profileId]: (prev[profileId] || 0) + val
-    }));
+    const nextScores = {
+      ...scores,
+      [profileId]: (scores[profileId] || 0) + val
+    };
+    setScores(nextScores);
+
+    // Trigger floating delta pill + spring/wiggle feedback on the competitor card
+    const nonce = Date.now();
+    setScoreFx(prev => ({ ...prev, [profileId]: { delta: val, nonce } }));
+    if (fxTimersRef.current[profileId]) {
+      clearTimeout(fxTimersRef.current[profileId]);
+    }
+    fxTimersRef.current[profileId] = setTimeout(() => {
+      setScoreFx(prev => {
+        if (prev[profileId]?.nonce !== nonce) return prev;
+        const copy = { ...prev };
+        delete copy[profileId];
+        return copy;
+      });
+    }, 980);
+
+    // Check for lead takeover spell
+    const nextMax = Math.max(...profiles.map(p => nextScores[p.id] || 0), 0);
+    const nextLeaders = nextMax > 0
+      ? profiles.filter(p => (nextScores[p.id] || 0) === nextMax).map(p => p.id)
+      : [];
+    const newSoloLeader = nextLeaders.length === 1 ? nextLeaders[0] : null;
+    const isTakeover = newSoloLeader && prevLeaderIdRef.current && newSoloLeader !== prevLeaderIdRef.current;
+
+    if (newSoloLeader) {
+      prevLeaderIdRef.current = newSoloLeader;
+    }
+
+    if (isTakeover && soundManager.playDynamicSfx('arena', 'lead_change', 0.9)) {
+      return;
+    }
+
+    if (val > 0) {
+      soundManager.playDynamicSfx('arena', 'score_up', 0.85);
+    } else if (val < 0) {
+      soundManager.playDynamicSfx('arena', 'score_down', 0.85);
+    }
   };
 
   const handleResetScore = (profileId) => {
@@ -97,149 +180,189 @@ export default function ArenaStage({ matchData, onNavigate }) {
   const activeProfile = profiles.find(p => p.id === selectedProfileId) || profiles[0] || null;
 
   return (
-    <div className="w-full max-w-6xl bg-[#141929] border border-slate-800/60 rounded-[2.5rem] p-6 md:p-10 shadow-[0_30px_70px_-15px_rgba(0,0,0,0.8)] flex flex-col animate-fadeIn text-slate-200 relative">
+    <div className="w-full max-w-6xl gsc-panel p-6 md:p-8 flex flex-col animate-fadeIn text-gsc-text-primary relative">
       
       {/* HEADER DE LA ARENA */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4 border-b border-slate-800/60 pb-6">
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4 border-b border-gsc-border-subtle pb-5">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="text-[10px] font-black tracking-widest text-indigo-400 uppercase bg-indigo-500/10 px-2.5 py-1 rounded-md border border-indigo-500/20 inline-flex items-center gap-1.5">
-              <SvgEmoji name="circle-dot" /> Live Game Show Arena
+          <div className="flex flex-wrap items-center gap-2 mb-1.5">
+            <span className="text-xs font-bold text-gsc-accent-text bg-indigo-500/10 px-2.5 py-0.5 rounded-md border border-indigo-500/30 inline-flex items-center gap-1.5">
+              <SvgEmoji name="circle-dot" size={12} /> Live Arena
             </span>
-            <span className="text-[10px] font-black tracking-widest text-purple-400 uppercase bg-purple-500/10 px-2.5 py-1 rounded-md border border-purple-500/20">
+            <span className="text-xs font-semibold font-mono uppercase text-gsc-text-secondary bg-gsc-inset px-2.5 py-0.5 rounded-md border border-gsc-border-subtle">
               Mode: {gameMode}
             </span>
           </div>
-          <h2 className="text-2xl md:text-3xl font-black tracking-tight mt-2 flex items-center gap-3">
+          <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight flex flex-wrap items-center gap-3 text-gsc-text-primary">
             <span>{activeGame ? activeGame.name : 'Game Show Stage'}</span>
-            <span className="text-sm font-bold text-slate-400 bg-slate-800 px-3 py-1 rounded-full">
+            <span className="text-xs font-bold font-mono gsc-tabular text-gsc-text-secondary bg-gsc-elevated px-3 py-1 rounded-lg border border-gsc-border-subtle">
               Game {currentGameIndex + 1} of {selectedGames.length}
             </span>
-          </h2>
+          </h1>
         </div>
 
         <div className="flex flex-wrap gap-2">
           <button
+            type="button"
+            onClick={handleToggleMute}
+            title={isMuted ? 'Unmute arena sound effects' : 'Mute arena sound effects'}
+            aria-label={isMuted ? 'Unmute sound effects' : 'Mute sound effects'}
+            className={`gsc-btn-secondary py-2 px-3 text-xs ${isMuted ? 'text-gsc-danger-text border-rose-500/40' : ''}`}
+          >
+            <SvgEmoji name={isMuted ? 'speaker-mute' : 'speaker'} size={15} /> {isMuted ? 'Muted' : 'SFX On'}
+          </button>
+          <button
+            type="button"
             onClick={() => setIsRouletteModalOpen(true)}
-            className="text-xs font-black text-amber-300 bg-amber-500/10 hover:bg-amber-500/20 flex items-center gap-1.5 uppercase tracking-wider transition-all px-4 py-2.5 rounded-xl border border-amber-500/30 shadow-md shadow-amber-500/10 active:scale-95 cursor-pointer"
+            className="gsc-btn-secondary py-2 px-3.5 text-xs text-gsc-gold-text border-amber-500/35 hover:border-amber-400/60"
           >
-            <SvgEmoji name="slot-machine" /> Roulette
+            <SvgEmoji name="slot-machine" size={15} /> Roulette
           </button>
           <button 
+            type="button"
             onClick={() => setShowEndMatchModal(true)}
-            className="text-xs font-black text-slate-950 bg-gradient-to-r from-amber-400 to-yellow-300 hover:from-amber-300 hover:to-yellow-200 flex items-center gap-1.5 uppercase tracking-wider transition-all px-4 py-2.5 rounded-xl border border-yellow-200 shadow-md shadow-amber-500/20 active:scale-95 cursor-pointer"
+            className="gsc-btn-gold py-2 px-4 text-xs"
           >
-            <SvgEmoji name="flag" /> End Match & Announce Winner
+            <SvgEmoji name="flag" size={15} /> End Match &amp; Announce Winner
           </button>
           <button 
+            type="button"
             onClick={() => onNavigate('settings')}
-            className="text-xs font-bold text-slate-400 hover:text-slate-200 flex items-center gap-1.5 uppercase tracking-wider transition-colors bg-slate-800/50 px-4 py-2.5 rounded-xl border border-slate-700/60 cursor-pointer"
+            className="gsc-btn-secondary py-2 px-3.5 text-xs"
           >
-            <SvgEmoji name="gear" /> Match Settings
+            <SvgEmoji name="gear" size={15} /> Match Settings
           </button>
         </div>
       </div>
 
       {/* BENCH DE PARTICIPANTES (PUNTAJES SIEMPRE VISIBLES) */}
-      <div className="mb-8">
-        <div className="flex justify-between items-center mb-4">
-          <h3 className="text-xs font-black text-indigo-300 uppercase tracking-widest">
-            Competitors Bench ({profiles.length}) — <span className="text-slate-400">Click a competitor to adjust scores</span>
-          </h3>
+      <section className="mb-6" aria-label="Competitors scoreboard">
+        <div className="flex flex-wrap justify-between items-center mb-3 gap-2">
+          <h2 className="text-xs font-bold text-gsc-text-secondary uppercase tracking-wider font-mono gsc-tabular">
+            Competitors ({profiles.length}) · <span className="font-sans font-medium normal-case tracking-normal text-gsc-text-muted">Select a competitor to adjust scores</span>
+          </h2>
           {activeProfile && (
-            <span className="text-xs font-bold text-amber-400 bg-amber-500/10 px-3 py-1 rounded-full border border-amber-500/20">
+            <span className="text-xs font-bold font-mono gsc-tabular text-gsc-gold-text bg-amber-500/10 px-3 py-1 rounded-lg border border-amber-500/30">
               Active: {activeProfile.name} ({scores[activeProfile.id] || 0} pts)
             </span>
           )}
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-8 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-8 gap-3 pt-2">
           {profiles.map((p, idx) => {
             const isSelected = p.id === selectedProfileId;
             const currentScore = scores[p.id] || 0;
+            const isLeader = leaderIds.includes(p.id);
+            const fx = scoreFx[p.id];
+            const motionClass = fx
+              ? (fx.delta >= 0 ? 'gsc-motion-spring-pop' : 'gsc-motion-wiggle')
+              : '';
 
             return (
-              <div 
+              <button
+                type="button"
                 key={p.id || idx}
                 onClick={() => setSelectedProfileId(p.id)}
-                className={`cursor-pointer border p-3 rounded-2xl flex flex-col items-center gap-2 text-center transition-all duration-200 relative group ${
+                className={`cursor-pointer border p-3 rounded-xl flex flex-col items-center gap-2 text-center transition-all duration-150 ease-gsc-out relative active:scale-[0.98] ${motionClass} ${
+                  isLeader ? 'gsc-spell-shimmer' : ''
+                } ${
                   isSelected 
-                    ? 'bg-[#1b2238] border-indigo-500 ring-2 ring-indigo-500/50 shadow-[0_0_20px_rgba(99,102,241,0.3)] scale-[1.03]' 
-                    : 'bg-[#121624] border-slate-800 hover:border-slate-700 hover:bg-[#161c2e]'
+                    ? 'bg-gsc-elevated border-indigo-400 ring-2 ring-indigo-500/35' 
+                    : isLeader
+                      ? 'bg-gsc-elevated/80 border-amber-500/50 hover:border-amber-400'
+                      : 'bg-gsc-inset border-gsc-border-subtle hover:border-gsc-border-strong'
                 }`}
               >
+                {/* FLOATING LEADER CROWN SPELL */}
+                {isLeader && (
+                  <span
+                    className="gsc-spell-crown-pop absolute -top-3 left-1/2 z-20 bg-gsc-gold text-gsc-canvas px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider shadow-md border border-amber-200 inline-flex items-center gap-1 whitespace-nowrap"
+                    title="Current Arena Leader"
+                  >
+                    <SvgEmoji name="crown" size={11} /> Lead
+                  </span>
+                )}
+
+                {/* FLOATING SCORE DELTA POP SPELL (+20 / -10) */}
+                {fx && (
+                  <span
+                    key={fx.nonce}
+                    className={`gsc-spell-float-delta absolute top-2 left-1/2 z-30 px-2.5 py-0.5 rounded-full font-mono font-extrabold text-xs gsc-tabular shadow-lg border ${
+                      fx.delta >= 0
+                        ? 'bg-gsc-success text-white border-emerald-300'
+                        : 'bg-gsc-danger text-white border-rose-300'
+                    }`}
+                  >
+                    {fx.delta >= 0 ? `+${fx.delta}` : fx.delta}
+                  </span>
+                )}
+
                 {/* FOTO DE PERFIL */}
-                <div className="w-14 h-14 rounded-xl bg-[#0f121d] border border-slate-700 overflow-hidden relative flex items-center justify-center shadow-inner">
-                  {p.avatar ? (
-                    <img 
-                      src={p.avatar} 
-                      alt={p.name} 
-                      className="w-full h-full object-cover" 
-                      onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = DEFAULT_AVATAR; }}
-                    />
-                  ) : (
-                    <span className="text-xl text-slate-500 font-bold flex items-center justify-center">
-                      <SvgEmoji name="user" />
-                    </span>
-                  )}
+                <div className="w-14 h-14 rounded-lg bg-gsc-surface border border-gsc-border-subtle overflow-hidden relative flex items-center justify-center">
+                  <img 
+                    src={resolveParticipantAvatar(p, p.name, idx)} 
+                    alt={p.name} 
+                    className="w-full h-full object-cover" 
+                    onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = generateInitialsAvatarDataUrl(p.name, idx); }}
+                  />
                   {isSelected && (
-                    <span className="absolute top-0 right-0 w-3.5 h-3.5 bg-indigo-500 rounded-bl-lg border-b border-l border-indigo-400 animate-pulse" />
+                    <span className="absolute top-0 right-0 w-3 h-3 bg-gsc-accent rounded-bl-md" />
                   )}
                 </div>
 
-                <span className="text-xs font-bold text-slate-200 truncate w-full">
+                <span className="text-xs font-bold text-gsc-text-primary truncate w-full" title={p.name}>
                   {p.name}
                 </span>
 
                 {/* COMPETITOR SCORE BADGE */}
-                <div className={`w-full py-1 px-2 rounded-xl text-xs font-black tracking-wide border shadow-sm ${
+                <div className={`w-full py-1 px-2 rounded-lg text-xs font-extrabold font-mono gsc-tabular border ${
                   currentScore > 0 
-                    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30' 
+                    ? 'gsc-score-pos' 
                     : currentScore < 0 
-                      ? 'bg-rose-500/20 text-rose-300 border-rose-500/30' 
-                      : 'bg-slate-800/80 text-slate-300 border-slate-700/60'
+                      ? 'gsc-score-neg' 
+                      : 'bg-gsc-surface text-gsc-text-secondary border-gsc-border-subtle'
                 }`}>
-                  <span className="inline-flex items-center gap-1"><SvgEmoji name="trophy" /> {currentScore} pts</span>
+                  <span className="inline-flex items-center justify-center gap-1"><SvgEmoji name="trophy" size={12} /> {currentScore} pts</span>
                 </div>
-              </div>
+              </button>
             );
           })}
         </div>
-      </div>
+      </section>
 
       {/* ACTIVE COMPETITOR SCORE CONTROLS */}
       {activeProfile && (
-        <div className="mb-8 bg-[#121624] border-2 border-indigo-500/40 p-5 rounded-3xl shadow-2xl animate-fadeIn relative overflow-hidden">
-          <div className="absolute inset-0 bg-gradient-to-r from-indigo-500/5 via-purple-500/5 to-transparent pointer-events-none" />
-
-          <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-4 border-b border-slate-800/80 pb-4">
+        <section className="mb-6 gsc-card border-gsc-border-strong p-5 animate-fadeIn">
+          <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-4 border-b border-gsc-border-subtle pb-4">
             <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-2xl bg-[#0f121d] border border-indigo-500/40 overflow-hidden shrink-0 shadow-md">
-                {activeProfile.avatar ? (
-                  <img 
-                    src={activeProfile.avatar} 
-                    alt={activeProfile.name} 
-                    className="w-full h-full object-cover" 
-                    onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = DEFAULT_AVATAR; }}
-                  />
-                ) : (
-                  <span className="w-full h-full flex items-center justify-center text-xl text-slate-400 font-bold"><SvgEmoji name="user" /></span>
-                )}
+              <div className="w-12 h-12 rounded-xl bg-gsc-inset border border-gsc-border-strong overflow-hidden shrink-0">
+                {(() => {
+                  const activeIdx = Math.max(0, profiles.findIndex(p => p.id === activeProfile.id));
+                  return (
+                    <img 
+                      src={resolveParticipantAvatar(activeProfile, activeProfile.name, activeIdx)} 
+                      alt={activeProfile.name} 
+                      className="w-full h-full object-cover" 
+                      onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = generateInitialsAvatarDataUrl(activeProfile.name, activeIdx); }}
+                    />
+                  );
+                })()}
               </div>
               <div>
-                <span className="text-[10px] font-black text-indigo-400 uppercase tracking-widest block">Selected Competitor</span>
-                <h4 className="text-lg font-black text-slate-100 flex items-center gap-2">
+                <span className="text-xs font-semibold text-gsc-text-muted block">Selected Competitor</span>
+                <h3 className="text-lg font-extrabold text-gsc-text-primary flex flex-wrap items-center gap-2.5">
                   <span>{activeProfile.name}</span>
-                  <span className="text-xs font-mono font-bold text-amber-400 bg-amber-500/10 px-2.5 py-0.5 rounded-md border border-amber-500/20">
-                    Current Score: {scores[activeProfile.id] || 0} pts
+                  <span className="text-sm font-mono font-extrabold gsc-tabular text-gsc-gold-text bg-amber-500/10 px-2.5 py-0.5 rounded-lg border border-amber-500/30">
+                    {scores[activeProfile.id] || 0} pts
                   </span>
-                </h4>
+                </h3>
               </div>
             </div>
 
             <button
+              type="button"
               onClick={() => handleResetScore(activeProfile.id)}
-              className="text-[11px] font-bold text-slate-400 hover:text-rose-400 uppercase tracking-wider bg-slate-800/80 hover:bg-rose-500/10 px-3.5 py-2 rounded-xl border border-slate-700 transition-colors"
+              className="gsc-btn-secondary py-2 px-3.5 text-xs hover:text-gsc-danger-text hover:border-rose-500/40"
             >
               Reset Points (0)
             </button>
@@ -247,8 +370,8 @@ export default function ArenaStage({ matchData, onNavigate }) {
 
           {/* 4 SCORE ACTION BUTTONS */}
           <div>
-            <span className="block text-[10px] font-black text-indigo-300 uppercase tracking-widest mb-3">
-              <span className="inline-flex items-center gap-1.5"><SvgEmoji name="lightning" /> Quick Score Adjuster (4 Score Action Buttons)</span>
+            <span className="block text-xs font-bold text-gsc-text-secondary uppercase tracking-wider mb-3">
+              <span className="inline-flex items-center gap-1.5"><SvgEmoji name="lightning" size={14} /> Quick Score Adjuster</span>
             </span>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {fourScoreButtons.map((btn, idx) => {
@@ -258,16 +381,17 @@ export default function ArenaStage({ matchData, onNavigate }) {
 
                 return (
                   <button
+                    type="button"
                     key={btn.id || idx}
                     onClick={() => handleAdjustScore(activeProfile.id, btn.value)}
-                    className={`py-3.5 px-4 rounded-2xl font-black text-base md:text-lg border shadow-lg transition-all duration-150 active:scale-95 flex flex-col items-center justify-center gap-0.5 ${
+                    className={`py-3 px-4 rounded-xl font-extrabold text-base md:text-lg border transition-all duration-150 ease-gsc-out active:scale-[0.97] flex flex-col items-center justify-center gap-0.5 cursor-pointer ${
                       isPositive
-                        ? 'bg-gradient-to-b from-emerald-600 to-teal-700 hover:from-emerald-500 hover:to-teal-600 border-emerald-400/50 text-white shadow-emerald-900/30'
-                        : 'bg-gradient-to-b from-rose-600 to-red-700 hover:from-rose-500 hover:to-red-600 border-rose-400/50 text-white shadow-rose-900/30'
+                        ? 'bg-gsc-success hover:bg-emerald-500 border-emerald-400/40 text-white'
+                        : 'bg-gsc-danger hover:bg-rose-500 border-rose-400/40 text-white'
                     }`}
                   >
-                    <span>{formattedLabel} pts</span>
-                    <span className="text-[9px] font-bold opacity-80 uppercase tracking-wider">
+                    <span className="font-mono gsc-tabular">{formattedLabel} pts</span>
+                    <span className="text-xs font-semibold opacity-90">
                       {isPositive ? 'Add Score' : 'Deduct Score'}
                     </span>
                   </button>
@@ -275,20 +399,19 @@ export default function ArenaStage({ matchData, onNavigate }) {
               })}
             </div>
           </div>
-        </div>
+        </section>
       )}
 
       {/* VISTA STAGE DEL MINIJUEGO ACTIVO */}
-      <div className="bg-[#0b0e17] border border-slate-900 rounded-3xl p-6 md:p-8 min-h-[400px] flex flex-col items-center justify-center text-center relative overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-b from-indigo-500/5 via-transparent to-purple-500/5 pointer-events-none" />
-
+      <section className="gsc-inset p-6 md:p-8 min-h-[400px] flex flex-col items-center justify-center text-center relative overflow-hidden">
         {/* BARRA NAVEGACIÓN ENTRE MINIJUEGOS (SIEMPRE VISIBLE) */}
         {selectedGames.length > 0 && (
-          <div className="w-full flex flex-col sm:flex-row items-center justify-between gap-4 mb-6 pb-4 border-b border-slate-800/80 z-10">
+          <div className="w-full flex flex-col sm:flex-row items-center justify-between gap-4 mb-6 pb-4 border-b border-gsc-border-subtle z-10">
             <button
+              type="button"
               disabled={currentGameIndex === 0}
               onClick={handlePrevGame}
-              className="bg-slate-800/90 hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed text-white text-xs font-bold px-4 py-2 rounded-xl uppercase tracking-wider transition-all border border-slate-700 flex items-center gap-1.5 cursor-pointer"
+              className="gsc-btn-secondary py-2 px-3.5 text-xs"
             >
               ← Previous Game
             </button>
@@ -297,23 +420,25 @@ export default function ArenaStage({ matchData, onNavigate }) {
             <div className="flex flex-wrap items-center justify-center gap-2">
               {selectedGames.map((g, idx) => (
                 <button
+                  type="button"
                   key={idx}
-                  onClick={() => setCurrentGameIndex(idx)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all border cursor-pointer ${
+                  onClick={() => handleSelectGameIndex(idx)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold font-mono gsc-tabular transition-all duration-150 ease-gsc-out border cursor-pointer ${
                     idx === currentGameIndex
-                      ? 'bg-indigo-600 border-indigo-400 text-white shadow-md ring-2 ring-indigo-400/40'
-                      : 'bg-slate-800/60 hover:bg-slate-800 border-slate-700/60 text-slate-400 hover:text-slate-200'
+                      ? 'bg-gsc-accent border-indigo-400 text-white shadow-sm'
+                      : 'bg-gsc-surface hover:bg-gsc-elevated border-gsc-border-subtle text-gsc-text-secondary hover:text-gsc-text-primary'
                   }`}
                 >
-                  {idx + 1}. {g.name}
+                  {idx + 1}. <span className="font-sans">{g.name}</span>
                 </button>
               ))}
             </div>
 
             <button
+              type="button"
               disabled={currentGameIndex === selectedGames.length - 1}
               onClick={handleNextGame}
-              className="bg-indigo-600 hover:bg-indigo-500 disabled:opacity-30 disabled:cursor-not-allowed text-white text-xs font-bold px-4 py-2 rounded-xl uppercase tracking-wider transition-all shadow-md flex items-center gap-1.5 cursor-pointer"
+              className="gsc-btn-primary py-2 px-3.5 text-xs"
             >
               Next Game →
             </button>
@@ -333,34 +458,49 @@ export default function ArenaStage({ matchData, onNavigate }) {
             }}
           />
         </div>
-      </div>
+
+        {/* CORTINILLA CINEMÁTICA DE CAMBIO DE JUEGO (GSAP 3.12+) */}
+        <CinematicGameTransition
+          transition={gameTransition}
+          onMidpoint={() => {
+            if (gameTransition) {
+              setCurrentGameIndex(gameTransition.targetIndex);
+            }
+          }}
+          onComplete={() => {
+            setGameTransition(null);
+          }}
+        />
+      </section>
 
       {/* CONFIRM END MATCH MODAL OVERLAY */}
       {showEndMatchModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-fadeIn">
-          <div className="bg-[#141929] border-2 border-indigo-500/50 rounded-3xl p-6 w-[350px] h-[350px] shadow-2xl flex flex-col justify-between items-center text-center">
-            <div className="w-16 h-16 rounded-2xl bg-indigo-500/10 border border-indigo-500/30 flex items-center justify-center text-3xl shadow-inner mt-2">
-              <SvgEmoji name="trophy" size={32} />
+        <div role="dialog" aria-modal="true" aria-labelledby="end-match-title" className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-fadeIn">
+          <div className="gsc-panel border-gsc-border-strong p-6 w-full max-w-sm shadow-2xl flex flex-col items-center text-center gap-5">
+            <div className="w-14 h-14 rounded-xl bg-gsc-elevated border border-gsc-border-subtle flex items-center justify-center">
+              <SvgEmoji name="trophy" size={30} />
             </div>
             <div>
-              <h3 className="text-lg font-black text-slate-100">End Match?</h3>
-              <p className="text-xs text-slate-400 mt-2 leading-relaxed px-2">
+              <h3 id="end-match-title" className="text-xl font-extrabold text-gsc-text-primary">End Match?</h3>
+              <p className="text-sm text-gsc-text-secondary mt-2 leading-relaxed">
                 Are you sure you want to finish the match and declare the final champion?
               </p>
             </div>
-            <div className="flex gap-3 justify-center w-full mb-1">
+            <div className="flex gap-3 justify-center w-full">
               <button
+                type="button"
                 onClick={() => setShowEndMatchModal(false)}
-                className="flex-1 py-2.5 px-3 rounded-xl text-xs font-bold text-slate-300 bg-slate-800 hover:bg-slate-700 border border-slate-700 transition-colors uppercase tracking-wider cursor-pointer"
+                className="gsc-btn-secondary flex-1 py-2.5 text-xs"
               >
                 Cancel
               </button>
               <button
+                type="button"
                 onClick={() => {
                   setShowEndMatchModal(false);
                   handleEndMatch();
                 }}
-                className="flex-1 py-2.5 px-3 rounded-xl text-xs font-black text-white bg-indigo-600 hover:bg-indigo-500 transition-all uppercase tracking-wider border border-indigo-400 shadow-md cursor-pointer"
+                className="gsc-btn-primary flex-1 py-2.5 text-xs"
               >
                 Yes, End Match
               </button>

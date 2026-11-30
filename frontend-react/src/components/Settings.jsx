@@ -1,10 +1,20 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import SvgEmoji from './SvgEmoji';
+import soundManager from '../services/soundManager';
+import SettingsStage3D from './three/SettingsStage3D';
 // Dynamic games list from gamesRegistry
 import { gamesList as allGames } from '../components/games/gamesRegistry';
 
 export default function Settings({ onNavigate }) {
   const [gameMode, setGameMode] = useState('');
+  const [isLaunching, setIsLaunching] = useState(false);
+  const launchTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (launchTimerRef.current) clearTimeout(launchTimerRef.current);
+    };
+  }, []);
   const [player1, setPlayer1] = useState('');
   const [player2, setPlayer2] = useState('');
   const [teamCount, setTeamCount] = useState(2);
@@ -81,6 +91,7 @@ export default function Settings({ onNavigate }) {
 
   const handleGameModeChange = (newMode) => {
     setGameMode(newMode);
+    soundManager.playDynamicSfx('settings', 'mode_select', 0.7);
     setSelectedGames(prevSelected =>
       prevSelected.filter(game => isGameAvailableInMode(game, newMode))
     );
@@ -95,6 +106,7 @@ export default function Settings({ onNavigate }) {
 
     if (isAlreadySelected) {
       setSelectedGames(selectedGames.filter(g => g.name !== game.name));
+      soundManager.playDynamicSfx('settings', 'game_unlock', 0.65);
     } else {
       if (game.plan === 'premium') {
         const hasPremiumSelected = selectedGames.some(g => g.plan === 'premium');
@@ -104,6 +116,7 @@ export default function Settings({ onNavigate }) {
         }
       }
       setSelectedGames([...selectedGames, game]);
+      soundManager.playDynamicSfx('settings', 'game_lock', 0.8);
     }
   };
 
@@ -125,6 +138,7 @@ export default function Settings({ onNavigate }) {
   };
 
   const handleStartGame = () => {
+    if (isLaunching) return;
     if (!gameMode) {
       showToast("Please select a game mode before starting.", "warning");
       return;
@@ -155,25 +169,45 @@ export default function Settings({ onNavigate }) {
       }
     };
 
-    onNavigate('host', matchConfig);
+    soundManager.playDynamicSfx('settings', 'start_match', 0.85);
+
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    if (prefersReducedMotion) {
+      onNavigate('host', matchConfig);
+      return;
+    }
+
+    // Trigger 3D buzzer vortex absorption animation before entering Match Preparation
+    setIsLaunching(true);
+    launchTimerRef.current = setTimeout(() => {
+      setIsLaunching(false);
+      onNavigate('host', matchConfig);
+    }, 800);
   };
 
   return (
-    <div className="w-full max-w-4xl bg-[#141929] border border-slate-800/60 rounded-[2.5rem] p-6 md:p-10 shadow-[0_30px_70px_-15px_rgba(0,0,0,0.8)] flex flex-col animate-fadeIn text-slate-200 relative">
+    <div className="w-full max-w-5xl gsc-panel p-6 md:p-8 flex flex-col animate-fadeIn text-gsc-text-primary relative">
       
       {/* IN-APP TOAST NOTIFICATION (NO BROWSER ALERTS) */}
       {toast && (
-        <div className={`fixed top-6 right-6 z-50 flex items-center gap-3 px-5 py-3 rounded-2xl shadow-2xl backdrop-blur-md border transition-all animate-fadeIn ${
-          toast.type === 'warning'
-            ? 'bg-amber-950/95 border-amber-500/60 text-amber-200'
-            : 'bg-indigo-950/95 border-indigo-500/60 text-indigo-200'
-        }`}>
+        <div
+          role="status"
+          className={`fixed top-6 right-6 z-50 flex items-center gap-3 px-4 py-3 rounded-xl shadow-2xl backdrop-blur-md border transition-all animate-fadeIn ${
+            toast.type === 'warning'
+              ? 'bg-amber-950/95 border-amber-500/60 text-amber-100'
+              : 'bg-indigo-950/95 border-indigo-500/60 text-indigo-100'
+          }`}
+        >
           <SvgEmoji name={toast.type === 'warning' ? 'warning' : 'megaphone'} size={18} />
-          <span className="text-xs font-bold">{toast.message}</span>
+          <span className="text-sm font-semibold">{toast.message}</span>
           <button 
             type="button" 
             onClick={() => setToast(null)} 
-            className="ml-3 text-slate-400 hover:text-white font-bold text-xs cursor-pointer"
+            aria-label="Dismiss notification"
+            className="ml-2 text-gsc-text-secondary hover:text-white font-bold text-sm cursor-pointer"
           >
             ✕
           </button>
@@ -181,66 +215,69 @@ export default function Settings({ onNavigate }) {
       )}
 
       <button 
+        type="button"
         onClick={() => onNavigate('home')}
-        className="text-xs font-bold text-slate-400 hover:text-indigo-400 self-start mb-6 flex items-center gap-1 uppercase tracking-wider transition-colors cursor-pointer"
+        className="text-xs font-semibold text-gsc-text-secondary hover:text-gsc-text-primary self-start mb-5 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
       >
         ← Back to Home
       </button>
 
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4 pb-5 border-b border-gsc-border-subtle">
         <div>
-          <h2 className="text-2xl md:text-3xl font-black tracking-tight">Match Settings Panel</h2>
-          <p className="text-xs text-slate-400 mt-1">Organize participants, mini-games, and score buttons for your show.</p>
+          <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-gsc-text-primary">Match Settings Panel</h1>
+          <p className="text-sm text-gsc-text-secondary mt-1">Organize participants, mini-games, and score buttons for your show.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button
+            type="button"
             onClick={handleReset}
             title="Reset all fields and selections to their default values"
-            className="text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-300 px-3.5 py-2 rounded-xl border border-slate-700 transition-all uppercase tracking-wider cursor-pointer shadow-sm"
+            className="gsc-btn-secondary py-2 px-3.5 text-xs"
           >
             Reset Settings
           </button>
         </div>
       </div>
 
-      <div className="space-y-8 mt-6">
+      <div className="space-y-6">
           
           {/* A) Game Mode Selection */}
-          <div className="bg-[#1b2238] p-6 rounded-2xl border border-slate-800">
-            <label className="block text-xs font-black tracking-widest text-indigo-300 uppercase mb-1">A) Game Mode</label>
-            <p className="text-slate-400 text-xs mb-4">Choose how participants will compete in this match.</p>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <section className="gsc-card p-6">
+            <h2 className="text-sm font-bold tracking-wide text-gsc-accent-text uppercase mb-1">A) Game Mode</h2>
+            <p className="text-gsc-text-secondary text-sm mb-4">Choose how participants will compete in this match.</p>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {[
                 { label: '1 vs 1', value: '1vs1', hint: 'Direct duel between 2 players' },
                 { label: 'Team Battle', value: 'team', hint: '2 to 4 teams or groups' },
-                { label: 'Free For All', value: 'freeforall', hint: 'Open individual battle (3-8)' }
+                { label: 'Free For All', value: 'freeforall', hint: 'Open individual battle (3–8)' }
               ].map(({ label, value, hint }) => (
                 <button
+                  type="button"
                   key={value}
                   onClick={() => handleGameModeChange(value)}
                   title={hint}
-                  className={`py-4 px-4 rounded-xl border font-bold transition-all text-center flex flex-col items-center justify-center cursor-pointer ${
+                  className={`py-4 px-4 rounded-xl border font-bold transition-all duration-150 ease-gsc-out text-center flex flex-col items-center justify-center cursor-pointer active:scale-[0.98] ${
                     gameMode === value
-                      ? 'bg-indigo-600 border-indigo-400 text-white shadow-lg'
-                      : 'bg-[#121624] border-slate-800 text-slate-300 hover:border-slate-700'
+                      ? 'bg-gsc-accent border-indigo-400 text-white shadow-md'
+                      : 'bg-gsc-inset border-gsc-border-subtle text-gsc-text-primary hover:border-gsc-border-strong'
                   }`}
                 >
-                  <span className="text-sm">{label}</span>
-                  <span className="text-[10px] opacity-75 font-normal mt-1">{hint}</span>
+                  <span className="text-sm font-bold">{label}</span>
+                  <span className={`text-xs font-medium mt-1 ${gameMode === value ? 'text-indigo-100' : 'text-gsc-text-muted'}`}>{hint}</span>
                 </button>
               ))}
             </div>
 
-            {gameMode && <div className="mt-6 pt-6 border-t border-slate-800/60">
+            {gameMode && <div className="mt-6 pt-5 border-t border-gsc-border-subtle">
               {gameMode === '1vs1' && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-400 uppercase mb-2">Player 1 Name</label>
-                    <input type="text" value={player1} onChange={(e) => setPlayer1(e.target.value)} placeholder="e.g. Alex" className="w-full bg-[#121624] border border-slate-800 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-indigo-500 text-slate-200" />
+                    <label className="block text-xs font-semibold text-gsc-text-secondary mb-2">Player 1 Name</label>
+                    <input type="text" value={player1} onChange={(e) => setPlayer1(e.target.value)} placeholder="e.g. Alex" className="gsc-input" />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-400 uppercase mb-2">Player 2 Name</label>
-                    <input type="text" value={player2} onChange={(e) => setPlayer2(e.target.value)} placeholder="e.g. Sam" className="w-full bg-[#121624] border border-slate-800 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-indigo-500 text-slate-200" />
+                    <label className="block text-xs font-semibold text-gsc-text-secondary mb-2">Player 2 Name</label>
+                    <input type="text" value={player2} onChange={(e) => setPlayer2(e.target.value)} placeholder="e.g. Sam" className="gsc-input" />
                   </div>
                 </div>
               )}
@@ -248,21 +285,21 @@ export default function Settings({ onNavigate }) {
               {gameMode === 'team' && (
                 <div className="space-y-4">
                   <div className="w-48">
-                    <label className="block text-[11px] font-bold text-slate-400 uppercase mb-2">Number of Teams</label>
-                    <select value={teamCount} onChange={(e) => setTeamCount(Number(e.target.value))} className="w-full bg-[#121624] border border-slate-800 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-indigo-500 text-slate-200 cursor-pointer">
+                    <label className="block text-xs font-semibold text-gsc-text-secondary mb-2">Number of Teams</label>
+                    <select value={teamCount} onChange={(e) => setTeamCount(Number(e.target.value))} className="gsc-input cursor-pointer">
                       {[2, 3, 4].map(num => <option key={num} value={num}>{num} Teams</option>)}
                     </select>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
                     {Array.from({ length: teamCount }).map((_, idx) => (
                       <div key={idx}>
-                        <label className="block text-[11px] font-bold text-slate-400 uppercase mb-2">Team {idx + 1} Name</label>
+                        <label className="block text-xs font-semibold text-gsc-text-secondary mb-2">Team {idx + 1} Name</label>
                         <input
                           type="text"
                           value={teams[idx] || ''}
                           onChange={(e) => handleTeamNameChange(idx, e.target.value)}
                           placeholder={`e.g. ${idx === 0 ? 'Red Tigers' : idx === 1 ? 'Blue Sharks' : idx === 2 ? 'Green Dragons' : 'Golden Phoenix'}`}
-                          className="w-full bg-[#121624] border border-slate-800 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-indigo-500 text-slate-200"
+                          className="gsc-input"
                         />
                       </div>
                     ))}
@@ -273,45 +310,45 @@ export default function Settings({ onNavigate }) {
               {gameMode === 'freeforall' && (
                 <div className="space-y-4">
                   <div className="w-48">
-                    <label className="block text-[11px] font-bold text-slate-400 uppercase mb-2">Number of Players</label>
-                    <select value={ffaPlayerCount} onChange={(e) => setFfaPlayerCount(Number(e.target.value))} className="w-full bg-[#121624] border border-slate-800 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-indigo-500 text-slate-200 cursor-pointer">
+                    <label className="block text-xs font-semibold text-gsc-text-secondary mb-2">Number of Players</label>
+                    <select value={ffaPlayerCount} onChange={(e) => setFfaPlayerCount(Number(e.target.value))} className="gsc-input cursor-pointer">
                       {[3, 4, 5, 6, 7, 8].map(num => <option key={num} value={num}>{num} Players</option>)}
                     </select>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 pt-2">
                     {Array.from({ length: ffaPlayerCount }).map((_, idx) => (
                       <div key={idx}>
-                        <label className="block text-[11px] font-bold text-slate-400 uppercase mb-2">Player {idx + 1}</label>
-                        <input type="text" value={ffaPlayers[idx] || ''} onChange={(e) => handleFfaPlayerNameChange(idx, e.target.value)} placeholder={`e.g. Participant ${idx + 1}`} className="w-full bg-[#121624] border border-slate-800 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-indigo-500 text-slate-200" />
+                        <label className="block text-xs font-semibold text-gsc-text-secondary mb-2">Player {idx + 1}</label>
+                        <input type="text" value={ffaPlayers[idx] || ''} onChange={(e) => handleFfaPlayerNameChange(idx, e.target.value)} placeholder={`e.g. Participant ${idx + 1}`} className="gsc-input" />
                       </div>
                     ))}
                   </div>
                 </div>
               )}
             </div>}
-          </div>
+          </section>
 
           {/* B) Interlocking Matchbox Puzzle Deck */}
-          <div className="bg-[#1b2238] p-6 rounded-3xl border border-slate-800 relative overflow-hidden">
+          <section className="gsc-card p-6 relative overflow-hidden">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-2">
               <div>
-                <label className="block text-xs font-black tracking-widest text-indigo-300 uppercase flex items-center gap-1.5">
-                  <SvgEmoji name="puzzle" /> B) Mini-Games Selection
-                </label>
-                <p className="text-slate-400 text-xs mt-1">
-                  Click the games you want to include in the order they will be played during the show. (Max 1 Premium game per match).
+                <h2 className="text-sm font-bold tracking-wide text-gsc-accent-text uppercase flex items-center gap-1.5">
+                  <SvgEmoji name="puzzle" size={16} /> B) Mini-Games Selection
+                </h2>
+                <p className="text-gsc-text-secondary text-sm mt-1">
+                  Click the games in the order they will be played during the show (max 1 Premium game per match).
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-bold text-indigo-400 bg-indigo-500/10 px-3 py-1 rounded-full border border-indigo-500/20">
+                <span className="text-xs font-bold font-mono gsc-tabular text-gsc-text-primary bg-gsc-inset px-3 py-1 rounded-lg border border-gsc-border-subtle">
                   {selectedGames.length} of {allGames.length} selected
                 </span>
                 {selectedGames.some(g => g.plan === 'premium') ? (
-                  <span className="text-[10px] font-bold text-amber-300 bg-amber-500/15 px-2.5 py-1 rounded-full border border-amber-500/30 flex items-center gap-1">
-                    <SvgEmoji name="star" size={12} /> 1/1 Premium Used
+                  <span className="text-xs font-bold font-mono gsc-tabular text-gsc-gold-text bg-amber-500/10 px-2.5 py-1 rounded-lg border border-amber-500/30 inline-flex items-center gap-1">
+                    <SvgEmoji name="star" size={12} /> 1/1 Premium
                   </span>
                 ) : (
-                  <span className="text-[10px] font-bold text-slate-400 bg-slate-800/60 px-2.5 py-1 rounded-full border border-slate-700/60 flex items-center gap-1">
+                  <span className="text-xs font-semibold font-mono gsc-tabular text-gsc-text-muted bg-gsc-inset px-2.5 py-1 rounded-lg border border-gsc-border-subtle inline-flex items-center gap-1">
                     <SvgEmoji name="star" size={12} /> 0/1 Premium
                   </span>
                 )}
@@ -319,9 +356,9 @@ export default function Settings({ onNavigate }) {
             </div>
             
             {/* 3-COLUMN PUZZLE DECK CONTAINER */}
-            <div className="grid grid-cols-1 md:grid-cols-[1fr_210px_1fr] gap-4 items-stretch pt-2">
+            <div className="grid grid-cols-1 md:grid-cols-[1fr_220px_1fr] gap-4 items-stretch pt-2">
               
-              {/* LEFT COLUMN: EVEN GAMES (TAB POINTING RIGHT) */}
+              {/* LEFT COLUMN: EVEN GAMES */}
               <div className="space-y-3 flex flex-col justify-center">
                 {allGames.filter((_, idx) => idx % 2 === 0).map((game, leftIdx) => {
                   const originalIdx = leftIdx * 2;
@@ -333,42 +370,47 @@ export default function Settings({ onNavigate }) {
                   return (
                     <div key={originalIdx} className="relative group/tooltip">
                       <button
+                        type="button"
                         onClick={() => handleGameSelect(game)}
                         disabled={!isAvailable}
-                        className={`w-full p-4 rounded-2xl flex items-center justify-between text-left transition-all duration-200 border relative cursor-pointer ${
+                        className={`w-full p-4 rounded-xl flex items-center justify-between text-left transition-all duration-150 ease-gsc-out border relative cursor-pointer active:scale-[0.99] ${
                           !isAvailable
-                            ? 'bg-[#0f121d] border-slate-800/40 opacity-40 cursor-not-allowed'
+                            ? 'bg-gsc-inset/50 border-gsc-border-subtle opacity-40 cursor-not-allowed'
                             : isSelected
                               ? isPremium
-                                ? 'bg-gradient-to-r from-[#2a1a3e] to-[#3b2055] border-purple-500 shadow-[0_0_20px_rgba(168,85,247,0.3)] translate-x-2 ring-1 ring-purple-400'
-                                : 'bg-gradient-to-r from-[#17203a] to-[#1e2a52] border-indigo-500 shadow-[0_0_20px_rgba(99,102,241,0.3)] translate-x-2 ring-1 ring-indigo-400'
-                              : 'bg-[#121624] border-slate-800 hover:border-slate-700 hover:bg-[#161c2e]'
+                                ? 'gsc-selected-premium translate-x-1.5'
+                                : 'gsc-selected-basic translate-x-1.5'
+                              : 'bg-gsc-inset border-gsc-border-subtle hover:border-gsc-border-strong'
                         }`}
                       >
                         <div className="flex flex-col pr-4">
-                          <span className={`text-sm font-black ${
+                          <span className={`text-sm font-bold ${
                             !isAvailable
-                              ? 'text-slate-500 line-through'
-                              : isSelected ? (isPremium ? 'text-purple-300' : 'text-indigo-300') : 'text-slate-200'
+                              ? 'text-gsc-text-muted line-through'
+                              : isSelected ? (isPremium ? 'text-gsc-gold-text' : 'text-gsc-text-primary') : 'text-gsc-text-primary'
                           }`}>
                             {game.name}
                           </span>
-                          <span className="text-[10px] text-slate-500 font-bold uppercase mt-0.5">
-                            {isPremium ? <span className="inline-flex items-center gap-1"><SvgEmoji name="star" /> Premium Game</span> : <span className="inline-flex items-center gap-1"><SvgEmoji name="gamepad" /> Basic Game</span>}
+                          <span className={`text-xs font-medium mt-0.5 ${isPremium ? 'text-gsc-gold-text' : 'text-gsc-text-muted'}`}>
+                            {isPremium ? <span className="inline-flex items-center gap-1"><SvgEmoji name="star" size={12} /> Premium Game</span> : <span className="inline-flex items-center gap-1"><SvgEmoji name="gamepad" size={12} /> Basic Game</span>}
                           </span>
                         </div>
 
-                        {/* INTERLOCKING PUZZLE TAB & ORDER BADGE ON RIGHT EDGE */}
+                        {/* ORDER BADGE ON RIGHT EDGE */}
                         {isSelected && (
-                          <div className="absolute -right-3.5 top-1/2 -translate-y-1/2 z-20 w-7 h-7 rounded-full bg-gradient-to-r from-indigo-500 to-purple-500 text-white font-black text-xs flex items-center justify-center border-2 border-indigo-300 shadow-[0_0_12px_rgba(99,102,241,0.8)] animate-pulse">
+                          <div className={`gsc-motion-pop-in absolute -right-3.5 top-1/2 -translate-y-1/2 z-20 w-7 h-7 rounded-full font-mono gsc-tabular font-extrabold text-xs flex items-center justify-center border-2 shadow-md ${
+                            isPremium
+                              ? 'bg-gsc-gold text-gsc-canvas border-amber-200'
+                              : 'bg-gsc-accent text-white border-indigo-300'
+                          }`}>
                             #{orderIndex + 1}
                           </div>
                         )}
                       </button>
 
                       {/* TOOLTIP */}
-                      <div className="absolute z-30 bottom-full left-1/2 transform -translate-x-1/2 mb-2 w-64 p-3 bg-[#0f1322] border border-slate-700 rounded-xl shadow-2xl opacity-0 pointer-events-none group-hover/tooltip:opacity-100 transition-opacity duration-200 text-xs text-slate-300 leading-relaxed backdrop-blur-md">
-                        <div className="font-bold text-indigo-400 mb-1">{game.name}</div>
+                      <div className="absolute z-30 bottom-full left-1/2 transform -translate-x-1/2 mb-2 w-64 p-3 bg-gsc-surface border border-gsc-border-strong rounded-xl shadow-2xl opacity-0 pointer-events-none group-hover/tooltip:opacity-100 transition-opacity duration-150 text-xs text-gsc-text-secondary leading-relaxed">
+                        <div className="font-bold text-gsc-text-primary mb-1">{game.name}</div>
                         {game.description}
                       </div>
                     </div>
@@ -376,97 +418,75 @@ export default function Settings({ onNavigate }) {
                 })}
               </div>
 
-              {/* CENTER COLUMN: STATIC CONTROL SPINE HUB WITH LED STATUS LIGHTS */}
-              <div className="bg-[#121624] border-2 border-indigo-500/40 rounded-3xl p-5 shadow-2xl flex flex-col items-center justify-between text-center min-h-[300px] relative overflow-hidden my-2 md:my-0">
-                <div className="absolute inset-0 bg-gradient-to-b from-indigo-500/5 via-purple-500/5 to-transparent pointer-events-none" />
-
-                {/* SPINE HEADER */}
-                <div className="z-10 w-full pb-3 border-b border-slate-800/80">
-                  <div className="flex items-center justify-center gap-1.5 mb-1">
-                    <span className="w-2 h-2 rounded-full bg-indigo-500 animate-ping" />
-                    <span className="text-[10px] font-black tracking-widest text-indigo-400 uppercase">
-                      SPINE CONTROL
-                    </span>
-                  </div>
-                  <h4 className="text-xs font-black text-slate-200 uppercase tracking-tight">
-                    MATCH SUMMARY
-                  </h4>
+              {/* CENTER COLUMN: MATCH SUMMARY CONTROL HUB */}
+              <div className="gsc-inset border-gsc-border-strong p-4 flex flex-col items-center justify-between text-center min-h-[340px] my-2 md:my-0 gap-3">
+                <div className="w-full pb-2.5 border-b border-gsc-border-subtle">
+                  <h3 className="text-xs font-bold tracking-wider text-gsc-text-secondary uppercase">
+                    Match Summary
+                  </h3>
                 </div>
 
-                {/* CENTRAL LED STATUS INDICATOR LIGHTS */}
-                <div className="z-10 w-full space-y-4 py-3">
-                  
-                  {/* LED 1: POWER & READINESS LIGHT */}
-                  <div className="bg-[#0b0e17] border border-slate-800 p-2.5 rounded-2xl flex items-center justify-between px-3">
-                    <span className="text-[10px] font-bold text-slate-400 uppercase">STATUS</span>
+                {/* 3D INTERACTIVE BUZZER CORE (ABSORBS SELECTED ACTIVITIES ON LAUNCH) */}
+                <SettingsStage3D
+                  gameMode={gameMode}
+                  selectedGames={selectedGames}
+                  isAbsorbing={isLaunching}
+                  onBuzzerClick={() => soundManager.playDynamicSfx('settings', 'mode_select', 0.7)}
+                />
+
+                {/* STATUS TELEMETRY */}
+                <div className="w-full space-y-2">
+                  <div className="bg-gsc-surface border border-gsc-border-subtle p-2 rounded-lg flex items-center justify-between px-3">
+                    <span className="text-xs font-semibold text-gsc-text-muted">Status</span>
                     <div className="flex items-center gap-1.5">
-                      <span className={`w-3 h-3 rounded-full border shadow-md transition-all ${
-                        selectedGames.length > 0
-                          ? 'bg-emerald-500 border-emerald-300 shadow-emerald-500/50 animate-pulse'
-                          : 'bg-amber-500 border-amber-300 shadow-amber-500/50'
+                      <span className={`w-2 h-2 rounded-full ${
+                        isLaunching
+                          ? 'bg-gsc-accent-text'
+                          : selectedGames.length > 0 ? 'bg-gsc-success-text' : 'bg-gsc-gold-text'
                       }`} />
-                      <span className={`text-[10px] font-black uppercase ${
-                        selectedGames.length > 0 ? 'text-emerald-400' : 'text-amber-400'
+                      <span className={`text-xs font-bold ${
+                        isLaunching
+                          ? 'text-gsc-accent-text'
+                          : selectedGames.length > 0 ? 'text-gsc-success-text' : 'text-gsc-gold-text'
                       }`}>
-                        {selectedGames.length > 0 ? 'READY TO PLAY!' : 'SELECT GAMES'}
+                        {isLaunching ? 'Loading…' : selectedGames.length > 0 ? 'Ready' : 'Pending'}
                       </span>
                     </div>
                   </div>
 
-                  {/* LED 2: INTERLOCKED BLOCKS COUNTER */}
-                  <div className="bg-[#0b0e17] border border-slate-800 p-2.5 rounded-2xl flex items-center justify-between px-3">
-                    <span className="text-[10px] font-bold text-slate-400 uppercase">SELECTED</span>
-                    <span className="text-xs font-black font-mono text-purple-400 bg-purple-500/10 px-2 py-0.5 rounded-md border border-purple-500/20">
+                  <div className="bg-gsc-surface border border-gsc-border-subtle p-2 rounded-lg flex items-center justify-between px-3">
+                    <span className="text-xs font-semibold text-gsc-text-muted">Selected</span>
+                    <span className="text-xs font-extrabold font-mono gsc-tabular text-gsc-text-primary">
                       {selectedGames.length} / {allGames.length}
                     </span>
                   </div>
-
-                  {/* LED 3: ENERGY METER BAR */}
-                  <div className="bg-[#0b0e17] border border-slate-800 p-2.5 rounded-2xl text-left space-y-1.5">
-                    <div className="flex justify-between items-center text-[9px] font-black uppercase tracking-wider text-indigo-300">
-                      <span>ACTIVE GAMES</span>
-                      <span>{Math.round((selectedGames.length / Math.max(1, allGames.length)) * 100)}%</span>
-                    </div>
-                    <div className="w-full bg-slate-800 h-2 rounded-full overflow-hidden p-0.5 border border-slate-700">
-                      <div 
-                        className="bg-gradient-to-r from-indigo-500 via-purple-500 to-amber-400 h-full rounded-full transition-all duration-300"
-                        style={{ width: `${Math.round((selectedGames.length / Math.max(1, allGames.length)) * 100)}%` }}
-                      />
-                    </div>
-                  </div>
-
                 </div>
 
-                {/* SPINE FOOTER STATUS BADGE & ACTION CONTROLS */}
-                <div className="z-10 w-full pt-3 border-t border-slate-800/80 space-y-3">
-                  <span className="text-[9px] font-mono text-slate-500 uppercase tracking-widest block">
-                    {selectedGames.length > 0 ? <span className="inline-flex items-center gap-1.5"><SvgEmoji name="lightning" /> READY TO BEGIN</span> : <span className="inline-flex items-center gap-1.5"><SvgEmoji name="hourglass" /> SELECT AT LEAST ONE GAME</span>}
-                  </span>
+                {/* MATCH CENTRAL DECK ACTION BUTTONS */}
+                <div className="w-full pt-2.5 border-t border-gsc-border-subtle space-y-2">
+                  <button
+                    type="button"
+                    disabled={isLaunching}
+                    onClick={handleStartGame}
+                    className="gsc-btn-primary w-full py-3"
+                  >
+                    <span>{isLaunching ? 'Launching…' : 'Start Match'}</span>
+                    <SvgEmoji name="rocket" size={16} />
+                  </button>
 
-                  {/* MATCH CENTRAL DECK ACTION BUTTONS */}
-                  <div className="space-y-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={handleStartGame}
-                      className="w-full bg-gradient-to-r from-emerald-500 via-teal-500 to-emerald-600 hover:from-emerald-400 hover:via-teal-400 hover:to-emerald-500 text-slate-950 font-black text-sm py-3 px-4 rounded-xl shadow-[0_4px_18px_rgba(16,185,129,0.35)] hover:shadow-[0_6px_22px_rgba(16,185,129,0.5)] active:scale-95 transform transition-all duration-150 uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer"
-                    >
-                      <span>Start Match</span>
-                      <span className="text-base flex items-center"><SvgEmoji name="rocket" /></span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => onNavigate('home')}
-                      className="w-full py-2.5 px-4 rounded-xl bg-[#1b2238] hover:bg-[#252f4c] border border-slate-700/80 text-slate-300 hover:text-white font-black text-xs uppercase tracking-wider transition-all duration-150 shadow-sm hover:shadow-md active:scale-95 flex items-center justify-center gap-2 cursor-pointer"
-                    >
-                      <span className="text-sm flex items-center"><SvgEmoji name="back" /></span>
-                      <span>Main Menu</span>
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    disabled={isLaunching}
+                    onClick={() => onNavigate('home')}
+                    className="gsc-btn-secondary w-full py-2 text-xs"
+                  >
+                    <SvgEmoji name="back" size={14} />
+                    <span>Main Menu</span>
+                  </button>
                 </div>
               </div>
 
-              {/* RIGHT COLUMN: ODD GAMES (TAB POINTING LEFT) */}
+              {/* RIGHT COLUMN: ODD GAMES */}
               <div className="space-y-3 flex flex-col justify-center">
                 {allGames.filter((_, idx) => idx % 2 !== 0).map((game, rightIdx) => {
                   const originalIdx = rightIdx * 2 + 1;
@@ -478,42 +498,47 @@ export default function Settings({ onNavigate }) {
                   return (
                     <div key={originalIdx} className="relative group/tooltip">
                       <button
+                        type="button"
                         onClick={() => handleGameSelect(game)}
                         disabled={!isAvailable}
-                        className={`w-full p-4 rounded-2xl flex items-center justify-between text-left transition-all duration-200 border relative cursor-pointer ${
+                        className={`w-full p-4 rounded-xl flex items-center justify-between text-left transition-all duration-150 ease-gsc-out border relative cursor-pointer active:scale-[0.99] ${
                           !isAvailable
-                            ? 'bg-[#0f121d] border-slate-800/40 opacity-40 cursor-not-allowed'
+                            ? 'bg-gsc-inset/50 border-gsc-border-subtle opacity-40 cursor-not-allowed'
                             : isSelected
                               ? isPremium
-                                ? 'bg-gradient-to-l from-[#2a1a3e] to-[#3b2055] border-purple-500 shadow-[0_0_20px_rgba(168,85,247,0.3)] -translate-x-2 ring-1 ring-purple-400'
-                                : 'bg-gradient-to-l from-[#17203a] to-[#1e2a52] border-indigo-500 shadow-[0_0_20px_rgba(99,102,241,0.3)] -translate-x-2 ring-1 ring-indigo-400'
-                              : 'bg-[#121624] border-slate-800 hover:border-slate-700 hover:bg-[#161c2e]'
+                                ? 'gsc-selected-premium -translate-x-1.5'
+                                : 'gsc-selected-basic -translate-x-1.5'
+                              : 'bg-gsc-inset border-gsc-border-subtle hover:border-gsc-border-strong'
                         }`}
                       >
-                        {/* INTERLOCKING PUZZLE TAB & ORDER BADGE ON LEFT EDGE */}
+                        {/* ORDER BADGE ON LEFT EDGE */}
                         {isSelected && (
-                          <div className="absolute -left-3.5 top-1/2 -translate-y-1/2 z-20 w-7 h-7 rounded-full bg-gradient-to-r from-indigo-500 to-purple-500 text-white font-black text-xs flex items-center justify-center border-2 border-indigo-300 shadow-[0_0_12px_rgba(99,102,241,0.8)] animate-pulse">
+                          <div className={`gsc-motion-pop-in absolute -left-3.5 top-1/2 -translate-y-1/2 z-20 w-7 h-7 rounded-full font-mono gsc-tabular font-extrabold text-xs flex items-center justify-center border-2 shadow-md ${
+                            isPremium
+                              ? 'bg-gsc-gold text-gsc-canvas border-amber-200'
+                              : 'bg-gsc-accent text-white border-indigo-300'
+                          }`}>
                             #{orderIndex + 1}
                           </div>
                         )}
 
                         <div className="flex flex-col pl-4">
-                          <span className={`text-sm font-black ${
+                          <span className={`text-sm font-bold ${
                             !isAvailable
-                              ? 'text-slate-500 line-through'
-                              : isSelected ? (isPremium ? 'text-purple-300' : 'text-indigo-300') : 'text-slate-200'
+                              ? 'text-gsc-text-muted line-through'
+                              : isSelected ? (isPremium ? 'text-gsc-gold-text' : 'text-gsc-text-primary') : 'text-gsc-text-primary'
                           }`}>
                             {game.name}
                           </span>
-                          <span className="text-[10px] text-slate-500 font-bold uppercase mt-0.5">
-                            {isPremium ? <span className="inline-flex items-center gap-1"><SvgEmoji name="star" /> Premium Game</span> : <span className="inline-flex items-center gap-1"><SvgEmoji name="gamepad" /> Basic Game</span>}
+                          <span className={`text-xs font-medium mt-0.5 ${isPremium ? 'text-gsc-gold-text' : 'text-gsc-text-muted'}`}>
+                            {isPremium ? <span className="inline-flex items-center gap-1"><SvgEmoji name="star" size={12} /> Premium Game</span> : <span className="inline-flex items-center gap-1"><SvgEmoji name="gamepad" size={12} /> Basic Game</span>}
                           </span>
                         </div>
                       </button>
 
                       {/* TOOLTIP */}
-                      <div className="absolute z-30 bottom-full left-1/2 transform -translate-x-1/2 mb-2 w-64 p-3 bg-[#0f1322] border border-slate-700 rounded-xl shadow-2xl opacity-0 pointer-events-none group-hover/tooltip:opacity-100 transition-opacity duration-200 text-xs text-slate-300 leading-relaxed backdrop-blur-md">
-                        <div className="font-bold text-indigo-400 mb-1">{game.name}</div>
+                      <div className="absolute z-30 bottom-full left-1/2 transform -translate-x-1/2 mb-2 w-64 p-3 bg-gsc-surface border border-gsc-border-strong rounded-xl shadow-2xl opacity-0 pointer-events-none group-hover/tooltip:opacity-100 transition-opacity duration-150 text-xs text-gsc-text-secondary leading-relaxed">
+                        <div className="font-bold text-gsc-text-primary mb-1">{game.name}</div>
                         {game.description}
                       </div>
                     </div>
@@ -522,36 +547,39 @@ export default function Settings({ onNavigate }) {
               </div>
 
             </div>
-          </div>
+          </section>
 
           {/* C) Dynamic Score Presets Toolkit */}
-          <div className="bg-[#1b2238] p-6 rounded-2xl border border-slate-800">
-            <div className="flex justify-between items-center mb-2">
-              <label className="block text-xs font-black tracking-widest text-indigo-300 uppercase">
+          <section className="gsc-card p-6">
+            <div className="flex justify-between items-center mb-2 gap-3">
+              <h2 className="text-sm font-bold tracking-wide text-gsc-accent-text uppercase font-mono gsc-tabular">
                 C) Score Presets ({scorePresets.length} / 8)
-              </label>
+              </h2>
               <button
+                type="button"
                 onClick={handleAddScorePreset}
                 disabled={scorePresets.length >= 8}
-                className="text-xs font-black bg-indigo-500/10 border border-indigo-500/30 hover:border-indigo-400 text-indigo-400 px-3 py-1 rounded-lg transition-all uppercase tracking-wide disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                className="gsc-btn-secondary py-1.5 px-3 text-xs"
               >
                 + Add Button
               </button>
             </div>
-            <p className="text-slate-400 text-xs mb-4">Quick point values you can add (+) or subtract (-) with a single click during the match (Min 2 - Max 8 buttons).</p>
+            <p className="text-gsc-text-secondary text-sm mb-4">Quick point values you can add (+) or subtract (−) with a single click during the match (2–8 buttons).</p>
             
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {scorePresets.map((preset, index) => (
-                <div key={preset.id} className="flex flex-col gap-1.5 p-3 bg-[#121624] border border-slate-800/80 rounded-xl relative group">
+                <div key={preset.id} className="flex flex-col gap-1.5 p-3 gsc-inset relative group">
                   <button
+                    type="button"
                     onClick={() => handleRemoveScorePreset(preset.id)}
                     disabled={scorePresets.length <= 2}
-                    className="absolute top-1 right-2 text-slate-600 hover:text-rose-400 text-xs font-bold transition-colors disabled:opacity-0 disabled:pointer-events-none cursor-pointer"
+                    className="absolute top-2 right-2 text-gsc-text-muted hover:text-gsc-danger-text text-xs font-bold transition-colors disabled:opacity-0 disabled:pointer-events-none cursor-pointer"
                     title="Remove button"
+                    aria-label={`Remove preset ${index + 1}`}
                   >
-                    ×
+                    ✕
                   </button>
-                  <span className="text-[9px] text-slate-500 font-bold uppercase tracking-wider">
+                  <span className="text-xs text-gsc-text-muted font-semibold font-mono gsc-tabular">
                     Preset #{index + 1}
                   </span>
                   <input 
@@ -559,12 +587,12 @@ export default function Settings({ onNavigate }) {
                     value={preset.value} 
                     onChange={(e) => handleScoreValueChange(preset.id, e.target.value)} 
                     placeholder="e.g. 50" 
-                    className="bg-[#0f121d] border-b-4 border-slate-950 font-black text-center p-2 rounded-lg focus:outline-none focus:border-indigo-500 text-slate-200 text-base shadow-inner w-full" 
+                    className="gsc-input text-center font-mono font-extrabold gsc-tabular text-base py-2" 
                   />
                 </div>
               ))}
             </div>
-          </div>
+          </section>
 
         </div>
 

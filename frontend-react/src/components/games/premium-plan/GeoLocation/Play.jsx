@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import SvgEmoji from '../../../SvgEmoji';
+import soundManager from '../../../../services/soundManager';
 
 // Default rich landmarks pool with 3 high-quality, verified public images per location
 const DEFAULT_LOCATIONS = [
@@ -143,6 +144,7 @@ export default function GeoLocationPlay({ profiles = [], setupData = {}, onSelec
     setIsAnswerRevealed(false);
     setCurrentImageIndex(0);
     setImageLoaded(false);
+    soundManager.playDynamicSfx('geolocation', 'start_game', 0.85);
   };
 
   // Handler for Rule 3: Next Image (No going back)
@@ -151,12 +153,14 @@ export default function GeoLocationPlay({ profiles = [], setupData = {}, onSelec
     if (currentImageIndex < currentLocation.images.length - 1) {
       setImageLoaded(false);
       setCurrentImageIndex(prev => prev + 1);
+      soundManager.playDynamicSfx('geolocation', 'next_image', 0.75);
     }
   };
 
   // Handler for Rule 2: Reveal Answer
   const handleRevealAnswer = () => {
     setIsAnswerRevealed(true);
+    soundManager.playDynamicSfx('geolocation', 'reveal_answer', 0.9);
   };
 
   // Handler for Rule 2: Next Round

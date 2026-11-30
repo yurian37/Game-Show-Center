@@ -1,3 +1,448 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* ============================================================================
+   GAME SHOW CENTER — FASE 1 VISUAL FOUNDATION
+   Skills: better-colors + better-typography + anti-slop-design
+   ============================================================================ */
+
+:root,
+:root[data-theme='dark'] {
+  /* Neutral Broadcast Ramp (Deep Studio Obsidian — Default Dark Mode) */
+  --gsc-bg-canvas: #090b10;
+  --gsc-bg-surface: #111520;
+  --gsc-bg-elevated: #171d2c;
+  --gsc-bg-inset: #0c0f17;
+  --gsc-bg-stage-3d: #090b10;
+
+  /* Crisp 1px Hairline Borders */
+  --gsc-border-subtle: rgba(255, 255, 255, 0.08);
+  --gsc-border-strong: rgba(255, 255, 255, 0.16);
+
+  /* Text Hierarchy (WCAG AA/AAA verified on canvas & surface) */
+  --gsc-text-primary: #f8fafc;
+  --gsc-text-secondary: #cbd5e1;
+  --gsc-text-muted: #94a3b8;
+
+  /* Brand & Semantic Status Roles (>15deg OKLCH hue separation) */
+  --gsc-accent-solid: #4f46e5;
+  --gsc-accent-hover: #4338ca;
+  --gsc-accent-text: #818cf8;
+  --gsc-accent-soft: rgba(79, 70, 229, 0.18);
+
+  --gsc-gold-solid: #f59e0b;
+  --gsc-gold-hover: #d97706;
+  --gsc-gold-text: #fbbf24;
+  --gsc-gold-soft: rgba(245, 158, 11, 0.16);
+
+  --gsc-success-solid: #059669;
+  --gsc-success-hover: #047857;
+  --gsc-success-text: #34d399;
+  --gsc-success-soft: rgba(5, 150, 105, 0.22);
+
+  --gsc-danger-solid: #e11d48;
+  --gsc-danger-hover: #be123c;
+  --gsc-danger-text: #fb7185;
+  --gsc-danger-soft: rgba(225, 29, 72, 0.22);
+
+  --gsc-panel-shadow: 0 20px 50px -20px rgba(0, 0, 0, 0.75);
+}
+
+:root[data-theme='light'] {
+  /* Calibrated Studio Light Mode (WCAG AA/AAA verified) */
+  --gsc-bg-canvas: #eef2f7;
+  --gsc-bg-surface: #ffffff;
+  --gsc-bg-elevated: #f8fafc;
+  --gsc-bg-inset: #e2e8f0;
+  --gsc-bg-stage-3d: #0f1320; /* High-contrast dark studio viewport for 3D neon/gold models */
+
+  /* Crisp 1px Hairline Borders */
+  --gsc-border-subtle: rgba(15, 23, 42, 0.1);
+  --gsc-border-strong: rgba(15, 23, 42, 0.2);
+
+  /* Text Hierarchy (Darkened lightness for >= 4.5:1 contrast on light surfaces) */
+  --gsc-text-primary: #0f172a;
+  --gsc-text-secondary: #334155;
+  --gsc-text-muted: #475569;
+
+  /* Brand & Semantic Status Roles (calibrated lightness for light backgrounds) */
+  --gsc-accent-solid: #4f46e5;
+  --gsc-accent-hover: #4338ca;
+  --gsc-accent-text: #4338ca;
+  --gsc-accent-soft: rgba(79, 70, 229, 0.12);
+
+  --gsc-gold-solid: #f59e0b;
+  --gsc-gold-hover: #d97706;
+  --gsc-gold-text: #b45309;
+  --gsc-gold-soft: rgba(245, 158, 11, 0.16);
+
+  --gsc-success-solid: #059669;
+  --gsc-success-hover: #047857;
+  --gsc-success-text: #047857;
+  --gsc-success-soft: rgba(5, 150, 105, 0.14);
+
+  --gsc-danger-solid: #e11d48;
+  --gsc-danger-hover: #be123c;
+  --gsc-danger-text: #be123c;
+  --gsc-danger-soft: rgba(225, 29, 72, 0.14);
+
+  --gsc-panel-shadow: 0 14px 36px -16px rgba(15, 23, 42, 0.14);
+}
+
+@layer base {
+  html {
+    background-color: var(--gsc-bg-canvas);
+    color: var(--gsc-text-primary);
+    font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    background-color: var(--gsc-bg-canvas);
+    color: var(--gsc-text-primary);
+    line-height: 1.55;
+    overflow: auto !important; /* Prevents Spline runtime scroll hijacking */
+  }
+
+  h1, h2, h3, h4 {
+    text-wrap: balance;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+  }
+
+  p {
+    text-wrap: pretty;
+    line-height: 1.55;
+  }
+
+  /* Accessible focus-visible standard across all interactive primitives */
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid var(--gsc-accent-text);
+    outline-offset: 2px;
+  }
+
+  /* Selection carries brand identity while maintaining high legibility */
+  ::selection {
+    background-color: var(--gsc-accent-solid);
+    color: #ffffff;
+  }
+}
+
+@layer components {
+  /* Tabular numerals for scores, counters, timers, and rankings */
+  .gsc-tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Broadcast Surface Containers (disciplined radii & crisp 1px borders) */
+  .gsc-panel {
+    background-color: var(--gsc-bg-surface);
+    border: 1px solid var(--gsc-border-subtle);
+    border-radius: 1.25rem;
+    box-shadow: var(--gsc-panel-shadow);
+  }
+
+  .gsc-card {
+    background-color: var(--gsc-bg-elevated);
+    border: 1px solid var(--gsc-border-subtle);
+    border-radius: 0.875rem;
+  }
+
+  .gsc-inset {
+    background-color: var(--gsc-bg-inset);
+    border: 1px solid var(--gsc-border-subtle);
+    border-radius: 0.75rem;
+  }
+
+  .gsc-stage-3d {
+    background-color: var(--gsc-bg-stage-3d);
+    border: 1px solid var(--gsc-border-subtle);
+  }
+
+  /* Theme-aware semantic fills for selected cards & score badges */
+  .gsc-selected-basic {
+    background-color: var(--gsc-accent-soft);
+    border-color: var(--gsc-accent-solid);
+  }
+
+  .gsc-selected-premium {
+    background-color: var(--gsc-gold-soft);
+    border-color: var(--gsc-gold-solid);
+  }
+
+  .gsc-score-pos {
+    background-color: var(--gsc-success-soft);
+    color: var(--gsc-success-text);
+    border-color: rgba(5, 150, 105, 0.35);
+  }
+
+  .gsc-score-neg {
+    background-color: var(--gsc-danger-soft);
+    color: var(--gsc-danger-text);
+    border-color: rgba(225, 29, 72, 0.35);
+  }
+
+  /* 8-State Interactive Button Primitives */
+  .gsc-btn-primary {
+    @apply inline-flex items-center justify-center gap-2 font-bold text-sm rounded-xl px-5 py-3 text-white cursor-pointer transition-all duration-150 ease-gsc-out active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100;
+    background-color: var(--gsc-accent-solid);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+  }
+
+  .gsc-btn-primary:hover:not(:disabled) {
+    background-color: var(--gsc-accent-hover);
+  }
+
+  .gsc-btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 font-semibold text-sm rounded-xl px-4 py-2.5 cursor-pointer transition-all duration-150 ease-gsc-out active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100;
+    background-color: var(--gsc-bg-elevated);
+    color: var(--gsc-text-secondary);
+    border: 1px solid var(--gsc-border-strong);
+  }
+
+  .gsc-btn-secondary:hover:not(:disabled) {
+    color: var(--gsc-text-primary);
+    border-color: rgba(255, 255, 255, 0.28);
+  }
+
+  .gsc-btn-gold {
+    @apply inline-flex items-center justify-center gap-2 font-extrabold text-sm rounded-xl px-5 py-2.5 cursor-pointer transition-all duration-150 ease-gsc-out active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed;
+    background-color: var(--gsc-gold-solid);
+    color: #090b10;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+  }
+
+  .gsc-btn-gold:hover:not(:disabled) {
+    background-color: #fbbf24;
+  }
+
+  /* Form Input Primitive (16px on mobile to prevent iOS Safari zoom) */
+  .gsc-input {
+    @apply w-full rounded-xl px-3.5 py-2.5 text-base sm:text-sm font-medium transition-colors duration-150;
+    background-color: var(--gsc-bg-inset);
+    color: var(--gsc-text-primary);
+    border: 1px solid var(--gsc-border-strong);
+  }
+
+  .gsc-input::placeholder {
+    color: var(--gsc-text-muted);
+  }
+
+  .gsc-input:focus {
+    outline: none;
+    border-color: var(--gsc-accent-text);
+    box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.25);
+  }
+}
+
+@keyframes gscFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ============================================================================
+   FASE 2 — DESIGN SPELLS & UI-MOTION CHOREOGRAPHY
+   Calibrated GPU-accelerated Spring, Snap, Pop-in, Wiggle, Shimmer & Reveal
+   ============================================================================ */
+
+@keyframes gscPopIn {
+  0% {
+    opacity: 0;
+    transform: translateY(-50%) scale(0.65);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(-50%) scale(1.1);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(-50%) scale(1);
+  }
+}
+
+@keyframes gscCrownPop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 6px) scale(0.7);
+  }
+  65% {
+    opacity: 1;
+    transform: translate(-50%, -2px) scale(1.08);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+@keyframes gscSpringPop {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.06);
+  }
+  70% {
+    transform: scale(0.98);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes gscWiggle {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-5px);
+  }
+  45% {
+    transform: translateX(5px);
+  }
+  70% {
+    transform: translateX(-3px);
+  }
+  85% {
+    transform: translateX(2px);
+  }
+}
+
+@keyframes gscFloatDelta {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 8px) scale(0.85);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(-50%, -4px) scale(1.06);
+  }
+  75% {
+    opacity: 1;
+    transform: translate(-50%, -20px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -30px) scale(0.95);
+  }
+}
+
+@keyframes gscRevealBlur {
+  0% {
+    opacity: 0;
+    filter: blur(10px);
+    transform: scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    filter: blur(0);
+    transform: scale(1);
+  }
+}
+
+@keyframes gscStaggerUp {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes gscShimmerSweep {
+  0% {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(220%) skewX(-18deg);
+  }
+}
+
+.animate-fadeIn {
+  animation: gscFadeIn 220ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
+}
+
+.gsc-motion-pop-in {
+  animation: gscPopIn 280ms cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+.gsc-spell-crown-pop {
+  animation: gscCrownPop 320ms cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+.gsc-motion-spring-pop {
+  animation: gscSpringPop 360ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.gsc-motion-wiggle {
+  animation: gscWiggle 320ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.gsc-spell-float-delta {
+  animation: gscFloatDelta 950ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
+  pointer-events: none;
+}
+
+.gsc-motion-reveal-blur {
+  animation: gscRevealBlur 420ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
+}
+
+.gsc-motion-stagger {
+  opacity: 0;
+  animation: gscStaggerUp 320ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
+}
+
+.gsc-spell-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.gsc-spell-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(251, 191, 36, 0.14),
+    transparent
+  );
+  animation: gscShimmerSweep 2.6s cubic-bezier(0.23, 1, 0.32, 1) infinite;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fadeIn,
+  .gsc-motion-pop-in,
+  .gsc-spell-crown-pop,
+  .gsc-motion-spring-pop,
+  .gsc-motion-wiggle,
+  .gsc-spell-float-delta,
+  .gsc-motion-reveal-blur,
+  .gsc-motion-stagger {
+    animation: none;
+    opacity: 1;
+    filter: none;
+    transform: none;
+  }
+
+  .gsc-spell-shimmer::after {
+    display: none;
+  }
+}

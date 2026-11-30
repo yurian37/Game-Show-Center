@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import logoImg from './assets/logo.png';
 import LoadPage from './components/LoadPage';
 import Settings from './components/Settings';
@@ -53,6 +53,29 @@ class ErrorBoundary extends React.Component {
 }
 
 export default function App() {
+  // 0. Theme state (Dark Mode by default, persisted in localStorage)
+  const [theme, setTheme] = useState(() => {
+    try {
+      const saved = localStorage.getItem('gsc_theme');
+      return saved === 'light' ? 'light' : 'dark';
+    } catch {
+      return 'dark';
+    }
+  });
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    try {
+      localStorage.setItem('gsc_theme', theme);
+    } catch {
+      // Ignore storage quota / private mode restrictions
+    }
+  }, [theme]);
+
+  const toggleTheme = () => {
+    setTheme(prev => (prev === 'dark' ? 'light' : 'dark'));
+  };
+
   // 1. Estado maestro para la pantalla actual
   const [screen, setScreen] = useState('home');
   
@@ -80,53 +103,89 @@ export default function App() {
 
 
   return (
-    <div className="min-h-screen bg-[#0d111c] text-slate-100 flex flex-col justify-between font-sans selection:bg-indigo-500 selection:text-white">
+    <div className="min-h-screen bg-gsc-canvas text-gsc-text-primary flex flex-col justify-between font-sans">
       
       {/* HEADER */}
-      <header className="bg-[#141929] p-4 px-6 md:px-8 flex flex-wrap justify-between items-center border-b border-slate-800 shadow-xl z-10 gap-3">
-        <div className="flex items-center gap-3 cursor-pointer" onClick={() => handleNavigate('home')}>
+      <header className="bg-gsc-surface py-3.5 px-6 md:px-8 flex flex-wrap justify-between items-center border-b border-gsc-border-subtle z-10 gap-3">
+        <button
+          type="button"
+          className="flex items-center gap-3 cursor-pointer text-left rounded-lg"
+          onClick={() => handleNavigate('home')}
+        >
           <img 
             src={logoImg} 
             alt="Game Show Center Logo" 
-            className="h-10 w-auto object-contain drop-shadow-[0_2px_8px_rgba(99,102,241,0.3)]"
+            className="h-9 w-auto object-contain"
           />
-          <h1 className="text-2xl md:text-3xl font-black tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-purple-400 to-pink-400 drop-shadow-[0_2px_10px_rgba(99,102,241,0.3)]">
-            GAME SHOW CENTER
-          </h1>
-        </div>
+          <span className="text-xl md:text-2xl font-extrabold tracking-tight text-gsc-text-primary">
+            Game Show Center
+          </span>
+        </button>
 
-        <nav className="flex items-center gap-2 sm:gap-4 text-xs font-bold text-slate-400">
+        <nav className="flex items-center gap-1.5 sm:gap-2 text-sm font-semibold text-gsc-text-secondary" aria-label="Main navigation">
           <button
+            type="button"
             onClick={() => handleNavigate('home')}
-            className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
-              screen === 'home' ? 'text-indigo-400 bg-indigo-500/10' : 'hover:text-slate-200'
+            className={`px-3 py-1.5 rounded-lg transition-colors duration-150 cursor-pointer ${
+              screen === 'home'
+                ? 'text-gsc-text-primary bg-gsc-elevated border border-gsc-border-strong'
+                : 'hover:text-gsc-text-primary hover:bg-gsc-elevated/60'
             }`}
           >
             Home
           </button>
           <button
+            type="button"
             onClick={() => handleNavigate('settings')}
-            className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
-              screen === 'settings' ? 'text-purple-400 bg-purple-500/10' : 'hover:text-slate-200'
+            className={`px-3 py-1.5 rounded-lg transition-colors duration-150 cursor-pointer ${
+              screen === 'settings'
+                ? 'text-gsc-text-primary bg-gsc-elevated border border-gsc-border-strong'
+                : 'hover:text-gsc-text-primary hover:bg-gsc-elevated/60'
             }`}
           >
             Game Settings
           </button>
           <button
+            type="button"
             onClick={() => handleOpenLegal('contact')}
-            className="hover:text-emerald-400 transition-colors cursor-pointer hidden sm:inline"
+            className="px-3 py-1.5 rounded-lg hover:text-gsc-text-primary hover:bg-gsc-elevated/60 transition-colors duration-150 cursor-pointer hidden sm:inline-flex"
           >
             Contact Us
           </button>
           <button
+            type="button"
             onClick={() => handleOpenLegal('privacy')}
-            className="hover:text-indigo-400 transition-colors cursor-pointer hidden sm:inline"
+            className="px-3 py-1.5 rounded-lg hover:text-gsc-text-primary hover:bg-gsc-elevated/60 transition-colors duration-150 cursor-pointer hidden sm:inline-flex"
           >
             Privacy Policy
           </button>
-          <div className="bg-[#1e253b] border border-indigo-500/20 rounded-xl px-3 py-1 shadow-inner text-[11px]">
-            <span className="text-slate-400">by </span>
-            <span className="font-bold text-indigo-300">YonIA Enterprise</span>
+          <button
+            type="button"
+            onClick={toggleTheme}
+            title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+            aria-label={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gsc-elevated border border-gsc-border-strong text-xs font-bold text-gsc-text-primary hover:border-gsc-accent-text transition-colors duration-150 cursor-pointer"
+          >
+            {theme === 'dark' ? (
+              <>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="4" />
+                  <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+                </svg>
+                <span className="hidden md:inline">Light</span>
+              </>
+            ) : (
+              <>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+                </svg>
+                <span className="hidden md:inline">Dark</span>
+              </>
+            )}
+          </button>
+          <div className="bg-gsc-inset border border-gsc-border-subtle rounded-lg px-3 py-1 text-xs ml-1">
+            <span className="text-gsc-text-muted">by </span>
+            <span className="font-bold text-gsc-text-secondary">YonIA Enterprise</span>
           </div>
         </nav>
       </header>
@@ -135,11 +194,10 @@ export default function App() {
       <div className="flex flex-grow w-full max-w-[1920px] mx-auto items-stretch relative">
         
         {/* PUBLICIDAD IZQUIERDA (SPONSOR SPACE 1 - Adsterra Banner & Offline Edition Spotlight) */}
-        <aside className="hidden lg:flex w-52 xl:w-72 bg-[#111524] border-r border-slate-800/80 flex-col p-3 xl:p-5 justify-start items-center relative shrink-0">
-          <div className="absolute inset-0 bg-gradient-to-b from-indigo-500/5 to-transparent pointer-events-none" />
+        <aside className="hidden lg:flex w-52 xl:w-64 bg-gsc-surface/50 border-r border-gsc-border-subtle flex-col p-4 justify-start items-center relative shrink-0">
           <div className="w-full text-center sticky top-6">
-            <p className="text-[10px] font-black text-indigo-400/60 tracking-[0.3em] uppercase mb-4 select-none">
-              SPONSOR SPACE
+            <p className="text-xs font-semibold text-gsc-text-muted tracking-wider uppercase mb-4">
+              Sponsor Space
             </p>
             
             <AdsterraBanner zoneKey="4e1cbb94898a46491d4e929a66cfbc53" position="left" label="Sponsored Space" width={160} height={600} />
@@ -147,7 +205,7 @@ export default function App() {
         </aside>
 
         {/* MAIN CONTENT */}
-        <main className="flex-grow flex items-center justify-center p-3 sm:p-4 md:p-6 lg:p-8 xl:p-10 min-w-0 overflow-x-hidden">
+        <main className="flex-grow flex items-center justify-center p-4 sm:p-6 md:p-8 lg:p-10 min-w-0 overflow-x-hidden">
           <ErrorBoundary onReset={() => setScreen('settings')}>
             
             {screen === 'home' && (
@@ -191,11 +249,10 @@ export default function App() {
         </main>
 
         {/* PUBLICIDAD DERECHA (SPONSOR SPACE 2 - Adsterra Banner & Local AI Spotlight) */}
-        <aside className="hidden lg:flex w-52 xl:w-72 bg-[#111524] border-l border-slate-800/80 flex-col p-3 xl:p-5 justify-start items-center relative shrink-0">
-          <div className="absolute inset-0 bg-gradient-to-b from-purple-500/5 to-transparent pointer-events-none" />
+        <aside className="hidden lg:flex w-52 xl:w-64 bg-gsc-surface/50 border-l border-gsc-border-subtle flex-col p-4 justify-start items-center relative shrink-0">
           <div className="w-full text-center sticky top-6">
-            <p className="text-[10px] font-black text-purple-400/60 tracking-[0.3em] uppercase mb-4 select-none">
-              SPONSOR SPACE
+            <p className="text-xs font-semibold text-gsc-text-muted tracking-wider uppercase mb-4">
+              Sponsor Space
             </p>
 
             <AdsterraBanner zoneKey="4e1cbb94898a46491d4e929a66cfbc53" position="right" label="Sponsored Space" width={160} height={600} />
@@ -205,51 +262,51 @@ export default function App() {
       </div>
 
       {/* PUBLICIDAD RESPONSIVA PARA MÓVIL Y TABLET (< LG) */}
-      <div className="lg:hidden w-full flex flex-col items-center justify-center py-6 bg-[#111524] border-t border-slate-800/80">
-        <p className="text-[10px] font-black text-indigo-400/60 tracking-[0.3em] uppercase mb-3 select-none">
-          SPONSOR SPACE
+      <div className="lg:hidden w-full flex flex-col items-center justify-center py-6 bg-gsc-surface/50 border-t border-gsc-border-subtle">
+        <p className="text-xs font-semibold text-gsc-text-muted tracking-wider uppercase mb-3">
+          Sponsor Space
         </p>
         <AdsterraBanner zoneKey="4e1cbb94898a46491d4e929a66cfbc53" position="left" label="Sponsored Space" width={160} height={600} />
       </div>
 
       {/* FOOTER */}
-      <footer className="bg-[#090c14] p-4 text-center text-xs text-slate-500 border-t border-slate-900 shadow-2xl tracking-wide z-10 flex flex-col sm:flex-row items-center justify-between px-8 gap-3">
+      <footer className="bg-gsc-surface py-4 text-center text-xs text-gsc-text-muted border-t border-gsc-border-subtle z-10 flex flex-col sm:flex-row items-center justify-between px-8 gap-3">
         <p>
           &copy; {new Date().getFullYear()} Game Show Center. Developed by{' '}
-          <strong className="text-slate-300 font-semibold hover:text-indigo-400 transition-colors">
+          <strong className="text-gsc-text-secondary font-semibold">
             YonIA Enterprise
           </strong>
           . All rights reserved.
         </p>
-        <div className="flex items-center gap-4 text-slate-400 text-[11px]">
+        <div className="flex items-center gap-4 text-gsc-text-secondary text-xs font-medium">
           <button 
             type="button" 
             onClick={() => handleOpenLegal('contact')}
-            className="hover:text-emerald-400 transition-colors cursor-pointer"
+            className="hover:text-gsc-text-primary transition-colors cursor-pointer"
           >
             Contact Us
           </button>
-          <span>•</span>
+          <span className="text-gsc-text-muted" aria-hidden="true">·</span>
           <button 
             type="button" 
             onClick={() => handleOpenLegal('privacy')}
-            className="hover:text-indigo-400 transition-colors cursor-pointer"
+            className="hover:text-gsc-text-primary transition-colors cursor-pointer"
           >
             Privacy Policy
           </button>
-          <span>•</span>
+          <span className="text-gsc-text-muted" aria-hidden="true">·</span>
           <button 
             type="button" 
             onClick={() => handleOpenLegal('terms')}
-            className="hover:text-purple-400 transition-colors cursor-pointer"
+            className="hover:text-gsc-text-primary transition-colors cursor-pointer"
           >
             Terms of Service
           </button>
-          <span>•</span>
+          <span className="text-gsc-text-muted" aria-hidden="true">·</span>
           <button 
             type="button" 
             onClick={() => handleOpenLegal('about')}
-            className="hover:text-pink-400 transition-colors cursor-pointer"
+            className="hover:text-gsc-text-primary transition-colors cursor-pointer"
           >
             About YonIA Enterprise
           </button>

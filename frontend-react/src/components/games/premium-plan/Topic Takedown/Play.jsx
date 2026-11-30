@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import SvgEmoji from '../../../SvgEmoji';
+import soundManager from '../../../../services/soundManager';
 
 const FALLBACK_CATEGORIES = [
   {
@@ -69,7 +70,10 @@ export default function TopicTakedownPlay({ profiles = [], setupData = {} }) {
   };
 
   const handleOpenQuestion = (catIdx, qIdx) => {
-    if (isQuestionRevealed(catIdx, qIdx)) return; // Bloqueada: no puede volver a abrirse
+    if (isQuestionRevealed(catIdx, qIdx)) {
+      soundManager.playDynamicSfx('topictakedown', 'card_unavailable', 0.8);
+      return; // Bloqueada: no puede volver a abrirse
+    }
 
     const cat = categories[catIdx];
     const qData = cat?.questions?.[qIdx] || {
@@ -77,6 +81,7 @@ export default function TopicTakedownPlay({ profiles = [], setupData = {} }) {
       answer: "Answer not configured"
     };
 
+    soundManager.playDynamicSfx('topictakedown', 'pick_card', 0.8);
     setActiveQuestion({
       catIdx,
       qIdx,
@@ -104,6 +109,11 @@ export default function TopicTakedownPlay({ profiles = [], setupData = {} }) {
   const handleCloseQuestion = () => {
     setActiveQuestion(null);
     setShowAnswerInView(false);
+    if (revealedSet.size >= totalQuestions && totalQuestions > 0) {
+      soundManager.playDynamicSfx('topictakedown', 'board_complete', 0.9);
+    } else {
+      soundManager.playDynamicSfx('topictakedown', 'return_card', 0.75);
+    }
   };
 
   const handleRestartRound = () => {
@@ -192,7 +202,8 @@ export default function TopicTakedownPlay({ profiles = [], setupData = {} }) {
                 return (
                   <button
                     key={qIdx}
-                    disabled={isRevealed}
+                    type="button"
+                    aria-disabled={isRevealed}
                     onClick={() => handleOpenQuestion(catIdx, qIdx)}
                     className={`relative w-full h-20 sm:h-24 rounded-xl font-black text-sm sm:text-base transition-all duration-200 flex flex-col items-center justify-center gap-1 border-2 select-none ${
                       isRevealed

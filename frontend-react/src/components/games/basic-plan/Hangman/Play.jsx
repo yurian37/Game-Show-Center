@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import heartFilledImg from '../../../../assets/hangman/heart_filled.png';
 import heartEmptyImg from '../../../../assets/hangman/heart_empty.png';
 import SvgEmoji from '../../../SvgEmoji';
+import soundManager from '../../../../services/soundManager';
 
 const DEFAULT_WORD_POOL = ['CHAMPION', 'VICTORY', 'STUDIO', 'ARENA', 'SHOWCASE', 'OFFLINE'];
 
@@ -101,6 +102,9 @@ export default function HangmanPlay({ profiles = [], setupData = {}, _onSelectWi
       if (newLives <= 0) {
         setGameState('lost');
         setEndMessage(`Out of hearts! The word was "${currentWord}".`);
+        soundManager.playDynamicSfx('hangman', 'round_lost', 0.9);
+      } else {
+        soundManager.playDynamicSfx('hangman', 'letter_miss', 0.8);
       }
       return;
     }
@@ -118,6 +122,9 @@ export default function HangmanPlay({ profiles = [], setupData = {}, _onSelectWi
       if (newLives <= 0) {
         setGameState('lost');
         setEndMessage(`Out of hearts! The word was "${currentWord}".`);
+        soundManager.playDynamicSfx('hangman', 'round_lost', 0.9);
+      } else {
+        soundManager.playDynamicSfx('hangman', 'letter_miss', 0.8);
       }
       return;
     }
@@ -131,6 +138,9 @@ export default function HangmanPlay({ profiles = [], setupData = {}, _onSelectWi
     if (isWordComplete) {
       setGameState('won');
       setEndMessage(`CONGRATULATIONS! You solved the word with ${livesLeft} heart(s) remaining!`);
+      soundManager.playDynamicSfx('hangman', 'word_solved', 0.9);
+    } else {
+      soundManager.playDynamicSfx('hangman', 'letter_hit', 0.8);
     }
   };
 
@@ -149,11 +159,13 @@ export default function HangmanPlay({ profiles = [], setupData = {}, _onSelectWi
       setUsedLetters(prev => Array.from(new Set([...prev, ...allLetters])));
       setGameState('won');
       setEndMessage(`BRILLIANT! You guessed the entire word correctly with ${livesLeft} heart(s) remaining!`);
+      soundManager.playDynamicSfx('hangman', 'word_solved', 0.9);
     } else {
       // LOSS: Lose ALL hearts immediately
       setLivesLeft(0);
       setGameState('lost');
       setEndMessage(`Incorrect full word guess! You lost all hearts. The word was "${currentWord}".`);
+      soundManager.playDynamicSfx('hangman', 'round_lost', 0.9);
     }
   };
 

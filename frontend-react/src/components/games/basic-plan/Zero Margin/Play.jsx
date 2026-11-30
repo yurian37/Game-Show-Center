@@ -11,6 +11,7 @@ import digit7 from '../../../../assets/zeromargin/digits/7.png';
 import digit8 from '../../../../assets/zeromargin/digits/8.png';
 import digit9 from '../../../../assets/zeromargin/digits/9.png';
 import SvgEmoji from '../../../SvgEmoji';
+import soundManager from '../../../../services/soundManager';
 
 const DIGIT_IMGS = [digit0, digit1, digit2, digit3, digit4, digit5, digit6, digit7, digit8, digit9];
 const DEFAULT_POOL = [5.0, 10.0, 15.0, 7.5, 20.0];
@@ -90,6 +91,7 @@ export default function ZeroMarginPlay({ profiles = [], setupData = {}, onSelect
   const handleStartTimer = () => {
     if (timerState === 'running') return;
     setTimerState('running');
+    soundManager.playDynamicSfx('zeromargin', 'timer_start', 0.8);
     startTimeRef.current = performance.now();
     animFrameRef.current = requestAnimationFrame(updateTimer);
   };
@@ -99,6 +101,11 @@ export default function ZeroMarginPlay({ profiles = [], setupData = {}, onSelect
     const finalElapsed = forcedTime !== null ? forcedTime : elapsedSeconds;
     setStoppedSeconds(finalElapsed);
     setTimerState('stopped');
+
+    const isBullseye = Math.abs(finalElapsed - roundTargetTime) <= 0.15;
+    if (!(isBullseye && soundManager.playDynamicSfx('zeromargin', 'bullseye', 0.9))) {
+      soundManager.playDynamicSfx('zeromargin', 'timer_stop', 0.85);
+    }
   };
 
   // Keyboard shortcut listener for Enter key (Start Timer / Stop Timer / Next Turn)
