@@ -76,6 +76,27 @@ export default function App() {
     setTheme(prev => (prev === 'dark' ? 'light' : 'dark'));
   };
 
+  // 0.1. Global SFX mute state (persisted in localStorage)
+  const [isSfxMuted, setIsSfxMuted] = useState(() => {
+    try {
+      const saved = localStorage.getItem('gsc_sfx_muted') === 'true';
+      soundManager.setMuted(saved);
+      return saved;
+    } catch {
+      return soundManager.isMuted();
+    }
+  });
+
+  const toggleSfxMute = () => {
+    const nextMuted = soundManager.toggleMute();
+    setIsSfxMuted(nextMuted);
+    try {
+      localStorage.setItem('gsc_sfx_muted', String(nextMuted));
+    } catch {
+      // Ignore storage restrictions
+    }
+  };
+
   // 1. Estado maestro para la pantalla actual
   const [screen, setScreen] = useState('home');
   
@@ -158,6 +179,20 @@ export default function App() {
             className="px-3 py-1.5 rounded-lg hover:text-gsc-text-primary hover:bg-gsc-elevated/60 transition-colors duration-150 cursor-pointer hidden sm:inline-flex"
           >
             Privacy Policy
+          </button>
+          <button
+            type="button"
+            onClick={toggleSfxMute}
+            title={isSfxMuted ? 'Unmute sound effects' : 'Mute sound effects'}
+            aria-label={isSfxMuted ? 'Unmute sound effects' : 'Mute sound effects'}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gsc-elevated border text-xs font-bold transition-colors duration-150 cursor-pointer ${
+              isSfxMuted
+                ? 'border-rose-500/50 text-gsc-danger-text hover:border-rose-400'
+                : 'border-gsc-border-strong text-gsc-text-primary hover:border-gsc-accent-text'
+            }`}
+          >
+            <SvgEmoji name={isSfxMuted ? 'speaker-mute' : 'speaker'} size={15} />
+            <span className="hidden md:inline">{isSfxMuted ? 'Muted' : 'SFX On'}</span>
           </button>
           <button
             type="button"

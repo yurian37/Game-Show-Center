@@ -13,7 +13,6 @@ export default function ArenaStage({ matchData, onNavigate }) {
   const [currentGameIndex, setCurrentGameIndex] = useState(0);
   const [gameTransition, setGameTransition] = useState(null);
   const [isRouletteModalOpen, setIsRouletteModalOpen] = useState(false);
-  const [isMuted, setIsMuted] = useState(() => soundManager.isMuted());
   const [scoreFx, setScoreFx] = useState({});
   const prevLeaderIdRef = useRef(null);
   const fxTimersRef = useRef({});
@@ -97,11 +96,6 @@ export default function ArenaStage({ matchData, onNavigate }) {
 
   const handleSelectGameIndex = (idx) => {
     triggerGameTransition(idx);
-  };
-
-  const handleToggleMute = () => {
-    const nextMuted = soundManager.toggleMute();
-    setIsMuted(nextMuted);
   };
 
   // Determine current leader(s) for the floating crown spell
@@ -202,15 +196,6 @@ export default function ArenaStage({ matchData, onNavigate }) {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={handleToggleMute}
-            title={isMuted ? 'Unmute arena sound effects' : 'Mute arena sound effects'}
-            aria-label={isMuted ? 'Unmute sound effects' : 'Mute sound effects'}
-            className={`gsc-btn-secondary py-2 px-3 text-xs ${isMuted ? 'text-gsc-danger-text border-rose-500/40' : ''}`}
-          >
-            <SvgEmoji name={isMuted ? 'speaker-mute' : 'speaker'} size={15} /> {isMuted ? 'Muted' : 'SFX On'}
-          </button>
           <button
             type="button"
             onClick={() => setIsRouletteModalOpen(true)}
