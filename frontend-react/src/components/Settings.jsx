@@ -4,8 +4,12 @@ import soundManager from '../services/soundManager';
 import SettingsStage3D from './three/SettingsStage3D';
 // Dynamic games list from gamesRegistry
 import { gamesList as allGames } from '../components/games/gamesRegistry';
+import { getAllowedPremiumSlots, getTotalPremiumGames } from '../services/authService';
 
-export default function Settings({ onNavigate }) {
+export default function Settings({ onNavigate, authState, onOpenAuthModal, onRoundCreated }) {
+  const isAdmin = authState?.role === 'admin';
+  const maxPremiumAllowed = getAllowedPremiumSlots(authState);
+  const totalPremiumGames = getTotalPremiumGames();
   const [gameMode, setGameMode] = useState('');
   const [isLaunching, setIsLaunching] = useState(false);
   const launchTimerRef = useRef(null);
@@ -108,10 +112,14 @@ export default function Settings({ onNavigate }) {
       setSelectedGames(selectedGames.filter(g => g.name !== game.name));
       soundManager.playDynamicSfx('settings', 'game_unlock', 0.65);
     } else {
-      if (game.plan === 'premium') {
-        const hasPremiumSelected = selectedGames.some(g => g.plan === 'premium');
-        if (hasPremiumSelected) {
-          showToast("Maximum 1 Premium game allowed per match. Deselect the active Premium game first.", "warning");
+      if (game.plan === 'premium' && !isAdmin) {
+        const currentPremiumCount = selectedGames.filter(g => g.plan === 'premium').length;
+        if (currentPremiumCount >= maxPremiumAllowed) {
+          const hint =
+            authState?.role === 'google'
+              ? `Maximum ${maxPremiumAllowed} Premium game${maxPremiumAllowed > 1 ? 's' : ''} unlocked (${authState.points || 0} pts). Earn 50 pts to unlock another Premium slot.`
+              : `Guests can select up to ${maxPremiumAllowed} Premium game per match. Sign in with Google to earn points and unlock more!`;
+          showToast(hint, "warning");
           return;
         }
       }
@@ -148,12 +156,13 @@ export default function Settings({ onNavigate }) {
       return;
     }
     const premiumCount = selectedGames.filter(g => g.plan === 'premium').length;
-    if (premiumCount > 1) {
-      showToast("Maximum 1 Premium game allowed per match. Please remove extra Premium games.", "warning");
+    if (!isAdmin && premiumCount > maxPremiumAllowed) {
+      showToast(`Maximum ${maxPremiumAllowed} Premium game${maxPremiumAllowed > 1 ? 's' : ''} allowed for your current rank. Please remove extra Premium games.`, "warning");
       return;
     }
     
     const matchConfig = {
+      matchSessionId: `match_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
       gameMode,
       selectedGames,
       scorePresets,
@@ -169,6 +178,7 @@ export default function Settings({ onNavigate }) {
       }
     };
 
+    onRoundCreated?.(matchConfig.matchSessionId);
     soundManager.playDynamicSfx('settings', 'start_match', 0.85);
 
     const prefersReducedMotion =
@@ -336,22 +346,33 @@ export default function Settings({ onNavigate }) {
                   <SvgEmoji name="puzzle" size={16} /> B) Mini-Games Selection
                 </h2>
                 <p className="text-gsc-text-secondary text-sm mt-1">
-                  Click the games in the order they will be played during the show (max 1 Premium game per match).
+                  {isAdmin
+                    ? `Click the games in the order they will be played during the show (Admin: all ${totalPremiumGames} Premium games unlocked).`
+                    : `Click the games in the order they will be played during the show (max ${maxPremiumAllowed} Premium game${maxPremiumAllowed > 1 ? 's' : ''} per match).`}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs font-bold font-mono gsc-tabular text-gsc-text-primary bg-gsc-inset px-3 py-1 rounded-lg border border-gsc-border-subtle">
                   {selectedGames.length} of {allGames.length} selected
                 </span>
-                {selectedGames.some(g => g.plan === 'premium') ? (
-                  <span className="text-xs font-bold font-mono gsc-tabular text-gsc-gold-text bg-amber-500/10 px-2.5 py-1 rounded-lg border border-amber-500/30 inline-flex items-center gap-1">
-                    <SvgEmoji name="star" size={12} /> 1/1 Premium
-                  </span>
-                ) : (
-                  <span className="text-xs font-semibold font-mono gsc-tabular text-gsc-text-muted bg-gsc-inset px-2.5 py-1 rounded-lg border border-gsc-border-subtle inline-flex items-center gap-1">
-                    <SvgEmoji name="star" size={12} /> 0/1 Premium
-                  </span>
-                )}
+                {(() => {
+                  const selectedPremiumCount = selectedGames.filter(g => g.plan === 'premium').length;
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => onOpenAuthModal?.()}
+                      title={isAdmin ? 'Admin: Unlimited Premium slots' : 'Click to view account & Premium progression'}
+                      className={`text-xs font-bold font-mono gsc-tabular px-2.5 py-1 rounded-lg border inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                        selectedPremiumCount > 0 || isAdmin
+                          ? 'text-gsc-gold-text bg-amber-500/10 border-amber-500/30 hover:border-amber-400'
+                          : 'text-gsc-text-muted bg-gsc-inset border-gsc-border-subtle hover:border-gsc-accent-text'
+                      }`}
+                    >
+                      <SvgEmoji name={isAdmin ? 'crown' : 'star'} size={12} />{' '}
+                      {isAdmin ? `${selectedPremiumCount}/${totalPremiumGames} Admin` : `${selectedPremiumCount}/${maxPremiumAllowed} Premium`}
+                    </button>
+                  );
+                })()}
               </div>
             </div>
             

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import logoImg from './assets/logo.png';
 import LoadPage from './components/LoadPage';
 import Settings from './components/Settings';
@@ -8,9 +8,20 @@ import WinnerStage from './components/WinnerStage';
 import AdsterraBanner from './components/AdsterraBanner';
 import LegalModal from './components/LegalModal';
 import CookieConsentBanner from './components/CookieConsentBanner';
+import AuthModal from './components/AuthModal';
 import SvgEmoji from './components/SvgEmoji';
 
 import soundManager from './services/soundManager';
+import { supabase, isSupabaseConfigured } from './services/supabaseClient';
+import {
+  ARENA_BONUS_MIN_MS,
+  awardGoogleUserPoints,
+  getGuestAuthState,
+  getMaxPoints,
+  isAdminSessionActive,
+  signOutAll,
+  syncGoogleUserProfile,
+} from './services/authService';
 
 class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -107,6 +118,111 @@ export default function App() {
   const [isLegalModalOpen, setIsLegalModalOpen] = useState(false);
   const [legalInitialTab, setLegalInitialTab] = useState('privacy');
 
+  // 3.1. Auth State (Guest / Google / Encrypted Admin) & Points Rewards
+  const [authState, setAuthState] = useState(() => {
+    if (isAdminSessionActive()) {
+      return {
+        role: 'admin',
+        id: 'admin-vault',
+        displayName: 'Studio Admin',
+        email: null,
+        avatarUrl: null,
+        points: getMaxPoints(),
+      };
+    }
+    return getGuestAuthState();
+  });
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [authRevealAdmin, setAuthRevealAdmin] = useState(false);
+  const [pointsNotice, setPointsNotice] = useState(null);
+
+  const arenaEnteredAtRef = useRef(null);
+  const awardedRoundIdsRef = useRef(new Set());
+  const awardedArenaFinishRef = useRef(new Set());
+  const headerBadgeTapCountRef = useRef(0);
+  const headerBadgeTimerRef = useRef(null);
+
+  const showPointsNotice = (message, highlight = false) => {
+    setPointsNotice({ message, highlight });
+    setTimeout(() => {
+      setPointsNotice((prev) => (prev?.message === message ? null : prev));
+    }, 5000);
+  };
+
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabase) return;
+    let isMounted = true;
+
+    const handleSession = async (session) => {
+      if (!isMounted) return;
+      if (isAdminSessionActive()) return;
+      if (session?.user) {
+        const profile = await syncGoogleUserProfile(session.user);
+        if (isMounted && profile) {
+          setAuthState(profile);
+        }
+      } else {
+        setAuthState((prev) => (prev.role === 'admin' ? prev : getGuestAuthState()));
+      }
+    };
+
+    supabase.auth.getSession().then(({ data }) => {
+      handleSession(data?.session || null);
+    });
+
+    const { data: authSub } = supabase.auth.onAuthStateChange((_event, session) => {
+      handleSession(session);
+    });
+
+    return () => {
+      isMounted = false;
+      authSub?.subscription?.unsubscribe();
+      if (headerBadgeTimerRef.current) clearTimeout(headerBadgeTimerRef.current);
+    };
+  }, []);
+
+  const handleOpenAuthModal = (revealAdmin = false) => {
+    setAuthRevealAdmin(Boolean(revealAdmin && authState.role === 'guest'));
+    setIsAuthModalOpen(true);
+  };
+
+  const handleHeaderStudioTap = () => {
+    if (authState.role !== 'guest') return;
+    if (headerBadgeTimerRef.current) clearTimeout(headerBadgeTimerRef.current);
+    headerBadgeTapCountRef.current += 1;
+    if (headerBadgeTapCountRef.current >= 5) {
+      headerBadgeTapCountRef.current = 0;
+      handleOpenAuthModal(true);
+    } else {
+      headerBadgeTimerRef.current = setTimeout(() => {
+        headerBadgeTapCountRef.current = 0;
+      }, 2500);
+    }
+  };
+
+  const handleSignOut = async () => {
+    await signOutAll();
+    setAuthState(getGuestAuthState());
+  };
+
+  const handleRoundCreated = async (matchSessionId) => {
+    if (authState.role !== 'google') return;
+    const key = matchSessionId || `round_${Date.now()}`;
+    if (awardedRoundIdsRef.current.has(key)) return;
+    awardedRoundIdsRef.current.add(key);
+
+    const res = await awardGoogleUserPoints(authState, 1);
+    if (res.awarded) {
+      setAuthState((prev) => ({ ...prev, points: res.newPoints }));
+      showPointsNotice(
+        res.unlockedNewSlot
+          ? `+1 pt earned! New milestone: ${res.newSlots} Premium slots unlocked (${res.newPoints} pts)`
+          : `+1 pt earned for creating a round! (${res.newPoints}/${getMaxPoints()} pts)`,
+        res.unlockedNewSlot
+      );
+    }
+  };
+
   const handleOpenLegal = (tab = 'privacy') => {
     setLegalInitialTab(tab);
     setIsLegalModalOpen(true);
@@ -115,6 +231,39 @@ export default function App() {
   // 4. Función unificada de navegación que atrapa la pantalla y los datos
   const handleNavigate = (view, data = null) => {
     soundManager.stopAll();
+
+    // Track Arena entry time for the 10-minute completion bonus
+    if (view === 'arena') {
+      arenaEnteredAtRef.current = Date.now();
+    }
+
+    // Check 10-minute Arena completion bonus when finishing the round (arena -> winner)
+    if (screen === 'arena' && view === 'winner' && authState.role === 'google') {
+      const enteredAt = arenaEnteredAtRef.current;
+      const sessionKey = matchData?.matchSessionId || `arena_${enteredAt || 0}`;
+      if (
+        enteredAt &&
+        Date.now() - enteredAt >= ARENA_BONUS_MIN_MS &&
+        !awardedArenaFinishRef.current.has(sessionKey)
+      ) {
+        awardedArenaFinishRef.current.add(sessionKey);
+        awardGoogleUserPoints(authState, 1).then((res) => {
+          if (res.awarded) {
+            setAuthState((prev) => ({ ...prev, points: res.newPoints }));
+            showPointsNotice(
+              res.unlockedNewSlot
+                ? `+1 pt Arena 10-min Bonus! ${res.newSlots} Premium slots unlocked (${res.newPoints} pts)`
+                : `+1 pt earned for finishing a 10+ min Arena round! (${res.newPoints}/${getMaxPoints()} pts)`,
+              true
+            );
+          }
+        });
+      }
+      arenaEnteredAtRef.current = null;
+    } else if (view !== 'arena') {
+      arenaEnteredAtRef.current = null;
+    }
+
     setScreen(view);
     if (data) {
       setMatchData(prev => ({ ...(prev || {}), ...data }));
@@ -218,7 +367,55 @@ export default function App() {
               </>
             )}
           </button>
-          <div className="bg-gsc-inset border border-gsc-border-subtle rounded-lg px-3 py-1 text-xs ml-1">
+          <button
+            type="button"
+            onClick={() => handleOpenAuthModal(false)}
+            title={
+              authState.role === 'admin'
+                ? 'Administrator Vault Active'
+                : authState.role === 'google'
+                  ? `${authState.displayName} (${authState.points}/${getMaxPoints()} pts)`
+                  : 'Sign in with Google to earn points & unlock more Premium games'
+            }
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold transition-colors duration-150 cursor-pointer ${
+              authState.role === 'admin'
+                ? 'bg-amber-500/15 border-amber-500/50 text-gsc-gold-text hover:border-amber-400'
+                : authState.role === 'google'
+                  ? 'bg-indigo-500/15 border-indigo-400/50 text-gsc-text-primary hover:border-gsc-accent-text'
+                  : 'bg-gsc-elevated border-gsc-border-strong text-gsc-text-primary hover:border-gsc-accent-text'
+            }`}
+          >
+            {authState.role === 'admin' ? (
+              <>
+                <SvgEmoji name="crown" size={14} />
+                <span>Admin</span>
+              </>
+            ) : authState.role === 'google' ? (
+              <>
+                {authState.avatarUrl ? (
+                  <img
+                    src={authState.avatarUrl}
+                    alt=""
+                    className="w-4 h-4 rounded-full object-cover"
+                    referrerPolicy="no-referrer"
+                  />
+                ) : (
+                  <SvgEmoji name="sparkles" size={14} />
+                )}
+                <span className="hidden md:inline max-w-[96px] truncate">{authState.displayName}</span>
+                <span className="font-mono gsc-tabular text-gsc-gold-text">{authState.points} pts</span>
+              </>
+            ) : (
+              <>
+                <SvgEmoji name="lock" size={14} />
+                <span>Sign In</span>
+              </>
+            )}
+          </button>
+          <div
+            onClick={handleHeaderStudioTap}
+            className="bg-gsc-inset border border-gsc-border-subtle rounded-lg px-3 py-1 text-xs ml-1 select-none"
+          >
             <span className="text-gsc-text-muted">by </span>
             <span className="font-bold text-gsc-text-secondary">YonIA Enterprise</span>
           </div>
@@ -251,7 +448,12 @@ export default function App() {
             )}
             
             {screen === 'settings' && (
-              <Settings onNavigate={handleNavigate} />
+              <Settings
+                onNavigate={handleNavigate}
+                authState={authState}
+                onOpenAuthModal={() => handleOpenAuthModal(false)}
+                onRoundCreated={handleRoundCreated}
+              />
             )}
             
             {/* VISTA: EL ESTUDIO DE PRODUCCIÓN */}
@@ -347,6 +549,34 @@ export default function App() {
           </button>
         </div>
       </footer>
+
+      {/* FLOATING POINTS AWARD NOTICE */}
+      {pointsNotice && (
+        <div
+          role="status"
+          className={`fixed bottom-6 right-6 z-50 px-4 py-3 rounded-2xl shadow-2xl border text-xs font-extrabold flex items-center gap-2.5 max-w-sm ${
+            pointsNotice.highlight
+              ? 'bg-amber-500/20 border-amber-400 text-gsc-gold-text backdrop-blur-md'
+              : 'bg-gsc-surface/95 border-gsc-accent text-gsc-text-primary backdrop-blur-md'
+          }`}
+        >
+          <SvgEmoji name={pointsNotice.highlight ? 'trophy' : 'sparkles'} size={18} />
+          <span>{pointsNotice.message}</span>
+        </div>
+      )}
+
+      {/* MODAL DE AUTENTICACION (GOOGLE / GUEST / HIDDEN ADMIN VAULT) */}
+      <AuthModal
+        isOpen={isAuthModalOpen}
+        onClose={() => setIsAuthModalOpen(false)}
+        authState={authState}
+        initialRevealAdmin={authRevealAdmin}
+        onAdminLoginSuccess={(adminAuth) => {
+          setAuthState(adminAuth);
+          showPointsNotice('Studio Admin Vault unlocked — all Basic & Premium games available.', true);
+        }}
+        onSignOut={handleSignOut}
+      />
 
       {/* MODAL LEGAL Y DE POLÍTICAS */}
       <LegalModal 
