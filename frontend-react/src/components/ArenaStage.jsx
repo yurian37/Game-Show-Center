@@ -8,6 +8,10 @@ import {
   generateInitialsAvatarDataUrl,
   resolveParticipantAvatar
 } from '../utils/avatarGenerator';
+import {
+  normalizeAndSortScorePresets,
+  parseScorePresetNumber
+} from '../utils/scorePresets';
 
 export default function ArenaStage({ matchData, onNavigate }) {
   const [currentGameIndex, setCurrentGameIndex] = useState(0);
@@ -32,16 +36,12 @@ export default function ArenaStage({ matchData, onNavigate }) {
   const profiles = Array.isArray(matchData?.profiles) ? matchData.profiles : [];
   const activeGame = selectedGames[currentGameIndex] || null;
 
-  // Presets de puntaje (4 botones por defecto: +10, +20, +40, -10)
-  const defaultPresets = [
-    { id: 1, value: '10' },
-    { id: 2, value: '20' },
-    { id: 3, value: '40' },
-    { id: 4, value: '-10' }
-  ];
-  const rawScorePresets = matchData?.scorePresets;
-  const scorePresets = Array.isArray(rawScorePresets) && rawScorePresets.length > 0 ? rawScorePresets : defaultPresets;
-  const fourScoreButtons = scorePresets.slice(0, 4);
+  // Presets de puntaje configurados en Settings, siempre ordenados de menor a mayor (2 a 8 botones)
+  const rawScorePresets =
+    Array.isArray(matchData?.scorePresets) && matchData.scorePresets.length > 0
+      ? matchData.scorePresets
+      : matchData?.initialPlayers?.scorePresets;
+  const scoreButtons = normalizeAndSortScorePresets(rawScorePresets);
 
   // Estado para los puntajes de los competidores { [profileId]: number }
   const [scores, setScores] = useState(() => {
@@ -106,7 +106,7 @@ export default function ArenaStage({ matchData, onNavigate }) {
     : [];
 
   const handleAdjustScore = (profileId, valStr) => {
-    const val = parseInt(valStr) || 0;
+    const val = parseScorePresetNumber(valStr) ?? 0;
     const nextScores = {
       ...scores,
       [profileId]: (scores[profileId] || 0) + val
@@ -353,21 +353,21 @@ export default function ArenaStage({ matchData, onNavigate }) {
             </button>
           </div>
 
-          {/* 4 SCORE ACTION BUTTONS */}
+          {/* DYNAMIC SCORE ACTION BUTTONS (SORTED LOWEST TO HIGHEST) */}
           <div>
             <span className="block text-xs font-bold text-gsc-text-secondary uppercase tracking-wider mb-3">
               <span className="inline-flex items-center gap-1.5"><SvgEmoji name="lightning" size={14} /> Quick Score Adjuster</span>
             </span>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              {fourScoreButtons.map((btn, idx) => {
-                const valNum = parseInt(btn.value) || 0;
+              {scoreButtons.map((btn, idx) => {
+                const valNum = parseScorePresetNumber(btn) ?? 0;
                 const isPositive = valNum >= 0;
                 const formattedLabel = isPositive ? `+${valNum}` : `${valNum}`;
 
                 return (
                   <button
                     type="button"
-                    key={btn.id || idx}
+                    key={btn.id ?? idx}
                     onClick={() => handleAdjustScore(activeProfile.id, btn.value)}
                     className={`py-3 px-4 rounded-xl font-extrabold text-base md:text-lg border transition-all duration-150 ease-gsc-out active:scale-[0.97] flex flex-col items-center justify-center gap-0.5 cursor-pointer ${
                       isPositive

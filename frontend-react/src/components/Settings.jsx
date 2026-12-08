@@ -5,6 +5,11 @@ import SettingsStage3D from './three/SettingsStage3D';
 // Dynamic games list from gamesRegistry
 import { gamesList as allGames } from '../components/games/gamesRegistry';
 import { getAllowedPremiumSlots, getTotalPremiumGames } from '../services/authService';
+import {
+  DEFAULT_SCORE_PRESETS,
+  sortScorePresetsAscending,
+  normalizeAndSortScorePresets
+} from '../utils/scorePresets';
 
 export default function Settings({ onNavigate, authState, onOpenAuthModal, onRoundCreated }) {
   const isAdmin = authState?.role === 'admin';
@@ -26,12 +31,9 @@ export default function Settings({ onNavigate, authState, onOpenAuthModal, onRou
   const [ffaPlayerCount, setFfaPlayerCount] = useState(3);
   const [ffaPlayers, setFfaPlayers] = useState(Array(8).fill(''));
 
-  const [scorePresets, setScorePresets] = useState([
-    { id: 1, value: '10' },
-    { id: 2, value: '20' },
-    { id: 3, value: '40' },
-    { id: 4, value: '-10' }
-  ]);
+  const [scorePresets, setScorePresets] = useState(() =>
+    sortScorePresetsAscending(DEFAULT_SCORE_PRESETS)
+  );
 
   // Modular Playlist State for selected games
   const [selectedGames, setSelectedGames] = useState([]);
@@ -58,9 +60,13 @@ export default function Settings({ onNavigate, authState, onOpenAuthModal, onRou
   };
 
   const handleScoreValueChange = (id, newValue) => {
-    setScorePresets(scorePresets.map(preset => 
+    setScorePresets(prev => prev.map(preset =>
       preset.id === id ? { ...preset, value: newValue } : preset
     ));
+  };
+
+  const handleSortScorePresets = () => {
+    setScorePresets(prev => sortScorePresetsAscending(prev));
   };
 
   const handleAddScorePreset = () => {
@@ -69,7 +75,7 @@ export default function Settings({ onNavigate, authState, onOpenAuthModal, onRou
       return;
     }
     const nextId = scorePresets.length > 0 ? Math.max(...scorePresets.map(p => p.id)) + 1 : 1;
-    setScorePresets([...scorePresets, { id: nextId, value: '0' }]);
+    setScorePresets(prev => sortScorePresetsAscending([...prev, { id: nextId, value: '0' }]));
   };
 
   const handleRemoveScorePreset = (id) => {
@@ -77,7 +83,7 @@ export default function Settings({ onNavigate, authState, onOpenAuthModal, onRou
       showToast("Minimum limit reached: You must keep at least 2 score presets.", "warning");
       return;
     }
-    setScorePresets(scorePresets.filter(preset => preset.id !== id));
+    setScorePresets(prev => sortScorePresetsAscending(prev.filter(preset => preset.id !== id)));
   };
 
   const isGameAvailableInMode = (game, currentMode) => {
@@ -137,12 +143,7 @@ export default function Settings({ onNavigate, authState, onOpenAuthModal, onRou
     setFfaPlayerCount(3);
     setFfaPlayers(Array(8).fill(''));
     setSelectedGames([]);
-    setScorePresets([
-      { id: 1, value: '10' },
-      { id: 2, value: '20' },
-      { id: 3, value: '40' },
-      { id: 4, value: '-10' }
-    ]);
+    setScorePresets(sortScorePresetsAscending(DEFAULT_SCORE_PRESETS));
   };
 
   const handleStartGame = () => {
@@ -161,11 +162,13 @@ export default function Settings({ onNavigate, authState, onOpenAuthModal, onRou
       return;
     }
     
+    const sortedScorePresets = normalizeAndSortScorePresets(scorePresets);
+
     const matchConfig = {
       matchSessionId: `match_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
       gameMode,
       selectedGames,
-      scorePresets,
+      scorePresets: sortedScorePresets,
       initialPlayers: {
         player1,
         player2,
@@ -174,7 +177,8 @@ export default function Settings({ onNavigate, authState, onOpenAuthModal, onRou
         team1: teams[0] || '',
         team2: teams[1] || '',
         ffaPlayerCount,
-        ffaPlayers
+        ffaPlayers,
+        scorePresets: sortedScorePresets
       }
     };
 
@@ -607,6 +611,13 @@ export default function Settings({ onNavigate, authState, onOpenAuthModal, onRou
                     type="text" 
                     value={preset.value} 
                     onChange={(e) => handleScoreValueChange(preset.id, e.target.value)} 
+                    onBlur={handleSortScorePresets}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        handleSortScorePresets();
+                        e.currentTarget.blur();
+                      }
+                    }}
                     placeholder="e.g. 50" 
                     className="gsc-input text-center font-mono font-extrabold gsc-tabular text-base py-2" 
                   />

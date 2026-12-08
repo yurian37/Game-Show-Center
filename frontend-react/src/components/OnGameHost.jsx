@@ -6,6 +6,7 @@ import {
   isCustomAvatar,
   resolveParticipantAvatar
 } from '../utils/avatarGenerator';
+import { normalizeAndSortScorePresets } from '../utils/scorePresets';
 
 export default function OnGameHost({ selectedGames = [], gameMode = '1vs1', initialPlayers = {}, scorePresets, onNavigate }) {
   const [activeStepIndex, setActiveStepIndex] = useState(0);
@@ -323,9 +324,16 @@ export default function OnGameHost({ selectedGames = [], gameMode = '1vs1', init
       avatar: resolveParticipantAvatar(p, p.name, idx)
     }));
 
+    const resolvedScorePresets = normalizeAndSortScorePresets(
+      Array.isArray(scorePresets) && scorePresets.length > 0
+        ? scorePresets
+        : initialPlayers?.scorePresets
+    );
+
     const masterPackage = {
       gameMode: gameMode,
       numPlayers: sanitizedProfiles.length,
+      scorePresets: resolvedScorePresets,
       setups: selectedGames.map(game => {
         const setupData = gamesSetup[game.name];
         const serializeFn = gamesRegistry[game.name]?.serialize;
@@ -355,7 +363,7 @@ export default function OnGameHost({ selectedGames = [], gameMode = '1vs1', init
         selectedGames: updatedSelectedGames,
         profiles: sanitizedProfiles,
         gamesSetup,
-        scorePresets: scorePresets || initialPlayers?.scorePresets,
+        scorePresets: resolvedScorePresets,
         responseData
       });
     };
