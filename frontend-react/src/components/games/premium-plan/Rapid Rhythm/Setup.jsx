@@ -57,6 +57,7 @@ export default function RapidRhythmSetup({ value, onChange }) {
     }
 
     stopPreview();
+    setErrorMessage('');
 
     const start = Math.max(0, track.startTime || 0);
     const end = track.endTime || (start + (track.spanTime || 30));

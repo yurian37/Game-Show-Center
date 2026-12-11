@@ -177,12 +177,26 @@ class SoundManager {
     } = options;
 
     try {
-      const audio = new Audio(src);
+      const audio = new Audio();
+      audio.preload = 'auto';
       audio.volume = Math.max(0, Math.min(1, volume));
       this.activeAudio = audio;
       this.activeTrackConfig = { src, startTime, endTime, volume };
 
-      audio.currentTime = startTime;
+      const applyStartTime = () => {
+        if (this.activeAudio !== audio) return;
+        if (startTime > 0) {
+          try {
+            audio.currentTime = startTime;
+          } catch (_) {
+            // Ignore seek errors if stream is not yet seekable
+          }
+        }
+      };
+
+      audio.addEventListener('loadedmetadata', applyStartTime, { once: true });
+      audio.src = src;
+      applyStartTime();
 
       audio.ontimeupdate = () => {
         if (this.activeAudio !== audio) return;
