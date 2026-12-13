@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import SvgEmoji from './SvgEmoji';
 import GameArenaDriver from './games/GameArenaDriver';
 import soundManager from '../services/soundManager';
-import ArenaRouletteModal from './ArenaRouletteModal';
+import ChanceLauncher from './chance/ChanceLauncher';
 import CinematicGameTransition from './cinematic/CinematicGameTransition';
 import {
   generateInitialsAvatarDataUrl,
@@ -16,7 +16,6 @@ import {
 export default function ArenaStage({ matchData, onNavigate }) {
   const [currentGameIndex, setCurrentGameIndex] = useState(0);
   const [gameTransition, setGameTransition] = useState(null);
-  const [isRouletteModalOpen, setIsRouletteModalOpen] = useState(false);
   const [scoreFx, setScoreFx] = useState({});
   const prevLeaderIdRef = useRef(null);
   const fxTimersRef = useRef({});
@@ -196,13 +195,7 @@ export default function ArenaStage({ matchData, onNavigate }) {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => setIsRouletteModalOpen(true)}
-            className="gsc-btn-secondary py-2 px-3.5 text-xs text-gsc-gold-text border-amber-500/35 hover:border-amber-400/60"
-          >
-            <SvgEmoji name="slot-machine" size={15} /> Roulette
-          </button>
+          <ChanceLauncher profiles={profiles} />
           <button 
             type="button"
             onClick={() => setShowEndMatchModal(true)}
@@ -493,13 +486,6 @@ export default function ArenaStage({ matchData, onNavigate }) {
           </div>
         </div>
       )}
-
-      {/* MODAL DE RULETA EN VIVO EN LA ARENA */}
-      <ArenaRouletteModal
-        isOpen={isRouletteModalOpen}
-        onClose={() => setIsRouletteModalOpen(false)}
-        profiles={profiles}
-      />
 
     </div>
   );
