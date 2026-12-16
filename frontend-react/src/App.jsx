@@ -12,15 +12,14 @@ import AuthModal from './components/AuthModal';
 import SvgEmoji from './components/SvgEmoji';
 
 import soundManager from './services/soundManager';
-import { supabase, isSupabaseConfigured } from './services/supabaseClient';
 import {
   ARENA_BONUS_MIN_MS,
-  awardGoogleUserPoints,
+  awardPlayerPoints,
   getGuestAuthState,
   getMaxPoints,
   isAdminSessionActive,
+  restoreSavedUserSession,
   signOutAll,
-  syncGoogleUserProfile,
 } from './services/authService';
 
 class ErrorBoundary extends React.Component {
@@ -150,33 +149,16 @@ export default function App() {
   };
 
   useEffect(() => {
-    if (!isSupabaseConfigured || !supabase) return;
     let isMounted = true;
 
-    const handleSession = async (session) => {
-      if (!isMounted) return;
-      if (isAdminSessionActive()) return;
-      if (session?.user) {
-        const profile = await syncGoogleUserProfile(session.user);
-        if (isMounted && profile) {
-          setAuthState(profile);
-        }
-      } else {
-        setAuthState((prev) => (prev.role === 'admin' ? prev : getGuestAuthState()));
+    restoreSavedUserSession().then((restored) => {
+      if (isMounted && restored) {
+        setAuthState(restored);
       }
-    };
-
-    supabase.auth.getSession().then(({ data }) => {
-      handleSession(data?.session || null);
-    });
-
-    const { data: authSub } = supabase.auth.onAuthStateChange((_event, session) => {
-      handleSession(session);
     });
 
     return () => {
       isMounted = false;
-      authSub?.subscription?.unsubscribe();
       if (headerBadgeTimerRef.current) clearTimeout(headerBadgeTimerRef.current);
     };
   }, []);
@@ -206,12 +188,12 @@ export default function App() {
   };
 
   const handleRoundCreated = async (matchSessionId) => {
-    if (authState.role !== 'google') return;
+    if (authState.role !== 'player') return;
     const key = matchSessionId || `round_${Date.now()}`;
     if (awardedRoundIdsRef.current.has(key)) return;
     awardedRoundIdsRef.current.add(key);
 
-    const res = await awardGoogleUserPoints(authState, 1);
+    const res = await awardPlayerPoints(authState, 1);
     if (res.awarded) {
       setAuthState((prev) => ({ ...prev, points: res.newPoints }));
       showPointsNotice(
@@ -238,7 +220,7 @@ export default function App() {
     }
 
     // Check 10-minute Arena completion bonus when finishing the round (arena -> winner)
-    if (screen === 'arena' && view === 'winner' && authState.role === 'google') {
+    if (screen === 'arena' && view === 'winner' && authState.role === 'player') {
       const enteredAt = arenaEnteredAtRef.current;
       const sessionKey = matchData?.matchSessionId || `arena_${enteredAt || 0}`;
       if (
@@ -247,7 +229,7 @@ export default function App() {
         !awardedArenaFinishRef.current.has(sessionKey)
       ) {
         awardedArenaFinishRef.current.add(sessionKey);
-        awardGoogleUserPoints(authState, 1).then((res) => {
+        awardPlayerPoints(authState, 1).then((res) => {
           if (res.awarded) {
             setAuthState((prev) => ({ ...prev, points: res.newPoints }));
             showPointsNotice(
@@ -373,14 +355,14 @@ export default function App() {
             title={
               authState.role === 'admin'
                 ? 'Administrator Vault Active'
-                : authState.role === 'google'
+                : authState.role === 'player'
                   ? `${authState.displayName} (${authState.points}/${getMaxPoints()} pts)`
-                  : 'Sign in with Google to earn points & unlock more Premium games'
+                  : 'Sign in with a username to earn points & unlock more Premium games'
             }
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold transition-colors duration-150 cursor-pointer ${
               authState.role === 'admin'
                 ? 'bg-amber-500/15 border-amber-500/50 text-gsc-gold-text hover:border-amber-400'
-                : authState.role === 'google'
+                : authState.role === 'player'
                   ? 'bg-indigo-500/15 border-indigo-400/50 text-gsc-text-primary hover:border-gsc-accent-text'
                   : 'bg-gsc-elevated border-gsc-border-strong text-gsc-text-primary hover:border-gsc-accent-text'
             }`}
@@ -390,18 +372,9 @@ export default function App() {
                 <SvgEmoji name="crown" size={14} />
                 <span>Admin</span>
               </>
-            ) : authState.role === 'google' ? (
+            ) : authState.role === 'player' ? (
               <>
-                {authState.avatarUrl ? (
-                  <img
-                    src={authState.avatarUrl}
-                    alt=""
-                    className="w-4 h-4 rounded-full object-cover"
-                    referrerPolicy="no-referrer"
-                  />
-                ) : (
-                  <SvgEmoji name="sparkles" size={14} />
-                )}
+                <SvgEmoji name="user" size={14} />
                 <span className="hidden md:inline max-w-[96px] truncate">{authState.displayName}</span>
                 <span className="font-mono gsc-tabular text-gsc-gold-text">{authState.points} pts</span>
               </>
@@ -565,12 +538,21 @@ export default function App() {
         </div>
       )}
 
-      {/* MODAL DE AUTENTICACION (GOOGLE / GUEST / HIDDEN ADMIN VAULT) */}
+      {/* MODAL DE AUTENTICACION (USERNAME / GUEST / HIDDEN ADMIN VAULT) */}
       <AuthModal
         isOpen={isAuthModalOpen}
         onClose={() => setIsAuthModalOpen(false)}
         authState={authState}
         initialRevealAdmin={authRevealAdmin}
+        onPlayerLoginSuccess={(playerAuth) => {
+          setAuthState(playerAuth);
+          showPointsNotice(
+            playerAuth.isNewUser
+              ? `Welcome, ${playerAuth.displayName}! Play rounds to earn points and unlock Premium games.`
+              : `Welcome back, ${playerAuth.displayName}! (${playerAuth.points}/${getMaxPoints()} pts)`,
+            false
+          );
+        }}
         onAdminLoginSuccess={(adminAuth) => {
           setAuthState(adminAuth);
           showPointsNotice('Studio Admin Vault unlocked — all Basic & Premium games available.', true);

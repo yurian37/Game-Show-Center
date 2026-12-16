@@ -122,9 +122,9 @@ export default function Settings({ onNavigate, authState, onOpenAuthModal, onRou
         const currentPremiumCount = selectedGames.filter(g => g.plan === 'premium').length;
         if (currentPremiumCount >= maxPremiumAllowed) {
           const hint =
-            authState?.role === 'google'
+            authState?.role === 'player'
               ? `Maximum ${maxPremiumAllowed} Premium game${maxPremiumAllowed > 1 ? 's' : ''} unlocked (${authState.points || 0} pts). Earn 50 pts to unlock another Premium slot.`
-              : `Guests can select up to ${maxPremiumAllowed} Premium game per match. Sign in with Google to earn points and unlock more!`;
+              : `Guests can select up to ${maxPremiumAllowed} Premium game per match. Sign in with a username to earn points and unlock more!`;
           showToast(hint, "warning");
           return;
         }

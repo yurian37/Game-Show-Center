@@ -62,6 +62,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/payment/**").permitAll()
                 .requestMatchers("/api/download/**").permitAll()
                 .requestMatchers("/api/match/**").permitAll()
+                .requestMatchers("/api/users/**").permitAll()
                 .requestMatchers("/error").permitAll()
                 .anyRequest().authenticated()
             );

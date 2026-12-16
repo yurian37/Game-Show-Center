@@ -1,10 +1,14 @@
-import { supabase, isSupabaseConfigured } from './supabaseClient';
 import { gamesList } from '../components/games/gamesRegistry';
 
 const ADMIN_VAULT_SALT = 'gsc-yonia-vault-v1';
 const ADMIN_USER_DIGEST = '3eef834f56f87361df9df44692bde5dbd9f891b72b591b8532552689ac7bf733';
 const ADMIN_PASS_DIGEST = 'aa1eb9b4ee3f93c1728099d4bffcd09e83a742ddda36cbd32ebad3475c544f3f';
 const ADMIN_SESSION_KEY = 'gsc_admin_vault_session_v1';
+
+const USER_SESSION_KEY = 'gsc_username_session_v1';
+const LOCAL_USERS_DB_KEY = 'gsc_local_users_db_v1';
+
+const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:8080').replace(/\/+$/, '');
 
 export const POINTS_PER_PREMIUM_SLOT = 50;
 export const ARENA_BONUS_MIN_MS = 10 * 60 * 1000; // 10 minutes
@@ -25,14 +29,14 @@ export function getMaxPoints() {
 /**
  * Computes how many Premium games the current user can pick per match.
  * - Admin: all premium games without restriction.
- * - Google-linked user: 1 + floor(points / 50), capped at totalPremiumGames.
- * - Guest (unlinked): 1 premium game.
+ * - Signed-in player (username): 1 + floor(points / 50), capped at totalPremiumGames.
+ * - Guest: 1 premium game.
  */
 export function getAllowedPremiumSlots(authState) {
   const totalPremium = getTotalPremiumGames();
   if (!authState) return Math.min(1, totalPremium);
   if (authState.role === 'admin') return totalPremium;
-  if (authState.role === 'google') {
+  if (authState.role === 'player' || authState.role === 'google') {
     const pts = Math.max(0, Math.min(getMaxPoints(), Number(authState.points) || 0));
     return Math.min(totalPremium, 1 + Math.floor(pts / POINTS_PER_PREMIUM_SLOT));
   }
@@ -105,9 +109,8 @@ export async function loginAsAdmin(username, password) {
         authState: {
           role: 'admin',
           id: 'admin-vault',
+          username: cleanUser,
           displayName: cleanUser,
-          email: null,
-          avatarUrl: null,
           points: getMaxPoints(),
         },
       };
@@ -127,136 +130,168 @@ export function clearAdminSession() {
   }
 }
 
-export async function signInWithGoogle() {
-  if (!isSupabaseConfigured || !supabase) {
-    return {
-      success: false,
-      error: 'Google login requires Supabase configuration (VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY).',
-    };
+// =========================================================================
+// PASSWORDLESS USERNAME AUTH (BACKEND BASIC DB + GRACEFUL LOCAL FALLBACK)
+// =========================================================================
+
+function readLocalUsersDb() {
+  try {
+    const raw = localStorage.getItem(LOCAL_USERS_DB_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeLocalUsersDb(db) {
+  try {
+    localStorage.setItem(LOCAL_USERS_DB_KEY, JSON.stringify(db));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function savePlayerSession(player) {
+  try {
+    localStorage.setItem(
+      USER_SESSION_KEY,
+      JSON.stringify({
+        username: player.username,
+        displayName: player.displayName,
+        points: player.points,
+      })
+    );
+  } catch {
+    // Ignore
+  }
+}
+
+function clearPlayerSession() {
+  try {
+    localStorage.removeItem(USER_SESSION_KEY);
+  } catch {
+    // Ignore
+  }
+}
+
+function normalizeUsernameInput(raw) {
+  return String(raw || '').trim().replace(/\s+/g, ' ');
+}
+
+export async function loginWithUsername(rawUsername) {
+  const displayName = normalizeUsernameInput(rawUsername);
+  if (displayName.length < 2 || displayName.length > 32) {
+    return { success: false, error: 'Username must be between 2 and 32 characters.' };
   }
 
   clearAdminSession();
+  const key = displayName.toLowerCase();
+  const maxPoints = getMaxPoints();
 
-  const redirectTo = `${window.location.origin}${window.location.pathname}`;
-  const { error } = await supabase.auth.signInWithOAuth({
-    provider: 'google',
-    options: {
-      redirectTo,
-      queryParams: {
-        prompt: 'select_account',
-      },
-    },
-  });
+  // 1. Primary path: Basic User & Points DB on backend-java
+  try {
+    const resp = await fetch(`${API_BASE}/api/users/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: displayName }),
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      return { success: false, error: data.error || 'Invalid username.' };
+    }
 
-  if (error) {
-    return { success: false, error: error.message };
+    const safePoints = Math.max(0, Math.min(maxPoints, Number(data.points) || 0));
+    const authState = {
+      role: 'player',
+      id: data.username || key,
+      username: data.username || key,
+      displayName: data.displayName || displayName,
+      points: safePoints,
+      isNewUser: Boolean(data.isNewUser),
+      storageMode: 'backend',
+    };
+    savePlayerSession(authState);
+    return { success: true, authState };
+  } catch {
+    // 2. Graceful offline fallback if backend is not currently reachable
+    const db = readLocalUsersDb();
+    const existing = db[key];
+    const isNewUser = !existing;
+    const safePoints = Math.max(0, Math.min(maxPoints, Number(existing?.points) || 0));
+    const record = {
+      username: key,
+      displayName: existing?.displayName || displayName,
+      points: safePoints,
+    };
+    db[key] = record;
+    writeLocalUsersDb(db);
+
+    const authState = {
+      role: 'player',
+      id: record.username,
+      username: record.username,
+      displayName: record.displayName,
+      points: record.points,
+      isNewUser,
+      storageMode: 'local',
+    };
+    savePlayerSession(authState);
+    return { success: true, authState };
   }
-  return { success: true };
+}
+
+export async function restoreSavedUserSession() {
+  if (isAdminSessionActive()) return null;
+  let saved = null;
+  try {
+    const raw = localStorage.getItem(USER_SESSION_KEY);
+    if (raw) saved = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!saved || !saved.username) return null;
+
+  const maxPoints = getMaxPoints();
+  try {
+    const resp = await fetch(`${API_BASE}/api/users/${encodeURIComponent(saved.username)}`);
+    if (resp.ok) {
+      const data = await resp.json();
+      const safePoints = Math.max(0, Math.min(maxPoints, Number(data.points) || 0));
+      const refreshed = {
+        role: 'player',
+        id: data.username || saved.username,
+        username: data.username || saved.username,
+        displayName: data.displayName || saved.displayName || saved.username,
+        points: safePoints,
+        storageMode: 'backend',
+      };
+      savePlayerSession(refreshed);
+      return refreshed;
+    }
+  } catch {
+    // Use cached session if backend is offline
+  }
+
+  return {
+    role: 'player',
+    id: saved.username,
+    username: saved.username,
+    displayName: saved.displayName || saved.username,
+    points: Math.max(0, Math.min(maxPoints, Number(saved.points) || 0)),
+    storageMode: 'local',
+  };
 }
 
 export async function signOutAll() {
   clearAdminSession();
-  if (isSupabaseConfigured && supabase) {
-    try {
-      await supabase.auth.signOut();
-    } catch {
-      // Ignore signout errors
-    }
-  }
+  clearPlayerSession();
 }
 
 /**
- * Checks if the Google-authenticated user exists in `public.user_profiles`.
- * - If not found: inserts with 0 points.
- * - If found: returns existing points.
+ * Awards +delta points to the active username player, persisted in backend DB (capped at getMaxPoints()).
  */
-export async function syncGoogleUserProfile(user) {
-  if (!user || !supabase) return null;
-
-  const displayName =
-    user.user_metadata?.full_name ||
-    user.user_metadata?.name ||
-    user.email?.split('@')[0] ||
-    'Player';
-  const avatarUrl = user.user_metadata?.avatar_url || user.user_metadata?.picture || null;
-  const email = user.email || null;
-
-  const { data: existing, error: selectErr } = await supabase
-    .from('user_profiles')
-    .select('id, points, display_name, avatar_url')
-    .eq('id', user.id)
-    .maybeSingle();
-
-  if (selectErr) {
-    console.error('[AuthService] Error reading user_profiles:', selectErr.message);
-    return {
-      role: 'google',
-      id: user.id,
-      displayName,
-      email,
-      avatarUrl,
-      points: 0,
-      dbError: selectErr.message,
-    };
-  }
-
-  if (!existing) {
-    const { data: inserted, error: insertErr } = await supabase
-      .from('user_profiles')
-      .insert({
-        id: user.id,
-        email,
-        display_name: displayName,
-        avatar_url: avatarUrl,
-        points: 0,
-      })
-      .select('points')
-      .single();
-
-    if (insertErr) {
-      console.error('[AuthService] Error inserting user_profiles:', insertErr.message);
-    }
-
-    return {
-      role: 'google',
-      id: user.id,
-      displayName,
-      email,
-      avatarUrl,
-      points: inserted?.points ?? 0,
-      isNewUser: true,
-    };
-  }
-
-  // Keep profile metadata fresh without touching points
-  if (existing.display_name !== displayName || existing.avatar_url !== avatarUrl) {
-    supabase
-      .from('user_profiles')
-      .update({ display_name: displayName, avatar_url: avatarUrl })
-      .eq('id', user.id)
-      .then(() => {})
-      .catch(() => {});
-  }
-
-  const maxPoints = getMaxPoints();
-  const safePoints = Math.max(0, Math.min(maxPoints, Number(existing.points) || 0));
-
-  return {
-    role: 'google',
-    id: user.id,
-    displayName,
-    email,
-    avatarUrl,
-    points: safePoints,
-    isNewUser: false,
-  };
-}
-
-/**
- * Awards +delta points to the active Google-linked user, strictly capped at getMaxPoints().
- */
-export async function awardGoogleUserPoints(authState, delta = 1) {
-  if (!authState || authState.role !== 'google' || !authState.id || !supabase) {
+export async function awardPlayerPoints(authState, delta = 1) {
+  if (!authState || authState.role !== 'player' || !authState.username) {
     return { awarded: false, newPoints: authState?.points || 0, unlockedNewSlot: false };
   }
 
@@ -269,30 +304,35 @@ export async function awardGoogleUserPoints(authState, delta = 1) {
   const prevSlots = getAllowedPremiumSlots(authState);
   let newPoints = Math.min(maxCap, prevPoints + delta);
 
-  // Prefer atomic PostgreSQL RPC; fallback to direct capped update if RPC not deployed yet
-  const { data: rpcPoints, error: rpcError } = await supabase.rpc('award_user_points', {
-    delta_points: delta,
-    max_cap: maxCap,
-  });
-
-  if (!rpcError && typeof rpcPoints === 'number') {
-    newPoints = Math.max(0, Math.min(maxCap, rpcPoints));
-  } else {
-    const { data: updated, error: updErr } = await supabase
-      .from('user_profiles')
-      .update({ points: newPoints })
-      .eq('id', authState.id)
-      .select('points')
-      .single();
-
-    if (updErr) {
-      console.error('[AuthService] Could not award points:', updErr.message);
-      return { awarded: false, newPoints: prevPoints, unlockedNewSlot: false, error: updErr.message };
+  try {
+    const resp = await fetch(`${API_BASE}/api/users/${encodeURIComponent(authState.username)}/points`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ delta, maxCap }),
+    });
+    if (resp.ok) {
+      const data = await resp.json();
+      if (typeof data.points === 'number') {
+        newPoints = Math.max(0, Math.min(maxCap, data.points));
+      }
     }
-    if (typeof updated?.points === 'number') {
-      newPoints = Math.max(0, Math.min(maxCap, updated.points));
-    }
+  } catch {
+    // Fallback to local storage DB if backend is unavailable
+    const db = readLocalUsersDb();
+    const key = authState.username.toLowerCase();
+    db[key] = {
+      username: key,
+      displayName: authState.displayName || authState.username,
+      points: newPoints,
+    };
+    writeLocalUsersDb(db);
   }
+
+  savePlayerSession({
+    username: authState.username,
+    displayName: authState.displayName || authState.username,
+    points: newPoints,
+  });
 
   const nextSlots = getAllowedPremiumSlots({ ...authState, points: newPoints });
 
@@ -309,9 +349,8 @@ export function getGuestAuthState() {
   return {
     role: 'guest',
     id: null,
+    username: null,
     displayName: 'Guest',
-    email: null,
-    avatarUrl: null,
     points: 0,
   };
 }

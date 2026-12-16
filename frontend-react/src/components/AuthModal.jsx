@@ -6,18 +6,19 @@ import {
   getNextUnlockInfo,
   getTotalPremiumGames,
   loginAsAdmin,
-  signInWithGoogle,
+  loginWithUsername,
 } from '../services/authService';
-import { isSupabaseConfigured } from '../services/supabaseClient';
 
 export default function AuthModal({
   isOpen,
   onClose,
   authState,
+  onPlayerLoginSuccess,
   onAdminLoginSuccess,
   onSignOut,
   initialRevealAdmin = false,
 }) {
+  const [usernameInput, setUsernameInput] = useState('');
   const [showHiddenAdmin, setShowHiddenAdmin] = useState(false);
   const [secretTapCount, setSecretTapCount] = useState(0);
   const [adminUser, setAdminUser] = useState('');
@@ -30,6 +31,7 @@ export default function AuthModal({
     if (isOpen) {
       setShowHiddenAdmin(Boolean(initialRevealAdmin && authState?.role === 'guest'));
       setSecretTapCount(0);
+      setUsernameInput('');
       setAdminUser('');
       setAdminPass('');
       setErrorMsg('');
@@ -78,13 +80,18 @@ export default function AuthModal({
     }
   };
 
-  const handleGoogleSignIn = async () => {
+  const handleUsernameSubmit = async (e) => {
+    e.preventDefault();
     setErrorMsg('');
     setIsSubmitting(true);
-    const res = await signInWithGoogle();
+    const res = await loginWithUsername(usernameInput);
     setIsSubmitting(false);
-    if (!res.success) {
-      setErrorMsg(res.error || 'Could not start Google sign-in.');
+    if (res.success && res.authState) {
+      setUsernameInput('');
+      onPlayerLoginSuccess?.(res.authState);
+      onClose?.();
+    } else {
+      setErrorMsg(res.error || 'Could not sign in with that username.');
     }
   };
 
@@ -123,16 +130,16 @@ export default function AuthModal({
               <h2 className="text-base font-black text-gsc-text-primary tracking-tight">
                 {authState?.role === 'admin'
                   ? 'Administrator Vault'
-                  : authState?.role === 'google'
-                    ? 'Player Account'
-                    : 'Sign In & Unlock Premium'}
+                  : authState?.role === 'player'
+                    ? 'Player Profile'
+                    : 'Quick Username Sign In'}
               </h2>
               <p className="text-xs text-gsc-text-secondary">
                 {authState?.role === 'admin'
                   ? 'Full unrestricted studio access'
-                  : authState?.role === 'google'
-                    ? 'Linked with Google'
-                    : 'Guest mode or link your Google account'}
+                  : authState?.role === 'player'
+                    ? 'No password needed · Points saved automatically'
+                    : 'Enter a username to save points & unlock Premium'}
               </p>
             </div>
           </div>
@@ -173,25 +180,16 @@ export default function AuthModal({
             </div>
           )}
 
-          {/* GOOGLE USER SIGNED IN */}
-          {authState?.role === 'google' && (
+          {/* PLAYER SIGNED IN (USERNAME) */}
+          {authState?.role === 'player' && (
             <div className="space-y-4">
               <div className="flex items-center gap-3 bg-gsc-elevated border border-gsc-border-subtle rounded-2xl p-4">
-                {authState.avatarUrl ? (
-                  <img
-                    src={authState.avatarUrl}
-                    alt={authState.displayName}
-                    className="w-12 h-12 rounded-full border-2 border-gsc-accent object-cover"
-                    referrerPolicy="no-referrer"
-                  />
-                ) : (
-                  <div className="w-12 h-12 rounded-full bg-gsc-accent/20 border border-gsc-accent/40 flex items-center justify-center font-black text-gsc-accent-text text-lg">
-                    {(authState.displayName || 'P').charAt(0).toUpperCase()}
-                  </div>
-                )}
+                <div className="w-12 h-12 rounded-full bg-gsc-accent/20 border border-gsc-accent/40 flex items-center justify-center font-black text-gsc-accent-text text-lg shrink-0">
+                  {(authState.displayName || 'P').charAt(0).toUpperCase()}
+                </div>
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-extrabold text-gsc-text-primary truncate">{authState.displayName}</p>
-                  <p className="text-xs text-gsc-text-muted truncate">{authState.email}</p>
+                  <p className="text-xs font-mono text-gsc-text-muted truncate">@{authState.username}</p>
                 </div>
                 <span className="px-2.5 py-1 rounded-lg bg-gsc-gold/15 border border-gsc-gold/40 text-gsc-gold-text text-xs font-black tabular-nums shrink-0">
                   {authState.points} / {maxPoints} PTS
@@ -235,46 +233,49 @@ export default function AuthModal({
                 }}
                 className="w-full py-2.5 px-4 rounded-xl bg-gsc-elevated hover:bg-rose-500/15 border border-gsc-border-strong hover:border-rose-500/40 text-gsc-text-secondary hover:text-gsc-danger-text text-xs font-extrabold uppercase tracking-wider transition-colors cursor-pointer"
               >
-                Sign Out
+                Switch Username / Sign Out
               </button>
             </div>
           )}
 
-          {/* GUEST / UNLINKED VIEW */}
+          {/* GUEST VIEW: PASSWORDLESS USERNAME LOGIN */}
           {authState?.role === 'guest' && (
             <div className="space-y-4">
               <div className="bg-gsc-elevated border border-gsc-border-subtle rounded-2xl p-4 space-y-2 text-xs text-gsc-text-secondary">
-                <p className="font-extrabold text-gsc-text-primary text-sm">Link your Google account to level up</p>
+                <p className="font-extrabold text-gsc-text-primary text-sm">Sign in with just a username</p>
                 <p>
-                  Guests can play all Basic games freely plus <strong className="text-gsc-gold-text">1 Premium game</strong> per match.
-                </p>
-                <p>
-                  Sign in with Google to earn points (<strong className="text-gsc-success-text">+1 pt</strong> per created round,{' '}
-                  <strong className="text-gsc-success-text">+1 pt</strong> for finishing a 10+ min Arena session) and unlock{' '}
+                  No password or email required. Enter your username to save your points and unlock{' '}
                   <strong className="text-gsc-gold-text">+1 Premium slot every 50 pts</strong> (up to {totalPremium} Premium games at {maxPoints} pts).
                 </p>
               </div>
 
-              <button
-                type="button"
-                disabled={isSubmitting}
-                onClick={handleGoogleSignIn}
-                className="w-full py-3 px-4 rounded-xl bg-white hover:bg-slate-100 text-slate-900 font-extrabold text-sm flex items-center justify-center gap-3 shadow-md transition-all cursor-pointer disabled:opacity-60"
-              >
-                <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-                  <path fill="#4285F4" d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
-                  <path fill="#34A853" d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z"/>
-                  <path fill="#FBBC05" d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 000 10.76l3.98-3.09z"/>
-                  <path fill="#EA4335" d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
-                </svg>
-                {isSubmitting ? 'Connecting to Google...' : 'Continue with Google'}
-              </button>
-
-              {!isSupabaseConfigured && (
-                <p className="text-[11px] text-amber-400 bg-amber-500/10 border border-amber-500/30 rounded-xl px-3 py-2">
-                  Configure <code className="font-mono">VITE_SUPABASE_URL</code> and <code className="font-mono">VITE_SUPABASE_ANON_KEY</code> in <code className="font-mono">.env</code> to activate live Google sign-in.
-                </p>
-              )}
+              <form onSubmit={handleUsernameSubmit} className="space-y-3">
+                <div>
+                  <label htmlFor="gsc-username-input" className="block text-[11px] font-bold uppercase tracking-wider text-gsc-text-secondary mb-1.5">
+                    Username
+                  </label>
+                  <input
+                    id="gsc-username-input"
+                    type="text"
+                    value={usernameInput}
+                    onChange={(e) => setUsernameInput(e.target.value)}
+                    placeholder="e.g. TeacherAna, StudioHost..."
+                    minLength={2}
+                    maxLength={32}
+                    required
+                    autoFocus
+                    className="w-full px-4 py-3 rounded-xl bg-gsc-inset border border-gsc-border-strong text-gsc-text-primary text-sm font-semibold focus:outline-none focus:border-gsc-accent"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={isSubmitting || usernameInput.trim().length < 2}
+                  className="gsc-btn-primary w-full py-3 px-4 text-sm font-extrabold disabled:opacity-50"
+                >
+                  <SvgEmoji name="user" size={16} />
+                  <span>{isSubmitting ? 'Signing in...' : 'Continue with Username'}</span>
+                </button>
+              </form>
 
               <button
                 type="button"
@@ -345,7 +346,7 @@ export default function AuthModal({
           >
             YonIA Enterprise · Game Show Center
           </span>
-          <span className="tabular-nums">v2.0 Auth</span>
+          <span className="tabular-nums">Username Auth</span>
         </div>
       </div>
     </div>
