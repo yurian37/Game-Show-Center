@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import SvgEmoji from './SvgEmoji';
 import soundManager from '../services/soundManager';
 import TrophyPodium3D from './three/TrophyPodium3D';
@@ -6,14 +6,27 @@ import {
   generateInitialsAvatarDataUrl,
   resolveParticipantAvatar
 } from '../utils/avatarGenerator';
+import { downloadMatchConfigJson } from '../utils/matchConfigIO';
 
 export default function WinnerStage({ matchData, onNavigate }) {
+  const [downloadStatus, setDownloadStatus] = useState('');
+
   useEffect(() => {
     soundManager.playDynamicSfx('winner', 'champion_fanfare', 0.9);
     return () => {
       soundManager.stopAll();
     };
   }, []);
+
+  const handleDownloadConfig = () => {
+    try {
+      const { fileName } = downloadMatchConfigJson(matchData);
+      setDownloadStatus(`Saved: ${fileName}`);
+      setTimeout(() => setDownloadStatus(''), 4000);
+    } catch {
+      setDownloadStatus('Could not export configuration.');
+    }
+  };
   const profiles = Array.isArray(matchData?.profiles) ? matchData.profiles : [];
   const scores = (matchData?.scores && typeof matchData.scores === 'object') ? matchData.scores : {};
   const gameMode = matchData?.gameMode || '1vs1';
@@ -154,22 +167,42 @@ export default function WinnerStage({ matchData, onNavigate }) {
       </section>
 
       {/* ACTION BUTTONS */}
-      <div className="flex flex-wrap justify-center gap-3">
-        <button
-          type="button"
-          onClick={() => onNavigate('settings')}
-          className="gsc-btn-primary px-6 py-3"
-        >
-          <SvgEmoji name="refresh" size={16} /> Play Again / Configure Match
-        </button>
-        
-        <button
-          type="button"
-          onClick={() => onNavigate('home')}
-          className="gsc-btn-secondary px-6 py-3"
-        >
-          <SvgEmoji name="home" size={16} /> Main Menu
-        </button>
+      <div className="flex flex-col items-center gap-3">
+        <div className="flex flex-wrap justify-center gap-3">
+          <button
+            type="button"
+            onClick={handleDownloadConfig}
+            title="Download game mode, score presets, selected games, and each game's full setup as JSON to reuse in future sessions"
+            className="gsc-btn-gold px-6 py-3"
+          >
+            <SvgEmoji name="save" size={16} /> Download Match Config (.json)
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onNavigate('settings')}
+            className="gsc-btn-primary px-6 py-3"
+          >
+            <SvgEmoji name="refresh" size={16} /> Play Again / Configure Match
+          </button>
+          
+          <button
+            type="button"
+            onClick={() => onNavigate('home')}
+            className="gsc-btn-secondary px-6 py-3"
+          >
+            <SvgEmoji name="home" size={16} /> Main Menu
+          </button>
+        </div>
+
+        {downloadStatus && (
+          <p
+            role="status"
+            className="text-xs font-bold text-gsc-success-text bg-emerald-500/10 border border-emerald-500/35 px-3.5 py-1.5 rounded-xl animate-fadeIn inline-flex items-center gap-1.5"
+          >
+            <SvgEmoji name="check-circle" size={14} /> {downloadStatus}
+          </p>
+        )}
       </div>
 
     </div>

@@ -8,7 +8,7 @@ import {
 } from '../utils/avatarGenerator';
 import { normalizeAndSortScorePresets } from '../utils/scorePresets';
 
-export default function OnGameHost({ selectedGames = [], gameMode = '1vs1', initialPlayers = {}, scorePresets, onNavigate }) {
+export default function OnGameHost({ selectedGames = [], gameMode = '1vs1', initialPlayers = {}, scorePresets, initialGamesSetup = null, onNavigate }) {
   const [activeStepIndex, setActiveStepIndex] = useState(0);
   const [completedSteps, setCompletedSteps] = useState(new Set());
   const [validationError, setValidationError] = useState('');
@@ -65,12 +65,17 @@ export default function OnGameHost({ selectedGames = [], gameMode = '1vs1', init
     }
   });
 
-  // --- STATE 2: DYNAMIC MINIGAME SETUPS ---
+  // --- STATE 2: DYNAMIC MINIGAME SETUPS (Prefilled from imported config if present) ---
   const [gamesSetup, setGamesSetup] = useState(() => {
     const setup = {};
     selectedGames.forEach((game) => {
+      const importedData = initialGamesSetup?.[game.name] || game.setupData || game.setup;
       const defaultData = gamesRegistry[game.name]?.defaultSetup;
-      setup[game.name] = defaultData ? JSON.parse(JSON.stringify(defaultData)) : { game: game.name };
+      if (importedData && typeof importedData === 'object') {
+        setup[game.name] = JSON.parse(JSON.stringify(importedData));
+      } else {
+        setup[game.name] = defaultData ? JSON.parse(JSON.stringify(defaultData)) : { game: game.name };
+      }
     });
     return setup;
   });

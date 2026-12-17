@@ -436,6 +436,7 @@ export default function App() {
                 gameMode={matchData?.gameMode || '1vs1'}
                 initialPlayers={matchData?.initialPlayers || {}}
                 scorePresets={matchData?.scorePresets}
+                initialGamesSetup={matchData?.initialGamesSetup || null}
                 onNavigate={handleNavigate}
               />
             )}

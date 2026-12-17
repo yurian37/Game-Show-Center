@@ -10,6 +10,7 @@ import {
   sortScorePresetsAscending,
   normalizeAndSortScorePresets
 } from '../utils/scorePresets';
+import { parseImportedMatchConfig } from '../utils/matchConfigIO';
 
 export default function Settings({ onNavigate, authState, onOpenAuthModal, onRoundCreated }) {
   const isAdmin = authState?.role === 'admin';
@@ -37,6 +38,9 @@ export default function Settings({ onNavigate, authState, onOpenAuthModal, onRou
 
   // Modular Playlist State for selected games
   const [selectedGames, setSelectedGames] = useState([]);
+  const [importedGamesSetup, setImportedGamesSetup] = useState(null);
+  const [importedFileName, setImportedFileName] = useState('');
+  const configFileInputRef = useRef(null);
 
   const handleTeamNameChange = (index, value) => {
     const updated = [...teams];
@@ -143,7 +147,89 @@ export default function Settings({ onNavigate, authState, onOpenAuthModal, onRou
     setFfaPlayerCount(3);
     setFfaPlayers(Array(8).fill(''));
     setSelectedGames([]);
+    setImportedGamesSetup(null);
+    setImportedFileName('');
     setScorePresets(sortScorePresetsAscending(DEFAULT_SCORE_PRESETS));
+  };
+
+  const handleLoadConfigFile = (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const rawText = typeof reader.result === 'string' ? reader.result : '';
+      const result = parseImportedMatchConfig(rawText, allGames, {
+        isAdmin,
+        maxPremiumAllowed,
+      });
+
+      if (!result.success) {
+        showToast(result.error || 'Could not load configuration file.', 'warning');
+        return;
+      }
+
+      const {
+        gameMode: loadedMode,
+        scorePresets: loadedPresets,
+        selectedGames: loadedGames,
+        gamesSetup: loadedSetups,
+        participants,
+      } = result.data;
+
+      if (loadedMode) {
+        setGameMode(loadedMode);
+      }
+      if (Array.isArray(loadedPresets) && loadedPresets.length >= 2) {
+        setScorePresets(loadedPresets);
+      }
+      setSelectedGames(loadedGames);
+      setImportedGamesSetup(Object.keys(loadedSetups).length > 0 ? loadedSetups : null);
+      setImportedFileName(file.name);
+
+      // Pre-populate participants (still 100% editable here and in OnGameHost)
+      if (participants.length > 0) {
+        if (loadedMode === '1vs1') {
+          setPlayer1(participants[0] || '');
+          setPlayer2(participants[1] || '');
+        } else if (loadedMode === 'team') {
+          const count = Math.min(4, Math.max(2, participants.length));
+          setTeamCount(count);
+          const nextTeams = Array(4).fill('');
+          for (let i = 0; i < Math.min(4, participants.length); i++) {
+            nextTeams[i] = participants[i];
+          }
+          setTeams(nextTeams);
+        } else if (loadedMode === 'ffa') {
+          const count = Math.min(8, Math.max(3, participants.length));
+          setFfaPlayerCount(count);
+          const nextFfa = Array(8).fill('');
+          for (let i = 0; i < Math.min(8, participants.length); i++) {
+            nextFfa[i] = participants[i];
+          }
+          setFfaPlayers(nextFfa);
+        }
+      }
+
+      soundManager.playDynamicSfx('settings', 'game_lock', 0.75);
+      const setupCount = Object.keys(loadedSetups).length;
+      if (result.warnings.length > 0) {
+        showToast(
+          `Loaded "${file.name}" (${loadedGames.length} game(s), ${setupCount} saved setup(s)). Note: ${result.warnings[0]}`,
+          'warning'
+        );
+      } else {
+        showToast(
+          `Loaded "${file.name}" — ${loadedGames.length} game(s) & ${setupCount} saved setup(s) ready! You can still edit everything before starting.`,
+          'info'
+        );
+      }
+    };
+    reader.onerror = () => {
+      showToast('Failed to read the selected file.', 'warning');
+    };
+    reader.readAsText(file);
   };
 
   const handleStartGame = () => {
@@ -169,6 +255,7 @@ export default function Settings({ onNavigate, authState, onOpenAuthModal, onRou
       gameMode,
       selectedGames,
       scorePresets: sortedScorePresets,
+      initialGamesSetup: importedGamesSetup || null,
       initialPlayers: {
         player1,
         player2,
@@ -242,6 +329,21 @@ export default function Settings({ onNavigate, authState, onOpenAuthModal, onRou
           <p className="text-sm text-gsc-text-secondary mt-1">Organize participants, mini-games, and score buttons for your show.</p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <input
+            ref={configFileInputRef}
+            type="file"
+            accept=".json,application/json"
+            onChange={handleLoadConfigFile}
+            className="hidden"
+          />
+          <button
+            type="button"
+            onClick={() => configFileInputRef.current?.click()}
+            title="Import a previously downloaded Match Config (.json) to prefill mode, score presets, games, and saved game setups"
+            className="gsc-btn-secondary py-2 px-3.5 text-xs text-gsc-gold-text border-amber-500/40 hover:border-amber-400"
+          >
+            <SvgEmoji name="folder-open" size={14} /> Load Config (.json)
+          </button>
           <button
             type="button"
             onClick={handleReset}
@@ -252,6 +354,30 @@ export default function Settings({ onNavigate, authState, onOpenAuthModal, onRou
           </button>
         </div>
       </div>
+
+      {importedFileName && (
+        <div className="mb-6 bg-emerald-500/10 border border-emerald-500/35 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 animate-fadeIn">
+          <span className="text-xs font-bold text-gsc-success-text inline-flex items-center gap-2">
+            <SvgEmoji name="check-circle" size={15} />
+            Loaded config: <code className="font-mono text-gsc-text-primary">{importedFileName}</code>
+            {importedGamesSetup && (
+              <span className="text-gsc-text-secondary font-medium">
+                ({Object.keys(importedGamesSetup).length} saved game setup{Object.keys(importedGamesSetup).length === 1 ? '' : 's'} will prefill on Start Game)
+              </span>
+            )}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setImportedGamesSetup(null);
+              setImportedFileName('');
+            }}
+            className="text-[11px] font-bold text-gsc-text-muted hover:text-gsc-text-primary cursor-pointer"
+          >
+            Clear Loaded Setups
+          </button>
+        </div>
+      )}
 
       <div className="space-y-6">
           
