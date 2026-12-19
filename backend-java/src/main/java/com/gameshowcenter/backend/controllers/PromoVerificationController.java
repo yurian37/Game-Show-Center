@@ -3,7 +3,6 @@ package com.gameshowcenter.backend.controllers;
 import com.gameshowcenter.backend.security.DownloadTokenService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -25,9 +24,6 @@ public class PromoVerificationController {
 
     // Default SHA-256 hash for verified VIP promotional access (configured safely server-side)
     private static final String DEFAULT_VIP_HASH = "53086b510bd55bb3f8373b5cf2e55ef92b512c1c6fbbfbe6e95c1c8a4df55811";
-
-    @Value("${security.promo.vip-secret:GSC_PROMO_VIP_SECURE_2026_SALT}")
-    private String promoSecretSalt;
 
     private final DownloadTokenService downloadTokenService;
 

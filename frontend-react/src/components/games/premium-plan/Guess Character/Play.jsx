@@ -1,15 +1,15 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import colonImg from '../../../../assets/guessthecharacter/colon.png';
-import digit0 from '../../../../assets/guessthecharacter/digits/0.png';
-import digit1 from '../../../../assets/guessthecharacter/digits/1.png';
-import digit2 from '../../../../assets/guessthecharacter/digits/2.png';
-import digit3 from '../../../../assets/guessthecharacter/digits/3.png';
-import digit4 from '../../../../assets/guessthecharacter/digits/4.png';
-import digit5 from '../../../../assets/guessthecharacter/digits/5.png';
-import digit6 from '../../../../assets/guessthecharacter/digits/6.png';
-import digit7 from '../../../../assets/guessthecharacter/digits/7.png';
-import digit8 from '../../../../assets/guessthecharacter/digits/8.png';
-import digit9 from '../../../../assets/guessthecharacter/digits/9.png';
+import colonImg from '../../../../assets/guessthecharacter/colon.webp';
+import digit0 from '../../../../assets/guessthecharacter/digits/0.webp';
+import digit1 from '../../../../assets/guessthecharacter/digits/1.webp';
+import digit2 from '../../../../assets/guessthecharacter/digits/2.webp';
+import digit3 from '../../../../assets/guessthecharacter/digits/3.webp';
+import digit4 from '../../../../assets/guessthecharacter/digits/4.webp';
+import digit5 from '../../../../assets/guessthecharacter/digits/5.webp';
+import digit6 from '../../../../assets/guessthecharacter/digits/6.webp';
+import digit7 from '../../../../assets/guessthecharacter/digits/7.webp';
+import digit8 from '../../../../assets/guessthecharacter/digits/8.webp';
+import digit9 from '../../../../assets/guessthecharacter/digits/9.webp';
 import SvgEmoji from '../../../SvgEmoji';
 import soundManager from '../../../../services/soundManager';
 
@@ -163,12 +163,12 @@ export default function GuessCharacterPlay({ profiles = [], setupData = {}, onSe
     const isTimesUp = timeRemaining === 0;
 
     return (
-      <div className={`flex items-center justify-center gap-1 bg-[#0b0e17]/90 backdrop-blur-md px-5 py-2.5 rounded-2xl border transition-all duration-300 ${
+      <div className={`flex items-center justify-center gap-1 bg-[#101422] px-5 py-2.5 rounded-2xl border-2 transition-all duration-300 ${
         isTimesUp 
           ? 'border-rose-500 shadow-[0_0_20px_rgba(244,63,94,0.5)] animate-pulse'
           : isUrgent 
           ? 'border-amber-500 shadow-[0_0_15px_rgba(245,158,11,0.4)]'
-          : 'border-slate-800 shadow-md'
+          : 'border-gsc-border-strong shadow-md'
       }`}>
         {/* Minutes Digits */}
         {minStr.split('').map((ch, idx) => (
@@ -203,16 +203,16 @@ export default function GuessCharacterPlay({ profiles = [], setupData = {}, onSe
   };
 
   return (
-    <div className="w-full flex flex-col items-center justify-center text-center animate-fadeIn select-none">
+    <div className="w-full flex flex-col items-center justify-center text-center animate-fadeIn select-none text-gsc-text-primary">
       
       {/* HEADER STATUS / BADGES */}
       <div className="mb-4 flex flex-wrap items-center justify-center gap-2">
-        <span className="text-xs font-black text-amber-400 uppercase tracking-widest bg-amber-500/10 px-3.5 py-1 rounded-full border border-amber-500/20 shadow-sm flex items-center gap-1.5">
+        <span className="text-xs font-black text-gsc-gold-text uppercase tracking-widest bg-gsc-gold-soft px-3.5 py-1 rounded-full border border-amber-600/35 shadow-sm flex items-center gap-1.5">
           <span className="inline-flex items-center gap-1.5"><SvgEmoji name="masks" /> Guess The Character</span>
           <span>•</span>
           <span>Image {Math.min(roundNumber, totalMatchRounds)} of {totalMatchRounds}</span>
         </span>
-        <span className="text-[11px] font-bold text-slate-400 bg-slate-800/60 px-3 py-1 rounded-full border border-slate-700/60">
+        <span className="text-[11px] font-bold text-gsc-text-secondary bg-gsc-elevated px-3 py-1 rounded-full border border-gsc-border-subtle">
           Unseen Pool: {workingPool.length}
         </span>
       </div>
@@ -221,17 +221,17 @@ export default function GuessCharacterPlay({ profiles = [], setupData = {}, onSe
       {/* 1. MATCH COMPLETED SCREEN (When all images/rounds are played)             */}
       {/* ========================================================================= */}
       {isMatchFinished ? (
-        <div className="w-full max-w-[680px] h-[380px] bg-[#121624] border-2 border-amber-500/50 rounded-3xl p-8 flex flex-col items-center justify-center gap-4 shadow-2xl animate-fadeIn text-center">
-          <div className="w-16 h-16 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-4xl shadow-inner animate-bounce">
+        <div className="w-full max-w-[680px] h-[380px] gsc-panel border-2 border-amber-500 p-8 flex flex-col items-center justify-center gap-4 animate-fadeIn text-center">
+          <div className="w-16 h-16 rounded-2xl bg-gsc-gold-soft border border-amber-600/35 flex items-center justify-center text-4xl shadow-inner animate-bounce">
             <SvgEmoji name="trophy" size={40} />
           </div>
-          <h3 className="text-2xl font-black text-amber-300 uppercase tracking-wider">
+          <h3 className="text-2xl font-black text-gsc-gold-text uppercase tracking-wider">
             ALL GUESS THE CHARACTER ROUNDS COMPLETED!
           </h3>
-          <p className="text-xs font-bold text-slate-300 max-w-md leading-relaxed">
+          <p className="text-xs font-bold text-gsc-text-secondary max-w-md leading-relaxed">
             All {totalMatchRounds} scheduled character clues have been presented ({numPlayers} competitor(s) × {roundsPerPlayer} round/player). Adjust final scores above or proceed to the next game!
           </p>
-          <div className="flex items-center gap-2 text-[11px] font-bold text-slate-400 mt-2 bg-slate-900/80 px-4 py-2 rounded-xl border border-slate-800">
+          <div className="flex items-center gap-2 text-[11px] font-bold text-gsc-text-secondary mt-2 bg-gsc-elevated px-4 py-2 rounded-xl border border-gsc-border-subtle">
             <span className="inline-flex items-center gap-1.5"><SvgEmoji name="flag" /> Ready for Winner Announcement or Next Minigame</span>
           </div>
         </div>
@@ -239,28 +239,27 @@ export default function GuessCharacterPlay({ profiles = [], setupData = {}, onSe
         /* ========================================================================= */
         /* 2. RULE 1: WAITING SCREEN (Hidden before starting turn)                    */
         /* ========================================================================= */
-        <div className="w-full max-w-[680px] h-[380px] bg-[#121624] border-2 border-indigo-500/30 rounded-3xl p-8 flex flex-col items-center justify-center gap-5 shadow-2xl animate-fadeIn text-center relative overflow-hidden group">
-          <div className="absolute inset-0 bg-gradient-to-b from-indigo-500/10 via-transparent to-purple-500/10 pointer-events-none" />
-          
-          <div className="w-20 h-20 rounded-3xl bg-indigo-500/10 border border-indigo-500/30 flex items-center justify-center text-4xl shadow-inner group-hover:scale-105 transition-transform duration-300">
+        <div className="w-full max-w-[680px] h-[380px] gsc-panel border-2 border-gsc-border-strong p-8 flex flex-col items-center justify-center gap-5 animate-fadeIn text-center relative overflow-hidden group">
+          <div className="w-20 h-20 rounded-3xl bg-gsc-accent-soft border border-indigo-500/35 flex items-center justify-center text-4xl shadow-inner group-hover:scale-105 transition-transform duration-300">
             <SvgEmoji name="masks" size={40} />
           </div>
 
           <div className="space-y-1.5 z-10">
-            <span className="text-[10px] font-black text-indigo-400 uppercase tracking-widest block">
+            <span className="text-[10px] font-black text-gsc-accent-text uppercase tracking-widest block">
               Turn {roundNumber} of {totalMatchRounds}
             </span>
-            <h3 className="text-xl md:text-2xl font-black text-white uppercase tracking-tight">
+            <h3 className="text-xl md:text-2xl font-black text-gsc-text-primary uppercase tracking-tight">
               Ready to Guess the Mystery Character?
             </h3>
-            <p className="text-xs font-medium text-slate-400 max-w-sm mx-auto leading-relaxed">
+            <p className="text-xs font-medium text-gsc-text-secondary max-w-sm mx-auto leading-relaxed">
               Decide which contestant will play this turn. {enableTimer ? `Timer is set to ${timerInitialDuration} seconds.` : 'Timer is disabled.'} Press start to reveal the character image!
             </p>
           </div>
 
           <button
+            type="button"
             onClick={handleStartTurn}
-            className="z-10 px-8 py-3.5 rounded-2xl font-black text-xs uppercase tracking-wider bg-gradient-to-r from-amber-400 to-yellow-300 hover:from-amber-300 hover:to-yellow-200 text-slate-950 shadow-xl shadow-amber-500/20 active:scale-95 transition-all cursor-pointer flex items-center gap-2 font-mono"
+            className="gsc-btn-gold z-10 px-8 py-3.5 text-xs uppercase tracking-wider font-mono"
           >
             <span className="inline-flex items-center gap-1.5"><SvgEmoji name="rocket" /> Start Turn</span>
           </button>
@@ -279,13 +278,13 @@ export default function GuessCharacterPlay({ profiles = [], setupData = {}, onSe
           )}
 
           {/* IMAGE CONTAINER (SPECIFIC FIXED SIZE: 680px x 380px) */}
-          <div className="w-full max-w-[680px] h-[380px] rounded-3xl overflow-hidden relative border-2 border-indigo-500/40 bg-[#090c15] shadow-2xl flex items-center justify-center group">
+          <div className="w-full max-w-[680px] h-[380px] rounded-3xl overflow-hidden relative border-2 border-gsc-border-strong bg-gsc-stage-3d shadow-xl flex items-center justify-center group">
             
             {/* SKELETON / LOADING INDICATOR */}
             {!imageLoaded && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#0d111e] z-10">
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-gsc-stage-3d z-10">
                 <div className="w-8 h-8 border-3 border-indigo-500/30 border-t-indigo-400 rounded-full animate-spin" />
-                <span className="text-[10px] font-bold text-slate-400 tracking-wider uppercase">Loading Character...</span>
+                <span className="text-[10px] font-bold text-slate-300 tracking-wider uppercase">Loading Character...</span>
               </div>
             )}
 
@@ -315,8 +314,9 @@ export default function GuessCharacterPlay({ profiles = [], setupData = {}, onSe
           {/* ACTION BUTTON (RULE 4: NEXT IMAGE MANUAL ADVANCE) */}
           <div className="w-full max-w-[680px]">
             <button
+              type="button"
               onClick={handleNextImage}
-              className="w-full py-4 px-8 rounded-2xl font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white border border-indigo-400/40 shadow-xl shadow-indigo-500/20 active:scale-95 transition-all cursor-pointer"
+              className="gsc-btn-primary w-full py-4 px-8 text-sm uppercase tracking-wider"
             >
               <span className="inline-flex items-center gap-1.5">{roundNumber >= totalMatchRounds ? <><SvgEmoji name="flag" /> Finish Match</> : <>Next Image <SvgEmoji name="arrow-right" /></>}</span>
             </button>

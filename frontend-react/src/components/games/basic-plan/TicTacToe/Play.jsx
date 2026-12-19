@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import blueTeamImg from '../../../../assets/tictactoe/blueteam.png';
-import redTeamImg from '../../../../assets/tictactoe/redteam.png';
+import blueTeamImg from '../../../../assets/tictactoe/blueteam.webp';
+import redTeamImg from '../../../../assets/tictactoe/redteam.webp';
 import SvgEmoji from '../../../SvgEmoji';
 import soundManager from '../../../../services/soundManager';
 
@@ -93,30 +93,30 @@ export default function TicTacToePlay({ profiles = [], setupData = {}, onSelectW
   const activeTurnPlayer = isCurrentTurnBlue ? bluePlayer : redPlayer;
 
   return (
-    <div className="w-full flex flex-col items-center justify-center p-6 text-center animate-fadeIn max-w-2xl mx-auto">
+    <div className="w-full flex flex-col items-center justify-center p-6 text-center animate-fadeIn max-w-2xl mx-auto text-gsc-text-primary">
       
       {/* ROUND & CURRENT TURN STATUS BANNER */}
       <div className="mb-6 flex flex-col items-center gap-2">
-        <span className="text-xs font-black text-indigo-400 uppercase tracking-widest bg-indigo-500/10 px-3 py-1 rounded-full border border-indigo-500/20">
+        <span className="text-xs font-black text-gsc-accent-text uppercase tracking-widest bg-gsc-accent-soft px-3.5 py-1 rounded-full border border-indigo-500/30">
           Round {roundNumber} • Starting Team: {startingTeam.toUpperCase()}
         </span>
 
         {winner === null ? (
-          <div className="flex items-center gap-3 bg-[#121624] px-5 py-2.5 rounded-2xl border border-slate-800 shadow-md mt-1">
-            <div className={`w-4 h-4 rounded-full animate-pulse ${isCurrentTurnBlue ? 'bg-sky-400 shadow-[0_0_10px_#38bdf8]' : 'bg-rose-400 shadow-[0_0_10px_#f43f5e]'}`} />
-            <span className="text-xs font-black uppercase tracking-wider text-slate-200">
-              Current Turn: <strong className={isCurrentTurnBlue ? 'text-sky-300' : 'text-rose-300'}>{activeTurnPlayer.name}</strong> ({isCurrentTurnBlue ? 'Blue X' : 'Red O'})
+          <div className="flex items-center gap-3 gsc-card px-5 py-2.5 mt-1">
+            <div className={`w-4 h-4 rounded-full animate-pulse ${isCurrentTurnBlue ? 'bg-sky-500 shadow-[0_0_10px_#38bdf8]' : 'bg-rose-500 shadow-[0_0_10px_#f43f5e]'}`} />
+            <span className="text-xs font-black uppercase tracking-wider text-gsc-text-primary">
+              Current Turn: <strong className={isCurrentTurnBlue ? 'text-sky-700 dark:text-sky-300' : 'text-gsc-danger-text'}>{activeTurnPlayer.name}</strong> ({isCurrentTurnBlue ? 'Blue X' : 'Red O'})
             </span>
           </div>
         ) : (
-          <div className="text-xs font-black uppercase tracking-widest text-slate-400 mt-1">
+          <div className="text-xs font-black uppercase tracking-widest text-gsc-text-secondary mt-1">
             Match Status: {winner === 'draw' ? 'DRAW GAME' : 'VICTORY'}
           </div>
         )}
       </div>
 
       {/* 3x3 TIC TAC TOE GRID (HOLDERS) */}
-      <div className="grid grid-cols-3 gap-3 bg-[#121624] p-4 rounded-3xl border-2 border-slate-800 shadow-2xl my-2">
+      <div className="grid grid-cols-3 gap-3 bg-gsc-elevated p-4 rounded-3xl border-2 border-gsc-border-strong shadow-xl my-2">
         {board.map((cellValue, idx) => {
           const isWinningCell = winningLine && winningLine.includes(idx);
           const isDisabled = cellValue !== null || winner !== null;
@@ -124,30 +124,31 @@ export default function TicTacToePlay({ profiles = [], setupData = {}, onSelectW
           return (
             <button
               key={idx}
+              type="button"
               disabled={isDisabled}
               onClick={() => handleCellClick(idx)}
               className={`w-24 h-24 sm:w-28 sm:h-28 rounded-2xl border-2 flex items-center justify-center p-3 transition-all duration-200 transform ${
                 isWinningCell
-                  ? 'bg-emerald-500/20 border-emerald-400 shadow-[0_0_25px_rgba(52,211,153,0.5)] scale-105 z-10'
+                  ? 'bg-gsc-success-soft border-emerald-500 shadow-[0_0_20px_rgba(16,185,129,0.45)] scale-105 z-10'
                   : cellValue === 'blue'
-                    ? 'bg-sky-500/10 border-sky-500/40 shadow-[0_0_15px_rgba(56,189,248,0.2)]'
+                    ? 'bg-sky-500/15 border-sky-500/50'
                     : cellValue === 'red'
-                      ? 'bg-rose-500/10 border-rose-500/40 shadow-[0_0_15px_rgba(244,63,94,0.2)]'
-                      : 'bg-[#0f121d] border-slate-800 hover:border-indigo-500/50 hover:bg-[#161c2e] active:scale-95 cursor-pointer'
+                      ? 'bg-rose-500/15 border-rose-500/50'
+                      : 'gsc-interactive-card'
               }`}
             >
               {cellValue === 'blue' && (
                 <img
                   src={blueTeamImg}
                   alt="Blue Team X"
-                  className="w-full h-full object-contain drop-shadow-[0_0_10px_rgba(56,189,248,0.6)] animate-fadeIn"
+                  className="w-full h-full object-contain drop-shadow-[0_0_8px_rgba(56,189,248,0.5)] animate-fadeIn"
                 />
               )}
               {cellValue === 'red' && (
                 <img
                   src={redTeamImg}
                   alt="Red Team O"
-                  className="w-full h-full object-contain drop-shadow-[0_0_10px_rgba(244,63,94,0.6)] animate-fadeIn"
+                  className="w-full h-full object-contain drop-shadow-[0_0_8px_rgba(244,63,94,0.5)] animate-fadeIn"
                 />
               )}
             </button>
@@ -157,18 +158,18 @@ export default function TicTacToePlay({ profiles = [], setupData = {}, onSelectW
 
       {/* WINNER / DRAW BANNER (DISPLAYED BELOW GRID) */}
       {winner && (
-        <div className={`w-full max-w-md p-5 rounded-3xl border-2 my-4 shadow-2xl animate-bounce-short ${
+        <div className={`w-full max-w-md p-5 rounded-3xl border-2 my-4 shadow-xl animate-bounce-short ${
           winner === 'draw'
-            ? 'bg-gradient-to-r from-slate-800/80 via-slate-700/80 to-slate-800/80 border-slate-500 text-slate-200'
+            ? 'bg-gsc-surface border-gsc-border-strong text-gsc-text-primary'
             : winner === 'blue'
-              ? 'bg-gradient-to-r from-sky-500/20 via-blue-500/30 to-sky-500/20 border-sky-400 text-sky-200 shadow-sky-500/20'
-              : 'bg-gradient-to-r from-rose-500/20 via-red-500/30 to-rose-500/20 border-rose-400 text-rose-200 shadow-rose-500/20'
+              ? 'bg-sky-500/15 border-sky-500 text-sky-900 dark:text-sky-200'
+              : 'bg-gsc-danger-soft border-rose-500 text-gsc-danger-text'
         }`}>
           <div className="text-3xl mb-1 flex items-center justify-center">{winner === 'draw' ? <SvgEmoji name="handshake" size={32} /> : <SvgEmoji name="crown" size={32} />}</div>
-          <h3 className="text-xl font-black uppercase mb-1">
+          <h3 className="text-xl font-black uppercase mb-1 text-gsc-text-primary">
             {winner === 'draw' ? 'IT\'S A TIE / DRAW!' : `VICTORY FOR ${winner.toUpperCase()} TEAM!`}
           </h3>
-          <p className="text-xs font-bold leading-relaxed">
+          <p className="text-xs font-bold leading-relaxed text-gsc-text-secondary">
             {winner === 'draw'
               ? 'All 9 holders were filled with no 3-in-a-row combination!'
               : `${winner === 'blue' ? bluePlayer.name : redPlayer.name} connected 3 symbols in a row!`}
@@ -179,11 +180,12 @@ export default function TicTacToePlay({ profiles = [], setupData = {}, onSelectW
       {/* ALWAYS AVAILABLE RESET / NEW ROUND BUTTON */}
       <div className="mt-4">
         <button
+          type="button"
           onClick={() => {
             setRoundNumber(prev => prev + 1);
             startNewRound();
           }}
-          className="px-8 py-3.5 rounded-2xl font-black text-xs uppercase tracking-wider transition-all duration-200 shadow-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white cursor-pointer active:scale-95 flex items-center gap-2"
+          className="gsc-btn-primary px-8 py-3.5 text-xs uppercase tracking-wider"
         >
           <span className="flex items-center gap-1.5"><SvgEmoji name="refresh" /> Start New Round</span>
         </button>

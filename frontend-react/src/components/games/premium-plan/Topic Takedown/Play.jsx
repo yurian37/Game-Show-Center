@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import Modal from '../../../Modal';
 import SvgEmoji from '../../../SvgEmoji';
 import soundManager from '../../../../services/soundManager';
 
@@ -125,30 +126,31 @@ export default function TopicTakedownPlay({ profiles = [], setupData = {} }) {
   const isAllBoardCleared = revealedSet.size >= totalQuestions && totalQuestions > 0;
 
   return (
-    <div className="w-full flex flex-col items-center justify-center p-4 sm:p-6 text-center animate-fadeIn max-w-5xl mx-auto">
+    <div className="w-full flex flex-col items-center justify-center p-4 sm:p-6 text-center animate-fadeIn max-w-5xl mx-auto text-gsc-text-primary">
       {/* Top Header & Status */}
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4 w-full border-b border-slate-800 pb-4">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4 w-full border-b border-gsc-border-subtle pb-4">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center text-xl shadow-lg shadow-orange-500/20">
+          <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center text-xl shadow-md">
             <SvgEmoji name="target" size={32} />
           </div>
           <div className="text-left">
-            <h2 className="text-lg font-black text-white tracking-wide">Topic Takedown</h2>
-            <p className="text-[11px] font-bold text-slate-400">
+            <h2 className="text-lg font-black text-gsc-text-primary tracking-wide">Topic Takedown</h2>
+            <p className="text-[11px] font-bold text-gsc-text-secondary">
               {numCategories} Categories × {questionsPerCategory} Questions
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-3">
-          <div className="px-4 py-1.5 rounded-xl bg-[#121624] border border-slate-800 text-xs font-mono font-bold text-slate-300">
-            Revealed Questions: <strong className="text-amber-400">{revealedSet.size}</strong> / {totalQuestions}
+          <div className="px-4 py-1.5 rounded-xl bg-gsc-elevated border border-gsc-border-subtle text-xs font-mono font-bold text-gsc-text-secondary">
+            Revealed Questions: <strong className="text-gsc-gold-text">{revealedSet.size}</strong> / {totalQuestions}
           </div>
 
           <button
+            type="button"
             onClick={handleRestartRound}
             title="Reset Board for a new round"
-            className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[#1b2238] hover:bg-[#252f4c] text-slate-300 hover:text-white border border-slate-700/60 transition-all flex items-center gap-1.5 cursor-pointer"
+            className="gsc-btn-secondary px-3.5 py-2 text-xs"
           >
             <SvgEmoji name="refresh" className="mr-1.5" /> Reset Round
           </button>
@@ -157,17 +159,18 @@ export default function TopicTakedownPlay({ profiles = [], setupData = {} }) {
 
       {/* Round Finished Banner */}
       {isAllBoardCleared && (
-        <div className="w-full bg-gradient-to-r from-amber-950/40 via-amber-900/20 to-amber-950/40 border-2 border-amber-500/60 p-6 rounded-3xl text-center shadow-2xl animate-fadeIn mb-8 flex flex-col items-center gap-3">
+        <div className="w-full bg-gsc-gold-soft border-2 border-amber-500 p-6 rounded-3xl text-center shadow-xl animate-fadeIn mb-8 flex flex-col items-center gap-3">
           <div className="text-4xl animate-bounce flex items-center justify-center"><SvgEmoji name="trophy" size={40} /></div>
-          <h3 className="text-2xl font-black text-amber-300 uppercase tracking-wider">
+          <h3 className="text-2xl font-black text-gsc-gold-text uppercase tracking-wider">
             BOARD COMPLETED!
           </h3>
-          <p className="text-xs font-bold text-slate-300 max-w-md leading-relaxed">
+          <p className="text-xs font-bold text-gsc-text-secondary max-w-md leading-relaxed">
             All {totalQuestions} questions on the board have been revealed this round.
           </p>
           <button
+            type="button"
             onClick={handleRestartRound}
-            className="mt-2 px-8 py-3 rounded-2xl font-black text-xs uppercase tracking-wider bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 text-slate-950 cursor-pointer shadow-xl active:scale-95 transition-all"
+            className="gsc-btn-gold mt-2 px-8 py-3 text-xs uppercase tracking-wider"
           >
             <SvgEmoji name="refresh" className="mr-1.5" /> Play New Round
           </button>
@@ -184,11 +187,11 @@ export default function TopicTakedownPlay({ profiles = [], setupData = {} }) {
         {categories.map((cat, catIdx) => (
           <div
             key={catIdx}
-            className="flex flex-col gap-3 bg-[#101422]/70 p-3 sm:p-4 rounded-2xl border border-slate-800/80 shadow-xl"
+            className="flex flex-col gap-3 gsc-inset p-3 sm:p-4"
           >
-            {/* Category Header Card */}
-            <div className="bg-gradient-to-br from-indigo-900/60 to-purple-900/60 border border-indigo-500/30 rounded-xl p-3 sm:p-4 min-h-[72px] flex items-center justify-center text-center shadow-md">
-              <h4 className="text-xs sm:text-sm font-black text-indigo-100 uppercase tracking-wide break-words">
+            {/* Category Header Card (Static display) */}
+            <div className="bg-gsc-accent-soft border-2 border-indigo-500/35 rounded-xl p-3 sm:p-4 min-h-[72px] flex items-center justify-center text-center shadow-sm">
+              <h4 className="text-xs sm:text-sm font-black text-gsc-accent-text uppercase tracking-wide break-words">
                 {cat.categoryName}
               </h4>
             </div>
@@ -205,27 +208,27 @@ export default function TopicTakedownPlay({ profiles = [], setupData = {} }) {
                     type="button"
                     aria-disabled={isRevealed}
                     onClick={() => handleOpenQuestion(catIdx, qIdx)}
-                    className={`relative w-full h-20 sm:h-24 rounded-xl font-black text-sm sm:text-base transition-all duration-200 flex flex-col items-center justify-center gap-1 border-2 select-none ${
+                    className={`relative w-full h-20 sm:h-24 rounded-xl font-black text-sm sm:text-base transition-all duration-200 flex flex-col items-center justify-center gap-1 select-none ${
                       isRevealed
-                        ? 'bg-[#121624]/70 border-slate-800/80 text-slate-500 cursor-not-allowed'
-                        : 'bg-gradient-to-b from-[#1c243a] to-[#141b2e] hover:from-[#25304e] hover:to-[#1a233b] border-indigo-500/40 hover:border-amber-400 text-amber-400 hover:text-amber-300 shadow-lg hover:shadow-indigo-500/20 active:scale-95 cursor-pointer'
+                        ? 'bg-gsc-surface/60 border border-gsc-border-subtle text-gsc-text-muted cursor-not-allowed opacity-70'
+                        : 'gsc-interactive-card border-2 hover:border-amber-500 active:scale-95'
                     }`}
                   >
                     {isRevealed ? (
                       <>
-                        <span className="text-[10px] font-extrabold uppercase text-slate-500 tracking-wider">
+                        <span className="text-[10px] font-extrabold uppercase text-gsc-text-muted tracking-wider">
                           <span className="inline-flex items-center gap-1"><SvgEmoji name="check" /> Revealed</span>
                         </span>
-                        <span className="text-lg sm:text-xl font-black text-slate-600 line-through">
+                        <span className="text-lg sm:text-xl font-black text-gsc-text-muted line-through">
                           {questionNumber}
                         </span>
                       </>
                     ) : (
                       <>
-                        <span className="text-[10px] font-extrabold uppercase text-slate-400 tracking-wider">
+                        <span className="text-[10px] font-extrabold uppercase text-gsc-text-secondary tracking-wider">
                           Question
                         </span>
-                        <span className="text-lg sm:text-xl font-black text-amber-300">
+                        <span className="text-lg sm:text-xl font-black text-gsc-gold-text">
                           {questionNumber}
                         </span>
                       </>
@@ -239,21 +242,24 @@ export default function TopicTakedownPlay({ profiles = [], setupData = {} }) {
       </div>
 
       {/* QUESTION MODAL (Item B of prompt) */}
-      {activeQuestion && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 animate-fadeIn">
-          <div className="w-full max-w-xl bg-[#121624] border-2 border-amber-500/40 rounded-3xl p-6 sm:p-8 shadow-2xl flex flex-col items-center gap-6 relative overflow-hidden">
-            <div className="absolute inset-0 bg-gradient-to-b from-amber-500/5 via-transparent to-purple-500/5 pointer-events-none" />
-
+      <Modal
+        isOpen={Boolean(activeQuestion)}
+        onClose={handleCloseQuestion}
+        ariaLabelledBy="topic-takedown-question-title"
+        panelClassName="w-full max-w-xl gsc-panel border-2 border-amber-500 p-6 sm:p-8 flex flex-col items-center gap-6 relative overflow-hidden max-h-[90vh] overflow-y-auto"
+      >
+        {activeQuestion && (
+          <>
             {/* Category & Question Number Badge */}
             <div className="flex flex-col items-center gap-1.5 z-10 text-center">
-              <span className="text-[10px] font-black uppercase text-amber-400 tracking-widest bg-amber-500/10 border border-amber-500/30 px-3 py-1 rounded-full">
+              <span className="text-[10px] font-black uppercase text-gsc-gold-text tracking-widest bg-gsc-gold-soft border border-amber-600/35 px-3 py-1 rounded-full">
                 {activeQuestion.categoryName} • Question #{activeQuestion.qIdx + 1}
               </span>
             </div>
 
             {/* Attached Image (if present) */}
             {activeQuestion.imageUrl && (
-              <div className="w-full max-h-56 overflow-hidden rounded-2xl border border-slate-800 bg-[#0b0e17] flex items-center justify-center z-10">
+              <div className="w-full max-h-56 overflow-hidden rounded-2xl border border-gsc-border-strong bg-gsc-inset flex items-center justify-center z-10">
                 <img
                   src={activeQuestion.imageUrl}
                   alt="Question Clue"
@@ -265,7 +271,7 @@ export default function TopicTakedownPlay({ profiles = [], setupData = {} }) {
 
             {/* Attached Audio (if present) */}
             {activeQuestion.audioUrl && (
-              <div className="w-full bg-[#0b0e17] p-3 rounded-2xl border border-slate-800 z-10">
+              <div className="w-full gsc-inset p-3 z-10">
                 <audio controls className="w-full">
                   <source src={activeQuestion.audioUrl} type="audio/mpeg" />
                   Your browser does not support the audio player.
@@ -275,26 +281,26 @@ export default function TopicTakedownPlay({ profiles = [], setupData = {} }) {
 
             {/* Question Text */}
             <div className="space-y-2 z-10 text-center px-2">
-              <span className="text-[10px] font-black text-indigo-400 uppercase tracking-widest block">
+              <span className="text-[10px] font-black text-gsc-accent-text uppercase tracking-widest block">
                 Prompt
               </span>
-              <h3 className="text-lg sm:text-2xl font-black text-white leading-relaxed">
+              <h3 id="topic-takedown-question-title" className="text-lg sm:text-2xl font-black text-gsc-text-primary leading-relaxed">
                 "{activeQuestion.question}"
               </h3>
             </div>
 
             {/* Hidden / Revealed Answer Section */}
-            <div className="w-full max-w-md bg-[#0b0e17] border border-slate-800 p-4 sm:p-5 rounded-2xl z-10 transition-all">
-              <span className="text-[10px] font-black text-amber-400 uppercase tracking-widest block mb-2 text-center">
+            <div className="w-full max-w-md gsc-inset p-4 sm:p-5 z-10 transition-all">
+              <span className="text-[10px] font-black text-gsc-gold-text uppercase tracking-widest block mb-2 text-center">
                 Answer
               </span>
 
               {showAnswerInView ? (
-                <div className="text-base sm:text-lg font-black text-emerald-300 animate-fadeIn bg-emerald-500/10 border border-emerald-500/30 py-3 px-4 rounded-xl text-center">
+                <div className="text-base sm:text-lg font-black text-gsc-success-text animate-fadeIn bg-gsc-success-soft border border-emerald-600/40 py-3 px-4 rounded-xl text-center">
                   <SvgEmoji name="bulb" className="mr-1.5 inline" /> {activeQuestion.answer}
                 </div>
               ) : (
-                <div className="py-3 px-4 rounded-xl bg-slate-900 border border-slate-800 text-slate-500 text-xs sm:text-sm font-bold flex items-center justify-center gap-2 select-none">
+                <div className="py-3 px-4 rounded-xl bg-gsc-surface border border-gsc-border-subtle text-gsc-text-muted text-xs sm:text-sm font-bold flex items-center justify-center gap-2 select-none">
                   <span className="inline-flex items-center gap-1.5"><SvgEmoji name="lock" /> Hidden Answer</span>
                 </div>
               )}
@@ -306,12 +312,12 @@ export default function TopicTakedownPlay({ profiles = [], setupData = {} }) {
                 <button
                   type="button"
                   onClick={handleRevealAnswer}
-                  className="flex-1 min-w-[140px] max-w-xs bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 text-slate-950 font-black text-xs uppercase tracking-wider py-3.5 px-6 rounded-xl shadow-lg transition-all active:scale-95 cursor-pointer"
+                  className="gsc-btn-gold flex-1 min-w-[140px] max-w-xs text-xs uppercase tracking-wider py-3.5 px-6"
                 >
                   <SvgEmoji name="eye" className="mr-1.5" /> Reveal Answer
                 </button>
               ) : (
-                <div className="text-[11px] font-bold text-emerald-400/90 py-2">
+                <div className="text-[11px] font-bold text-gsc-success-text py-2">
                   <span className="inline-flex items-center gap-1"><SvgEmoji name="check" /> Answer revealed (this question is now completed)</span>
                 </div>
               )}
@@ -319,14 +325,14 @@ export default function TopicTakedownPlay({ profiles = [], setupData = {} }) {
               <button
                 type="button"
                 onClick={handleCloseQuestion}
-                className="flex-1 min-w-[140px] max-w-xs bg-gradient-to-r from-slate-700 to-slate-800 hover:from-slate-600 hover:to-slate-700 text-white font-black text-xs uppercase tracking-wider py-3.5 px-6 rounded-xl shadow-lg transition-all active:scale-95 cursor-pointer border border-slate-600/50"
+                className="gsc-btn-secondary flex-1 min-h-[44px] min-w-[140px] max-w-xs text-xs uppercase tracking-wider py-3.5 px-6"
               >
                 ↩ Return
               </button>
             </div>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </Modal>
     </div>
   );
 }

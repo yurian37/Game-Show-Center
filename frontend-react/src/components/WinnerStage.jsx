@@ -68,7 +68,7 @@ export default function WinnerStage({ matchData, onNavigate }) {
       <div className="mb-10 flex flex-col items-center gsc-motion-reveal-blur">
         <div className="relative">
           {/* CROWN BADGE */}
-          <div className="gsc-spell-crown-pop absolute -top-4 left-1/2 z-20 bg-gsc-gold text-gsc-canvas font-extrabold text-xs px-3.5 py-1 rounded-full shadow-md border border-amber-200 uppercase tracking-wider inline-flex items-center gap-1.5 whitespace-nowrap">
+          <div className="gsc-spell-crown-pop absolute -top-4 left-1/2 z-20 bg-gsc-gold text-[#1c170e] font-extrabold text-xs px-3.5 py-1 rounded-full shadow-md border border-amber-200 uppercase tracking-wider inline-flex items-center gap-1.5 whitespace-nowrap">
             <SvgEmoji name="crown" size={14} /> <span>{winners.length > 1 ? 'Co-Winner' : 'Winner'}</span>
           </div>
 
@@ -125,7 +125,7 @@ export default function WinnerStage({ matchData, onNavigate }) {
               rankBg = 'bg-slate-400/15 border-slate-400/35 text-gsc-text-primary font-bold';
             } else if (rank === 3) {
               rankBadge = <span className="inline-flex items-center gap-1"><SvgEmoji name="medal-bronze" size={14} /> 3rd Place</span>;
-              rankBg = 'bg-amber-700/20 border-amber-600/40 text-amber-300 font-bold';
+              rankBg = 'bg-amber-700/15 border-amber-700/45 text-amber-900 dark:text-amber-300 font-bold';
             }
 
             return (

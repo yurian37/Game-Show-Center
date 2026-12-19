@@ -120,18 +120,18 @@ export default function AdsterraBanner({
 </html>`;
 
   return (
-    <div className="w-full bg-[#111625]/95 border border-slate-800/80 rounded-2xl p-3 my-2 shadow-xl text-center relative overflow-hidden flex flex-col items-center">
-      {/* HEADER LABEL */}
+    <div className="w-full gsc-card p-3 my-2 text-center relative overflow-hidden flex flex-col items-center shadow-sm">
+      {/* HEADER LABEL (Static non-interactive badge) */}
       <div className="flex items-center justify-center mb-3 w-full">
-        <span className="text-[9px] font-black uppercase tracking-widest text-slate-400 bg-slate-800/70 px-2.5 py-1 rounded-md border border-slate-700/50 inline-flex items-center gap-1.5 select-none">
-          <SvgEmoji name={adBlocked ? "shield" : "megaphone"} size={13} /> {adBlocked ? "Template Showcase • YonIA" : label}
+        <span className="text-[10px] font-black uppercase tracking-widest text-gsc-text-muted bg-gsc-inset px-2.5 py-1 rounded-md border border-gsc-border-subtle inline-flex items-center gap-1.5 select-none">
+          <SvgEmoji name={adBlocked ? "lock" : "megaphone"} size={13} /> {adBlocked ? "Template Showcase • YonIA" : label}
         </span>
       </div>
 
       {/* AD CONTAINER: REAL ADSTERRA IFRAME OR TEMPLATE ADVERTISING FALLBACK */}
       {hasLiveKey && hasTrackingConsent && !adBlocked ? (
         <div
-          className="flex justify-center items-center overflow-hidden rounded-xl bg-slate-900/60 border border-slate-800/60"
+          className="flex justify-center items-center overflow-hidden rounded-xl bg-gsc-inset border border-gsc-border-subtle"
           style={{ width: `${width}px`, minHeight: `${height}px` }}
         >
           <iframe
@@ -146,77 +146,77 @@ export default function AdsterraBanner({
         </div>
       ) : (
         /* OFFICIAL SHOWCASE: GAME SHOW CENTER TEMPLATE & YONIA CONTACT */
-        <div className="w-full flex flex-col items-center text-center p-3 py-4 bg-gradient-to-b from-[#181f33] to-[#0e1322] border border-indigo-500/30 rounded-xl shadow-inner">
+        <div className="w-full flex flex-col items-center text-center p-3 py-4 bg-gsc-surface border border-gsc-border-strong rounded-xl">
           {position === 'left' ? (
             <>
-              <div className="w-10 h-10 rounded-xl bg-indigo-500/10 border border-indigo-500/30 flex items-center justify-center mb-2 text-indigo-400">
+              <div className="w-10 h-10 rounded-xl bg-gsc-accent-soft border border-gsc-accent/35 flex items-center justify-center mb-2 text-gsc-accent-text">
                 <SvgEmoji name="desktop" size={20} />
               </div>
-              <span className="text-[10px] font-black text-amber-400 uppercase tracking-widest bg-amber-500/10 border border-amber-500/30 px-2 py-0.5 rounded-full mb-1">
+              <span className="text-[10px] font-black text-gsc-gold-text uppercase tracking-widest bg-gsc-gold-soft border border-gsc-gold/40 px-2.5 py-0.5 rounded-full mb-1">
                 Ad Blocker Detected
               </span>
-              <h4 className="text-xs font-black text-white mt-1 mb-1">
+              <h4 className="text-xs font-black text-gsc-text-primary mt-1 mb-1">
                 Game Show Center Template
               </h4>
-              <p className="text-[10px] text-slate-300 leading-tight mb-3">
+              <p className="text-[11px] text-gsc-text-secondary leading-snug mb-3">
                 Complete interactive game show engine for schools, auditoriums, and live events.
               </p>
-              <div className="w-full bg-[#111625] border border-slate-800 rounded-lg p-2.5 text-left mb-3 space-y-1.5">
-                <div className="flex items-center gap-1.5 text-[9px] text-slate-200 font-semibold">
-                  <span className="text-emerald-400">✓</span> Online & Standalone Offline
+              <div className="w-full gsc-inset p-2.5 text-left mb-3 space-y-1.5">
+                <div className="flex items-center gap-1.5 text-[10px] text-gsc-text-primary font-semibold">
+                  <span className="text-gsc-success-text font-black">✓</span> Online &amp; Standalone Offline
                 </div>
-                <div className="flex items-center gap-1.5 text-[9px] text-slate-200 font-semibold">
-                  <span className="text-emerald-400">✓</span> 10+ Integrated Minigames
+                <div className="flex items-center gap-1.5 text-[10px] text-gsc-text-primary font-semibold">
+                  <span className="text-gsc-success-text font-black">✓</span> 10+ Integrated Minigames
                 </div>
-                <div className="flex items-center gap-1.5 text-[9px] text-slate-200 font-semibold">
-                  <span className="text-emerald-400">✓</span> Multi-Team Classroom Dynamic
+                <div className="flex items-center gap-1.5 text-[10px] text-gsc-text-primary font-semibold">
+                  <span className="text-gsc-success-text font-black">✓</span> Multi-Team Classroom Dynamic
                 </div>
               </div>
-              <div className="w-full bg-[#0d111c] border border-indigo-500/20 rounded-lg p-2 mb-3">
-                <span className="text-[9px] text-slate-400 block mb-0.5 uppercase tracking-wider font-bold">Contact YonIA Enterprise:</span>
-                <span className="text-[11px] font-mono font-bold text-emerald-400 select-all block">yoniadevs@gmail.com</span>
+              <div className="w-full gsc-inset p-2 mb-3">
+                <span className="text-[9px] text-gsc-text-muted block mb-0.5 uppercase tracking-wider font-bold">Contact YonIA Enterprise:</span>
+                <span className="text-[11px] font-mono font-bold text-gsc-success-text select-all block">yoniadevs@gmail.com</span>
               </div>
               <a
                 href="mailto:yoniadevs@gmail.com?subject=I%20am%20interested%20in%20game-show-center%20template"
-                className="w-full py-2.5 px-3 bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 hover:from-indigo-500 hover:to-pink-500 text-white text-[10px] font-black uppercase tracking-wider rounded-xl shadow-lg transition-all cursor-pointer block active:scale-95 text-center"
+                className="gsc-btn-primary w-full py-2.5 px-3 text-[11px] font-black uppercase tracking-wider text-center"
               >
-                ✉ Contact YonIA
+                <span aria-hidden="true">✉</span> Contact YonIA
               </a>
             </>
           ) : (
             <>
-              <div className="w-10 h-10 rounded-xl bg-purple-500/10 border border-purple-500/30 flex items-center justify-center mb-2 text-purple-400">
-                <SvgEmoji name="robot" size={20} />
+              <div className="w-10 h-10 rounded-xl bg-gsc-gold-soft border border-gsc-gold/35 flex items-center justify-center mb-2 text-gsc-gold-text">
+                <SvgEmoji name="sparkles" size={20} />
               </div>
-              <span className="text-[10px] font-black text-amber-400 uppercase tracking-widest bg-amber-500/10 border border-amber-500/30 px-2 py-0.5 rounded-full mb-1">
+              <span className="text-[10px] font-black text-gsc-gold-text uppercase tracking-widest bg-gsc-gold-soft border border-gsc-gold/40 px-2.5 py-0.5 rounded-full mb-1">
                 Ad Blocker Detected
               </span>
-              <h4 className="text-xs font-black text-white mt-1 mb-1">
-                Custom Dynamics & Software
+              <h4 className="text-xs font-black text-gsc-text-primary mt-1 mb-1">
+                Custom Dynamics &amp; Software
               </h4>
-              <p className="text-[10px] text-slate-300 leading-tight mb-3">
+              <p className="text-[11px] text-gsc-text-secondary leading-snug mb-3">
                 Need customized minigames, school site licenses, or local AI question generators?
               </p>
-              <div className="w-full bg-[#111625] border border-slate-800 rounded-lg p-2.5 text-left mb-3 space-y-1.5">
-                <div className="flex items-center gap-1.5 text-[9px] text-slate-200 font-semibold">
-                  <span className="text-purple-400">★</span> Custom Themed Minigames
+              <div className="w-full gsc-inset p-2.5 text-left mb-3 space-y-1.5">
+                <div className="flex items-center gap-1.5 text-[10px] text-gsc-text-primary font-semibold">
+                  <span className="text-gsc-accent-text font-black">★</span> Custom Themed Minigames
                 </div>
-                <div className="flex items-center gap-1.5 text-[9px] text-slate-200 font-semibold">
-                  <span className="text-purple-400">★</span> Offline PDF Textbook AI RAG
+                <div className="flex items-center gap-1.5 text-[10px] text-gsc-text-primary font-semibold">
+                  <span className="text-gsc-accent-text font-black">★</span> Offline PDF Textbook AI RAG
                 </div>
-                <div className="flex items-center gap-1.5 text-[9px] text-slate-200 font-semibold">
-                  <span className="text-purple-400">★</span> Commercial Annual Licensing
+                <div className="flex items-center gap-1.5 text-[10px] text-gsc-text-primary font-semibold">
+                  <span className="text-gsc-accent-text font-black">★</span> Commercial Annual Licensing
                 </div>
               </div>
-              <div className="w-full bg-[#0d111c] border border-purple-500/20 rounded-lg p-2 mb-3">
-                <span className="text-[9px] text-slate-400 block mb-0.5 uppercase tracking-wider font-bold">Contact YonIA Enterprise:</span>
-                <span className="text-[11px] font-mono font-bold text-emerald-400 select-all block">yoniadevs@gmail.com</span>
+              <div className="w-full gsc-inset p-2 mb-3">
+                <span className="text-[9px] text-gsc-text-muted block mb-0.5 uppercase tracking-wider font-bold">Contact YonIA Enterprise:</span>
+                <span className="text-[11px] font-mono font-bold text-gsc-success-text select-all block">yoniadevs@gmail.com</span>
               </div>
               <a
                 href="mailto:yoniadevs@gmail.com?subject=I%20am%20interested%20in%20game-show-center%20template"
-                className="w-full py-2.5 px-3 bg-gradient-to-r from-purple-600 via-pink-600 to-rose-600 hover:from-purple-500 hover:to-rose-500 text-white text-[10px] font-black uppercase tracking-wider rounded-xl shadow-lg transition-all cursor-pointer block active:scale-95 text-center"
+                className="gsc-btn-gold w-full py-2.5 px-3 text-[11px] font-black uppercase tracking-wider text-center"
               >
-                ✉ Contact YonIA
+                <span aria-hidden="true">✉</span> Contact YonIA
               </a>
             </>
           )}
@@ -224,8 +224,8 @@ export default function AdsterraBanner({
       )}
 
       {/* FOOTER BADGE */}
-      <div className="mt-2 text-[9px] text-slate-500 flex items-center justify-center gap-1 select-none">
-        <span className={`w-1.5 h-1.5 rounded-full ${adBlocked ? 'bg-amber-400' : 'bg-emerald-400'}`}></span>
+      <div className="mt-2.5 text-[10px] text-gsc-text-muted font-medium flex items-center justify-center gap-1.5 select-none">
+        <span className={`w-1.5 h-1.5 rounded-full ${adBlocked ? 'bg-gsc-gold' : 'bg-gsc-success'}`}></span>
         <span>{adBlocked ? "YonIA Enterprise Verified Template" : "Adsterra Verified Partner"}</span>
       </div>
     </div>

@@ -1,9 +1,11 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
+import Modal from './Modal';
 import SvgEmoji from './SvgEmoji';
 import GameArenaDriver from './games/GameArenaDriver';
 import soundManager from '../services/soundManager';
 import ChanceLauncher from './chance/ChanceLauncher';
-import CinematicGameTransition from './cinematic/CinematicGameTransition';
+
+const CinematicGameTransition = lazy(() => import('./cinematic/CinematicGameTransition'));
 import {
   generateInitialsAvatarDataUrl,
   resolveParticipantAvatar
@@ -240,21 +242,22 @@ export default function ArenaStage({ matchData, onNavigate }) {
               <button
                 type="button"
                 key={p.id || idx}
+                aria-pressed={isSelected}
                 onClick={() => setSelectedProfileId(p.id)}
-                className={`cursor-pointer border p-3 rounded-xl flex flex-col items-center gap-2 text-center transition-all duration-150 ease-gsc-out relative active:scale-[0.98] ${motionClass} ${
+                className={`cursor-pointer p-3 rounded-xl flex flex-col items-center gap-2 text-center transition-all duration-150 ease-gsc-out relative active:scale-[0.98] ${motionClass} ${
                   isLeader ? 'gsc-spell-shimmer' : ''
                 } ${
                   isSelected 
-                    ? 'bg-gsc-elevated border-indigo-400 ring-2 ring-indigo-500/35' 
+                    ? 'bg-gsc-interactive border-2 border-gsc-accent ring-2 ring-gsc-accent/35 shadow-md' 
                     : isLeader
-                      ? 'bg-gsc-elevated/80 border-amber-500/50 hover:border-amber-400'
-                      : 'bg-gsc-inset border-gsc-border-subtle hover:border-gsc-border-strong'
+                      ? 'gsc-interactive-card border-gsc-gold hover:border-gsc-accent'
+                      : 'gsc-interactive-card'
                 }`}
               >
                 {/* FLOATING LEADER CROWN SPELL */}
                 {isLeader && (
                   <span
-                    className="gsc-spell-crown-pop absolute -top-3 left-1/2 z-20 bg-gsc-gold text-gsc-canvas px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider shadow-md border border-amber-200 inline-flex items-center gap-1 whitespace-nowrap"
+                    className="gsc-spell-crown-pop absolute -top-3 left-1/2 z-20 bg-gsc-gold text-[#1c170e] px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider shadow-md border border-amber-200 inline-flex items-center gap-1 whitespace-nowrap"
                     title="Current Arena Leader"
                   >
                     <SvgEmoji name="crown" size={11} /> Lead
@@ -362,14 +365,12 @@ export default function ArenaStage({ matchData, onNavigate }) {
                     type="button"
                     key={btn.id ?? idx}
                     onClick={() => handleAdjustScore(activeProfile.id, btn.value)}
-                    className={`py-3 px-4 rounded-xl font-extrabold text-base md:text-lg border transition-all duration-150 ease-gsc-out active:scale-[0.97] flex flex-col items-center justify-center gap-0.5 cursor-pointer ${
-                      isPositive
-                        ? 'bg-gsc-success hover:bg-emerald-500 border-emerald-400/40 text-white'
-                        : 'bg-gsc-danger hover:bg-rose-500 border-rose-400/40 text-white'
+                    className={`py-3 px-4 rounded-xl font-extrabold text-base md:text-lg flex flex-col items-center justify-center gap-0.5 ${
+                      isPositive ? 'gsc-btn-success' : 'gsc-btn-danger'
                     }`}
                   >
                     <span className="font-mono gsc-tabular">{formattedLabel} pts</span>
-                    <span className="text-xs font-semibold opacity-90">
+                    <span className="text-xs font-semibold opacity-95">
                       {isPositive ? 'Add Score' : 'Deduct Score'}
                     </span>
                   </button>
@@ -400,11 +401,12 @@ export default function ArenaStage({ matchData, onNavigate }) {
                 <button
                   type="button"
                   key={idx}
+                  aria-current={idx === currentGameIndex ? 'step' : undefined}
                   onClick={() => handleSelectGameIndex(idx)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold font-mono gsc-tabular transition-all duration-150 ease-gsc-out border cursor-pointer ${
+                  className={`min-h-[44px] px-3.5 py-2 rounded-lg text-xs font-bold font-mono gsc-tabular transition-all duration-150 ease-gsc-out cursor-pointer ${
                     idx === currentGameIndex
-                      ? 'bg-gsc-accent border-indigo-400 text-white shadow-sm'
-                      : 'bg-gsc-surface hover:bg-gsc-elevated border-gsc-border-subtle text-gsc-text-secondary hover:text-gsc-text-primary'
+                      ? 'bg-gsc-accent border-2 border-indigo-400 text-white shadow-sm'
+                      : 'gsc-interactive-card text-gsc-text-primary'
                   }`}
                 >
                   {idx + 1}. <span className="font-sans">{g.name}</span>
@@ -438,54 +440,60 @@ export default function ArenaStage({ matchData, onNavigate }) {
         </div>
 
         {/* CORTINILLA CINEMÁTICA DE CAMBIO DE JUEGO (GSAP 3.12+) */}
-        <CinematicGameTransition
-          transition={gameTransition}
-          onMidpoint={() => {
-            if (gameTransition) {
-              setCurrentGameIndex(gameTransition.targetIndex);
-            }
-          }}
-          onComplete={() => {
-            setGameTransition(null);
-          }}
-        />
+        {gameTransition && (
+          <Suspense fallback={null}>
+            <CinematicGameTransition
+              transition={gameTransition}
+              onMidpoint={() => {
+                if (gameTransition) {
+                  setCurrentGameIndex(gameTransition.targetIndex);
+                }
+              }}
+              onComplete={() => {
+                setGameTransition(null);
+              }}
+            />
+          </Suspense>
+        )}
       </section>
 
       {/* CONFIRM END MATCH MODAL OVERLAY */}
-      {showEndMatchModal && (
-        <div role="dialog" aria-modal="true" aria-labelledby="end-match-title" className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-fadeIn">
-          <div className="gsc-panel border-gsc-border-strong p-6 w-full max-w-sm shadow-2xl flex flex-col items-center text-center gap-5">
-            <div className="w-14 h-14 rounded-xl bg-gsc-elevated border border-gsc-border-subtle flex items-center justify-center">
-              <SvgEmoji name="trophy" size={30} />
-            </div>
-            <div>
-              <h3 id="end-match-title" className="text-xl font-extrabold text-gsc-text-primary">End Match?</h3>
-              <p className="text-sm text-gsc-text-secondary mt-2 leading-relaxed">
-                Are you sure you want to finish the match and declare the final champion?
-              </p>
-            </div>
-            <div className="flex gap-3 justify-center w-full">
-              <button
-                type="button"
-                onClick={() => setShowEndMatchModal(false)}
-                className="gsc-btn-secondary flex-1 py-2.5 text-xs"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowEndMatchModal(false);
-                  handleEndMatch();
-                }}
-                className="gsc-btn-primary flex-1 py-2.5 text-xs"
-              >
-                Yes, End Match
-              </button>
-            </div>
-          </div>
+      <Modal
+        isOpen={showEndMatchModal}
+        onClose={() => setShowEndMatchModal(false)}
+        ariaLabelledBy="end-match-title"
+        ariaDescribedBy="end-match-desc"
+        panelClassName="gsc-panel border-gsc-border-strong p-6 w-full max-w-sm shadow-2xl flex flex-col items-center text-center gap-5"
+      >
+        <div className="w-14 h-14 rounded-xl bg-gsc-elevated border border-gsc-border-subtle flex items-center justify-center">
+          <SvgEmoji name="trophy" size={30} />
         </div>
-      )}
+        <div>
+          <h3 id="end-match-title" className="text-xl font-extrabold text-gsc-text-primary">End Match?</h3>
+          <p id="end-match-desc" className="text-sm text-gsc-text-secondary mt-2 leading-relaxed">
+            Are you sure you want to finish the match and declare the final champion?
+          </p>
+        </div>
+        <div className="flex gap-3 justify-center w-full">
+          <button
+            type="button"
+            onClick={() => setShowEndMatchModal(false)}
+            className="gsc-btn-secondary flex-1 py-2.5 text-xs"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setShowEndMatchModal(false);
+              handleEndMatch();
+            }}
+            className="gsc-btn-primary flex-1 py-2.5 text-xs"
+          >
+            Yes, End Match
+          </button>
+        </div>
+      </Modal>
 
     </div>
   );

@@ -39,28 +39,28 @@ export default function ZeroMarginSetup({ value, onChange }) {
   };
 
   return (
-    <div className="bg-[#1b2238] p-6 rounded-2xl border border-slate-800 animate-fadeIn">
-      <h3 className="text-lg font-black text-purple-300 mb-2">Zero Margin Configuration</h3>
-      <p className="text-xs text-slate-400 mb-6">
+    <div className="bg-gsc-surface p-6 rounded-2xl border border-gsc-border-subtle animate-fadeIn text-gsc-text-primary">
+      <h3 className="text-lg font-black text-gsc-accent-text mb-2">Zero Margin Configuration</h3>
+      <p className="text-xs text-gsc-text-secondary mb-6">
         Set how many rounds each player will play and configure target times in seconds (&gt; 0).
       </p>
 
       <div className="w-full max-w-xs mb-6">
-        <label className="block text-[11px] font-black text-indigo-300 uppercase tracking-wider mb-2">
+        <label className="block text-[11px] font-black text-gsc-accent-text uppercase tracking-wider mb-2">
           Rounds per Player
         </label>
         <input
           type="number"
           value={value?.rounds_per_player || 3}
           onChange={(e) => handleRoundsChange(e.target.value)}
-          className="w-full bg-[#121624] border border-slate-800 rounded-xl px-4 py-2.5 text-sm font-bold focus:outline-none focus:border-purple-500 text-slate-200"
+          className="gsc-input font-bold"
           min="1"
           max="20"
         />
       </div>
 
-      <div className="border-t border-slate-800/80 pt-6">
-        <label className="block text-[11px] font-black text-indigo-300 uppercase tracking-wider mb-3">
+      <div className="border-t border-gsc-border-subtle pt-6">
+        <label className="block text-[11px] font-black text-gsc-accent-text uppercase tracking-wider mb-3">
           Target Times (Seconds, &gt; 0)
         </label>
         
@@ -75,35 +75,36 @@ export default function ZeroMarginSetup({ value, onChange }) {
               if (['e', 'E', '+', '-'].includes(e.key)) e.preventDefault();
             }}
             onChange={(e) => setNewTime(e.target.value)}
-            className="flex-grow bg-[#121624] border border-slate-800 rounded-xl px-4 py-2 text-sm font-bold focus:outline-none focus:border-purple-500 text-slate-200 placeholder:text-slate-700"
+            className="gsc-input flex-1 font-bold"
           />
           <button
             type="submit"
-            className="bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-5 rounded-xl text-xs uppercase tracking-wider transition-colors cursor-pointer"
+            className="gsc-btn-primary px-5 text-xs uppercase tracking-wider shrink-0"
           >
             Add
           </button>
         </form>
-        {error && <p className="text-rose-400 text-xs mb-3 font-semibold">{error}</p>}
+        {error && <p className="text-gsc-danger-text text-xs mb-3 font-semibold">{error}</p>}
 
-        <div className="flex flex-wrap gap-2 max-h-48 overflow-y-auto bg-[#0f121d] p-4 rounded-xl border border-slate-900">
+        <div className="flex flex-wrap gap-2 max-h-48 overflow-y-auto gsc-inset p-4">
           {value?.target_times_pool?.map((timeVal, idx) => (
             <span
               key={idx}
-              className="bg-[#1b2238] border border-slate-800 text-slate-300 text-xs px-3 py-1.5 rounded-lg flex items-center gap-2 font-mono font-semibold"
+              className="bg-gsc-surface border border-gsc-border-strong text-gsc-text-primary text-xs px-3 py-1.5 rounded-lg flex items-center gap-2 font-mono font-semibold"
             >
-              <SvgEmoji name="stopwatch" className="mr-1.5 inline" /> {timeVal.toFixed(2)}s
+              <SvgEmoji name="stopwatch" className="mr-1 inline" /> {timeVal.toFixed(2)}s
               <button
                 type="button"
                 onClick={() => handleRemoveTime(idx)}
-                className="text-slate-500 hover:text-rose-400 font-bold transition-colors text-[10px]"
+                aria-label={`Remove ${timeVal.toFixed(2)} seconds`}
+                className="w-6 h-6 rounded-md bg-gsc-danger-soft text-gsc-danger-text hover:bg-gsc-danger hover:text-white font-bold transition-colors text-[10px] inline-flex items-center justify-center cursor-pointer"
               >
-                <SvgEmoji name="close" />
+                <SvgEmoji name="close" size={11} />
               </button>
             </span>
           ))}
           {(!value?.target_times_pool || value.target_times_pool.length === 0) && (
-            <p className="text-xs text-slate-600 py-2 w-full text-center">No target times added.</p>
+            <p className="text-xs text-gsc-text-muted py-2 w-full text-center">No target times added.</p>
           )}
         </div>
       </div>

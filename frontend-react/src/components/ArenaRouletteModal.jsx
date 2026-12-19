@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import Modal from './Modal';
 import SvgEmoji from './SvgEmoji';
 import flipMp3 from '../assets/roulette/flip.mp3';
 import winMp3 from '../assets/roulette/win.mp3';
@@ -163,15 +164,20 @@ export default function ArenaRouletteModal({ isOpen, onClose, profiles = [] }) {
   if (!isOpen) return null;
 
   return (
-    <div role="dialog" aria-modal="true" aria-labelledby="roulette-title" className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-fadeIn">
-      <div className="relative w-full max-w-2xl gsc-panel border-amber-500/35 p-6 md:p-8 flex flex-col items-center max-h-[90vh] overflow-y-auto">
-        
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      canClose={!isSpinning}
+      ariaLabelledBy="roulette-title"
+      panelClassName="relative w-full max-w-2xl gsc-panel border-amber-500/35 p-6 md:p-8 flex flex-col items-center max-h-[90vh] overflow-y-auto"
+    >
         {/* CLOSE BUTTON */}
         <button
           type="button"
           onClick={onClose}
           disabled={isSpinning}
-          className="gsc-btn-secondary absolute top-4 right-4 py-1.5 px-3 text-xs"
+          aria-label="Close roulette modal"
+          className="gsc-btn-secondary absolute top-4 right-4 py-2 px-3.5 text-xs"
         >
           <SvgEmoji name="close" size={14} /> Close
         </button>
@@ -213,10 +219,11 @@ export default function ArenaRouletteModal({ isOpen, onClose, profiles = [] }) {
                   type="button"
                   disabled={isSpinning || (!canRemove && !isExcluded)}
                   onClick={() => toggleExclude(p)}
-                  className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold transition-all duration-150 cursor-pointer border ${
+                  aria-pressed={!isExcluded}
+                  className={`min-h-[44px] inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold transition-all duration-150 cursor-pointer border ${
                     isExcluded
-                      ? 'bg-gsc-surface/60 border-gsc-border-subtle text-gsc-text-muted line-through opacity-70 hover:opacity-100'
-                      : 'bg-gsc-elevated border-gsc-border-strong text-gsc-text-primary hover:border-rose-500/60'
+                      ? 'bg-gsc-surface/60 border-gsc-border-subtle text-gsc-text-muted line-through opacity-75 hover:opacity-100'
+                      : 'bg-gsc-interactive hover:bg-gsc-interactive-hover border-gsc-interactive-border text-gsc-text-primary shadow-sm hover:border-rose-500/70'
                   } ${!canRemove && !isExcluded ? 'cursor-not-allowed opacity-80' : ''}`}
                   title={
                     isExcluded
@@ -370,8 +377,6 @@ export default function ArenaRouletteModal({ isOpen, onClose, profiles = [] }) {
             </button>
           </div>
         </div>
-
-      </div>
-    </div>
+    </Modal>
   );
 }

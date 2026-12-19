@@ -18,13 +18,36 @@ export default function Settings({ onNavigate, authState, onOpenAuthModal, onRou
   const totalPremiumGames = getTotalPremiumGames();
   const [gameMode, setGameMode] = useState('');
   const [isLaunching, setIsLaunching] = useState(false);
+  const [openTooltipGame, setOpenTooltipGame] = useState(null);
+  const [dismissedTooltipGame, setDismissedTooltipGame] = useState(null);
   const launchTimerRef = useRef(null);
+  const gamesDeckRef = useRef(null);
 
   useEffect(() => {
     return () => {
       if (launchTimerRef.current) clearTimeout(launchTimerRef.current);
     };
   }, []);
+
+  useEffect(() => {
+    if (!openTooltipGame) return;
+    const handlePointerDown = (event) => {
+      if (gamesDeckRef.current && !gamesDeckRef.current.contains(event.target)) {
+        setOpenTooltipGame(null);
+      }
+    };
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        setOpenTooltipGame(null);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [openTooltipGame]);
   const [player1, setPlayer1] = useState('');
   const [player2, setPlayer2] = useState('');
   const [teamCount, setTeamCount] = useState(2);
@@ -298,8 +321,8 @@ export default function Settings({ onNavigate, authState, onOpenAuthModal, onRou
           role="status"
           className={`fixed top-6 right-6 z-50 flex items-center gap-3 px-4 py-3 rounded-xl shadow-2xl backdrop-blur-md border transition-all animate-fadeIn ${
             toast.type === 'warning'
-              ? 'bg-amber-950/95 border-amber-500/60 text-amber-100'
-              : 'bg-indigo-950/95 border-indigo-500/60 text-indigo-100'
+              ? 'bg-amber-100/95 border-amber-600/60 text-amber-950 dark:bg-amber-950/95 dark:border-amber-500/60 dark:text-amber-100'
+              : 'bg-indigo-100/95 border-indigo-600/60 text-indigo-950 dark:bg-indigo-950/95 dark:border-indigo-500/60 dark:text-indigo-100'
           }`}
         >
           <SvgEmoji name={toast.type === 'warning' ? 'warning' : 'megaphone'} size={18} />
@@ -308,9 +331,9 @@ export default function Settings({ onNavigate, authState, onOpenAuthModal, onRou
             type="button" 
             onClick={() => setToast(null)} 
             aria-label="Dismiss notification"
-            className="ml-2 text-gsc-text-secondary hover:text-white font-bold text-sm cursor-pointer"
+            className="gsc-touch-target ml-1 rounded-lg opacity-75 hover:opacity-100 font-bold text-sm cursor-pointer inline-flex items-center justify-center shrink-0"
           >
-            ✕
+            <span aria-hidden="true">✕</span>
           </button>
         </div>
       )}
@@ -318,7 +341,7 @@ export default function Settings({ onNavigate, authState, onOpenAuthModal, onRou
       <button 
         type="button"
         onClick={() => onNavigate('home')}
-        className="text-xs font-semibold text-gsc-text-secondary hover:text-gsc-text-primary self-start mb-5 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+        className="gsc-btn-secondary py-2 px-3.5 text-xs self-start mb-4"
       >
         ← Back to Home
       </button>
@@ -372,7 +395,7 @@ export default function Settings({ onNavigate, authState, onOpenAuthModal, onRou
               setImportedGamesSetup(null);
               setImportedFileName('');
             }}
-            className="text-[11px] font-bold text-gsc-text-muted hover:text-gsc-text-primary cursor-pointer"
+            className="min-h-[44px] px-2.5 text-xs font-bold text-gsc-text-muted hover:text-gsc-text-primary cursor-pointer rounded-lg"
           >
             Clear Loaded Setups
           </button>
@@ -394,12 +417,13 @@ export default function Settings({ onNavigate, authState, onOpenAuthModal, onRou
                 <button
                   type="button"
                   key={value}
+                  aria-pressed={gameMode === value}
                   onClick={() => handleGameModeChange(value)}
                   title={hint}
-                  className={`py-4 px-4 rounded-xl border font-bold transition-all duration-150 ease-gsc-out text-center flex flex-col items-center justify-center cursor-pointer active:scale-[0.98] ${
+                  className={`min-h-[44px] py-4 px-4 rounded-xl font-bold transition-all duration-150 ease-gsc-out text-center flex flex-col items-center justify-center cursor-pointer active:scale-[0.98] ${
                     gameMode === value
-                      ? 'bg-gsc-accent border-indigo-400 text-white shadow-md'
-                      : 'bg-gsc-inset border-gsc-border-subtle text-gsc-text-primary hover:border-gsc-border-strong'
+                      ? 'bg-gsc-accent border-2 border-indigo-400 text-white shadow-md'
+                      : 'gsc-interactive-card text-gsc-text-primary'
                   }`}
                 >
                   <span className="text-sm font-bold">{label}</span>
@@ -469,7 +493,7 @@ export default function Settings({ onNavigate, authState, onOpenAuthModal, onRou
           </section>
 
           {/* B) Interlocking Matchbox Puzzle Deck */}
-          <section className="gsc-card p-6 relative overflow-hidden">
+          <section ref={gamesDeckRef} className="gsc-card p-6 relative overflow-visible">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-2">
               <div>
                 <h2 className="text-sm font-bold tracking-wide text-gsc-accent-text uppercase flex items-center gap-1.5">
@@ -477,12 +501,12 @@ export default function Settings({ onNavigate, authState, onOpenAuthModal, onRou
                 </h2>
                 <p className="text-gsc-text-secondary text-sm mt-1">
                   {isAdmin
-                    ? `Click the games in the order they will be played during the show (Admin: all ${totalPremiumGames} Premium games unlocked).`
-                    : `Click the games in the order they will be played during the show (max ${maxPremiumAllowed} Premium game${maxPremiumAllowed > 1 ? 's' : ''} per match).`}
+                    ? `Select games in the order they will be played (Admin: all ${totalPremiumGames} Premium games unlocked). Focus or tap the info button for details.`
+                    : `Select games in the order they will be played (max ${maxPremiumAllowed} Premium game${maxPremiumAllowed > 1 ? 's' : ''} per match). Focus or tap the info button for details.`}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-bold font-mono gsc-tabular text-gsc-text-primary bg-gsc-inset px-3 py-1 rounded-lg border border-gsc-border-subtle">
+                <span className="min-h-[44px] inline-flex items-center text-xs font-bold font-mono gsc-tabular text-gsc-text-primary bg-gsc-inset px-3 py-1 rounded-lg border border-gsc-border-subtle">
                   {selectedGames.length} of {allGames.length} selected
                 </span>
                 {(() => {
@@ -492,10 +516,10 @@ export default function Settings({ onNavigate, authState, onOpenAuthModal, onRou
                       type="button"
                       onClick={() => onOpenAuthModal?.()}
                       title={isAdmin ? 'Admin: Unlimited Premium slots' : 'Click to view account & Premium progression'}
-                      className={`text-xs font-bold font-mono gsc-tabular px-2.5 py-1 rounded-lg border inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                      className={`min-h-[44px] text-xs font-bold font-mono gsc-tabular px-3 py-2 rounded-lg border shadow-xs inline-flex items-center gap-1 cursor-pointer transition-colors ${
                         selectedPremiumCount > 0 || isAdmin
-                          ? 'text-gsc-gold-text bg-amber-500/10 border-amber-500/30 hover:border-amber-400'
-                          : 'text-gsc-text-muted bg-gsc-inset border-gsc-border-subtle hover:border-gsc-accent-text'
+                          ? 'text-gsc-gold-text bg-gsc-gold-soft border-gsc-gold hover:opacity-90'
+                          : 'text-gsc-text-primary bg-gsc-interactive border-gsc-interactive-border hover:bg-gsc-interactive-hover hover:border-gsc-accent'
                       }`}
                     >
                       <SvgEmoji name={isAdmin ? 'crown' : 'star'} size={12} />{' '}
@@ -517,52 +541,109 @@ export default function Settings({ onNavigate, authState, onOpenAuthModal, onRou
                   const isSelected = orderIndex !== -1;
                   const isPremium = game.plan === 'premium';
                   const isAvailable = isGameAvailableInMode(game, gameMode);
+                  const tooltipId = `gsc-game-tooltip-${originalIdx}`;
+                  const isPinnedOpen = openTooltipGame === game.name;
+                  const isDismissed = dismissedTooltipGame === game.name;
 
                   return (
-                    <div key={originalIdx} className="relative group/tooltip">
-                      <button
-                        type="button"
-                        onClick={() => handleGameSelect(game)}
-                        disabled={!isAvailable}
-                        className={`w-full p-4 rounded-xl flex items-center justify-between text-left transition-all duration-150 ease-gsc-out border relative cursor-pointer active:scale-[0.99] ${
-                          !isAvailable
-                            ? 'bg-gsc-inset/50 border-gsc-border-subtle opacity-40 cursor-not-allowed'
-                            : isSelected
-                              ? isPremium
-                                ? 'gsc-selected-premium translate-x-1.5'
-                                : 'gsc-selected-basic translate-x-1.5'
-                              : 'bg-gsc-inset border-gsc-border-subtle hover:border-gsc-border-strong'
+                    <div
+                      key={originalIdx}
+                      className="relative group/tooltip"
+                      onMouseLeave={() => {
+                        if (dismissedTooltipGame === game.name) setDismissedTooltipGame(null);
+                      }}
+                      onBlur={(e) => {
+                        if (!e.currentTarget.contains(e.relatedTarget)) {
+                          if (dismissedTooltipGame === game.name) setDismissedTooltipGame(null);
+                          if (openTooltipGame === game.name) setOpenTooltipGame(null);
+                        }
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Escape') {
+                          e.stopPropagation();
+                          setOpenTooltipGame(null);
+                          setDismissedTooltipGame(game.name);
+                        }
+                      }}
+                    >
+                      <div className="flex items-stretch gap-1.5 relative">
+                        <button
+                          type="button"
+                          onClick={() => handleGameSelect(game)}
+                          disabled={!isAvailable}
+                          aria-pressed={isSelected}
+                          aria-describedby={tooltipId}
+                          className={`flex-1 min-h-[56px] p-4 rounded-xl flex items-center justify-between text-left transition-all duration-150 ease-gsc-out relative cursor-pointer active:scale-[0.99] ${
+                            !isAvailable
+                              ? 'bg-gsc-inset/50 border border-gsc-border-subtle opacity-45 cursor-not-allowed'
+                              : isSelected
+                                ? isPremium
+                                  ? 'gsc-selected-premium border-2 translate-x-1'
+                                  : 'gsc-selected-basic border-2 translate-x-1'
+                                : 'gsc-interactive-card'
+                          }`}
+                        >
+                          <div className="flex flex-col pr-4">
+                            <span className={`text-sm font-bold ${
+                              !isAvailable
+                                ? 'text-gsc-text-muted line-through'
+                                : isSelected ? (isPremium ? 'text-gsc-gold-text' : 'text-gsc-text-primary') : 'text-gsc-text-primary'
+                            }`}>
+                              {game.name}
+                            </span>
+                            <span className={`text-xs font-medium mt-0.5 ${isPremium ? 'text-gsc-gold-text' : 'text-gsc-text-muted'}`}>
+                              {isPremium ? <span className="inline-flex items-center gap-1"><SvgEmoji name="star" size={12} /> Premium Game</span> : <span className="inline-flex items-center gap-1"><SvgEmoji name="gamepad" size={12} /> Basic Game</span>}
+                            </span>
+                          </div>
+
+                          {/* ORDER BADGE ON RIGHT EDGE */}
+                          {isSelected && (
+                            <div
+                              aria-hidden="true"
+                              className={`gsc-motion-pop-in absolute -right-3 top-1/2 -translate-y-1/2 z-20 w-7 h-7 rounded-full font-mono gsc-tabular font-extrabold text-xs flex items-center justify-center border-2 shadow-md ${
+                                isPremium
+                                  ? 'bg-gsc-gold text-[#1c170e] border-amber-200'
+                                  : 'bg-gsc-accent text-white border-indigo-300'
+                              }`}
+                            >
+                              #{orderIndex + 1}
+                            </div>
+                          )}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDismissedTooltipGame(null);
+                            setOpenTooltipGame((prev) => (prev === game.name ? null : game.name));
+                          }}
+                          aria-label={`Game description for ${game.name}`}
+                          aria-expanded={isPinnedOpen}
+                          aria-controls={tooltipId}
+                          className={`gsc-touch-target shrink-0 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
+                            isPinnedOpen
+                              ? 'bg-gsc-accent-soft border-2 border-gsc-accent text-gsc-accent-text'
+                              : 'gsc-interactive-card text-gsc-text-secondary hover:text-gsc-text-primary'
+                          }`}
+                        >
+                          <SvgEmoji name="info" size={16} />
+                        </button>
+                      </div>
+
+                      {/* KEYBOARD, FOCUS & TOUCH ACCESSIBLE TOOLTIP */}
+                      <div
+                        id={tooltipId}
+                        role="tooltip"
+                        className={`absolute z-30 bottom-full left-1/2 -translate-x-1/2 mb-2 w-64 max-w-[calc(100vw-2rem)] p-3 bg-gsc-surface border border-gsc-border-strong rounded-xl shadow-2xl transition-opacity duration-150 text-xs text-gsc-text-secondary leading-relaxed ${
+                          isDismissed
+                            ? 'opacity-0 pointer-events-none'
+                            : isPinnedOpen
+                              ? 'opacity-100 pointer-events-auto'
+                              : 'opacity-0 pointer-events-none group-hover/tooltip:opacity-100 group-hover/tooltip:pointer-events-auto group-focus-within/tooltip:opacity-100 group-focus-within/tooltip:pointer-events-auto'
                         }`}
                       >
-                        <div className="flex flex-col pr-4">
-                          <span className={`text-sm font-bold ${
-                            !isAvailable
-                              ? 'text-gsc-text-muted line-through'
-                              : isSelected ? (isPremium ? 'text-gsc-gold-text' : 'text-gsc-text-primary') : 'text-gsc-text-primary'
-                          }`}>
-                            {game.name}
-                          </span>
-                          <span className={`text-xs font-medium mt-0.5 ${isPremium ? 'text-gsc-gold-text' : 'text-gsc-text-muted'}`}>
-                            {isPremium ? <span className="inline-flex items-center gap-1"><SvgEmoji name="star" size={12} /> Premium Game</span> : <span className="inline-flex items-center gap-1"><SvgEmoji name="gamepad" size={12} /> Basic Game</span>}
-                          </span>
-                        </div>
-
-                        {/* ORDER BADGE ON RIGHT EDGE */}
-                        {isSelected && (
-                          <div className={`gsc-motion-pop-in absolute -right-3.5 top-1/2 -translate-y-1/2 z-20 w-7 h-7 rounded-full font-mono gsc-tabular font-extrabold text-xs flex items-center justify-center border-2 shadow-md ${
-                            isPremium
-                              ? 'bg-gsc-gold text-gsc-canvas border-amber-200'
-                              : 'bg-gsc-accent text-white border-indigo-300'
-                          }`}>
-                            #{orderIndex + 1}
-                          </div>
-                        )}
-                      </button>
-
-                      {/* TOOLTIP */}
-                      <div className="absolute z-30 bottom-full left-1/2 transform -translate-x-1/2 mb-2 w-64 p-3 bg-gsc-surface border border-gsc-border-strong rounded-xl shadow-2xl opacity-0 pointer-events-none group-hover/tooltip:opacity-100 transition-opacity duration-150 text-xs text-gsc-text-secondary leading-relaxed">
                         <div className="font-bold text-gsc-text-primary mb-1">{game.name}</div>
-                        {game.description}
+                        <p>{game.description}</p>
                       </div>
                     </div>
                   );
@@ -645,52 +726,109 @@ export default function Settings({ onNavigate, authState, onOpenAuthModal, onRou
                   const isSelected = orderIndex !== -1;
                   const isPremium = game.plan === 'premium';
                   const isAvailable = isGameAvailableInMode(game, gameMode);
+                  const tooltipId = `gsc-game-tooltip-${originalIdx}`;
+                  const isPinnedOpen = openTooltipGame === game.name;
+                  const isDismissed = dismissedTooltipGame === game.name;
 
                   return (
-                    <div key={originalIdx} className="relative group/tooltip">
-                      <button
-                        type="button"
-                        onClick={() => handleGameSelect(game)}
-                        disabled={!isAvailable}
-                        className={`w-full p-4 rounded-xl flex items-center justify-between text-left transition-all duration-150 ease-gsc-out border relative cursor-pointer active:scale-[0.99] ${
-                          !isAvailable
-                            ? 'bg-gsc-inset/50 border-gsc-border-subtle opacity-40 cursor-not-allowed'
-                            : isSelected
-                              ? isPremium
-                                ? 'gsc-selected-premium -translate-x-1.5'
-                                : 'gsc-selected-basic -translate-x-1.5'
-                              : 'bg-gsc-inset border-gsc-border-subtle hover:border-gsc-border-strong'
+                    <div
+                      key={originalIdx}
+                      className="relative group/tooltip"
+                      onMouseLeave={() => {
+                        if (dismissedTooltipGame === game.name) setDismissedTooltipGame(null);
+                      }}
+                      onBlur={(e) => {
+                        if (!e.currentTarget.contains(e.relatedTarget)) {
+                          if (dismissedTooltipGame === game.name) setDismissedTooltipGame(null);
+                          if (openTooltipGame === game.name) setOpenTooltipGame(null);
+                        }
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Escape') {
+                          e.stopPropagation();
+                          setOpenTooltipGame(null);
+                          setDismissedTooltipGame(game.name);
+                        }
+                      }}
+                    >
+                      <div className="flex items-stretch gap-1.5 relative">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDismissedTooltipGame(null);
+                            setOpenTooltipGame((prev) => (prev === game.name ? null : game.name));
+                          }}
+                          aria-label={`Game description for ${game.name}`}
+                          aria-expanded={isPinnedOpen}
+                          aria-controls={tooltipId}
+                          className={`gsc-touch-target shrink-0 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
+                            isPinnedOpen
+                              ? 'bg-gsc-accent-soft border-2 border-gsc-accent text-gsc-accent-text'
+                              : 'gsc-interactive-card text-gsc-text-secondary hover:text-gsc-text-primary'
+                          }`}
+                        >
+                          <SvgEmoji name="info" size={16} />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleGameSelect(game)}
+                          disabled={!isAvailable}
+                          aria-pressed={isSelected}
+                          aria-describedby={tooltipId}
+                          className={`flex-1 min-h-[56px] p-4 rounded-xl flex items-center justify-between text-left transition-all duration-150 ease-gsc-out relative cursor-pointer active:scale-[0.99] ${
+                            !isAvailable
+                              ? 'bg-gsc-inset/50 border border-gsc-border-subtle opacity-45 cursor-not-allowed'
+                              : isSelected
+                                ? isPremium
+                                  ? 'gsc-selected-premium border-2 -translate-x-1'
+                                  : 'gsc-selected-basic border-2 -translate-x-1'
+                                : 'gsc-interactive-card'
+                          }`}
+                        >
+                          {/* ORDER BADGE ON LEFT EDGE */}
+                          {isSelected && (
+                            <div
+                              aria-hidden="true"
+                              className={`gsc-motion-pop-in absolute -left-3 top-1/2 -translate-y-1/2 z-20 w-7 h-7 rounded-full font-mono gsc-tabular font-extrabold text-xs flex items-center justify-center border-2 shadow-md ${
+                                isPremium
+                                  ? 'bg-gsc-gold text-[#1c170e] border-amber-200'
+                                  : 'bg-gsc-accent text-white border-indigo-300'
+                              }`}
+                            >
+                              #{orderIndex + 1}
+                            </div>
+                          )}
+
+                          <div className="flex flex-col pl-4">
+                            <span className={`text-sm font-bold ${
+                              !isAvailable
+                                ? 'text-gsc-text-muted line-through'
+                                : isSelected ? (isPremium ? 'text-gsc-gold-text' : 'text-gsc-text-primary') : 'text-gsc-text-primary'
+                            }`}>
+                              {game.name}
+                            </span>
+                            <span className={`text-xs font-medium mt-0.5 ${isPremium ? 'text-gsc-gold-text' : 'text-gsc-text-muted'}`}>
+                              {isPremium ? <span className="inline-flex items-center gap-1"><SvgEmoji name="star" size={12} /> Premium Game</span> : <span className="inline-flex items-center gap-1"><SvgEmoji name="gamepad" size={12} /> Basic Game</span>}
+                            </span>
+                          </div>
+                        </button>
+                      </div>
+
+                      {/* KEYBOARD, FOCUS & TOUCH ACCESSIBLE TOOLTIP */}
+                      <div
+                        id={tooltipId}
+                        role="tooltip"
+                        className={`absolute z-30 bottom-full left-1/2 -translate-x-1/2 mb-2 w-64 max-w-[calc(100vw-2rem)] p-3 bg-gsc-surface border border-gsc-border-strong rounded-xl shadow-2xl transition-opacity duration-150 text-xs text-gsc-text-secondary leading-relaxed ${
+                          isDismissed
+                            ? 'opacity-0 pointer-events-none'
+                            : isPinnedOpen
+                              ? 'opacity-100 pointer-events-auto'
+                              : 'opacity-0 pointer-events-none group-hover/tooltip:opacity-100 group-hover/tooltip:pointer-events-auto group-focus-within/tooltip:opacity-100 group-focus-within/tooltip:pointer-events-auto'
                         }`}
                       >
-                        {/* ORDER BADGE ON LEFT EDGE */}
-                        {isSelected && (
-                          <div className={`gsc-motion-pop-in absolute -left-3.5 top-1/2 -translate-y-1/2 z-20 w-7 h-7 rounded-full font-mono gsc-tabular font-extrabold text-xs flex items-center justify-center border-2 shadow-md ${
-                            isPremium
-                              ? 'bg-gsc-gold text-gsc-canvas border-amber-200'
-                              : 'bg-gsc-accent text-white border-indigo-300'
-                          }`}>
-                            #{orderIndex + 1}
-                          </div>
-                        )}
-
-                        <div className="flex flex-col pl-4">
-                          <span className={`text-sm font-bold ${
-                            !isAvailable
-                              ? 'text-gsc-text-muted line-through'
-                              : isSelected ? (isPremium ? 'text-gsc-gold-text' : 'text-gsc-text-primary') : 'text-gsc-text-primary'
-                          }`}>
-                            {game.name}
-                          </span>
-                          <span className={`text-xs font-medium mt-0.5 ${isPremium ? 'text-gsc-gold-text' : 'text-gsc-text-muted'}`}>
-                            {isPremium ? <span className="inline-flex items-center gap-1"><SvgEmoji name="star" size={12} /> Premium Game</span> : <span className="inline-flex items-center gap-1"><SvgEmoji name="gamepad" size={12} /> Basic Game</span>}
-                          </span>
-                        </div>
-                      </button>
-
-                      {/* TOOLTIP */}
-                      <div className="absolute z-30 bottom-full left-1/2 transform -translate-x-1/2 mb-2 w-64 p-3 bg-gsc-surface border border-gsc-border-strong rounded-xl shadow-2xl opacity-0 pointer-events-none group-hover/tooltip:opacity-100 transition-opacity duration-150 text-xs text-gsc-text-secondary leading-relaxed">
                         <div className="font-bold text-gsc-text-primary mb-1">{game.name}</div>
-                        {game.description}
+                        <p>{game.description}</p>
                       </div>
                     </div>
                   );
@@ -720,20 +858,26 @@ export default function Settings({ onNavigate, authState, onOpenAuthModal, onRou
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {scorePresets.map((preset, index) => (
                 <div key={preset.id} className="flex flex-col gap-1.5 p-3 gsc-inset relative group">
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveScorePreset(preset.id)}
-                    disabled={scorePresets.length <= 2}
-                    className="absolute top-2 right-2 text-gsc-text-muted hover:text-gsc-danger-text text-xs font-bold transition-colors disabled:opacity-0 disabled:pointer-events-none cursor-pointer"
-                    title="Remove button"
-                    aria-label={`Remove preset ${index + 1}`}
-                  >
-                    ✕
-                  </button>
-                  <span className="text-xs text-gsc-text-muted font-semibold font-mono gsc-tabular">
-                    Preset #{index + 1}
-                  </span>
+                  <div className="flex items-center justify-between gap-1">
+                    <label
+                      htmlFor={`gsc-score-preset-${preset.id}`}
+                      className="text-xs text-gsc-text-muted font-semibold font-mono gsc-tabular"
+                    >
+                      Preset #{index + 1}
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveScorePreset(preset.id)}
+                      disabled={scorePresets.length <= 2}
+                      className="gsc-touch-target -mr-2 -mt-2 rounded-lg text-gsc-text-muted hover:text-gsc-danger-text text-xs font-bold transition-colors disabled:opacity-0 disabled:pointer-events-none cursor-pointer inline-flex items-center justify-center"
+                      title="Remove button"
+                      aria-label={`Remove preset ${index + 1}`}
+                    >
+                      <span aria-hidden="true">✕</span>
+                    </button>
+                  </div>
                   <input 
+                    id={`gsc-score-preset-${preset.id}`}
                     type="text" 
                     value={preset.value} 
                     onChange={(e) => handleScoreValueChange(preset.id, e.target.value)} 

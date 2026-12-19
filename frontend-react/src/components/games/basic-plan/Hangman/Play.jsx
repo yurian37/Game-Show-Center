@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import heartFilledImg from '../../../../assets/hangman/heart_filled.png';
-import heartEmptyImg from '../../../../assets/hangman/heart_empty.png';
+import heartFilledImg from '../../../../assets/hangman/heart_filled.webp';
+import heartEmptyImg from '../../../../assets/hangman/heart_empty.webp';
 import SvgEmoji from '../../../SvgEmoji';
 import soundManager from '../../../../services/soundManager';
 
@@ -191,19 +191,19 @@ export default function HangmanPlay({ profiles = [], setupData = {}, _onSelectWi
   const isLastRound = currentRoundNumber >= totalRounds;
 
   return (
-    <div className="w-full flex flex-col items-center justify-center p-6 text-center animate-fadeIn max-w-2xl mx-auto">
+    <div className="w-full flex flex-col items-center justify-center p-6 text-center animate-fadeIn max-w-2xl mx-auto text-gsc-text-primary">
       
       {/* ROUND COUNTER & HEARTS LIVES BAR */}
       <div className="mb-6 flex flex-col items-center gap-2">
-        <span className="text-xs font-black text-indigo-400 uppercase tracking-widest bg-indigo-500/10 px-3 py-1 rounded-full border border-indigo-500/20">
+        <span className="text-xs font-black text-gsc-accent-text uppercase tracking-widest bg-gsc-accent-soft px-3.5 py-1 rounded-full border border-indigo-500/30">
           Round {currentRoundNumber} of {totalRounds} ({roundsPerPlayer} round/player)
         </span>
 
-        <span className="text-[11px] font-black text-rose-400 uppercase tracking-widest mt-1">
+        <span className="text-[11px] font-black text-gsc-danger-text uppercase tracking-widest mt-1">
           LIVES REMAINING ({livesLeft} / {maxLives})
         </span>
 
-        <div className="flex gap-2 bg-[#121624] px-5 py-3 rounded-2xl border border-slate-800 shadow-inner items-center">
+        <div className="flex gap-2 bg-gsc-surface px-5 py-3 rounded-2xl border border-gsc-border-subtle shadow-inner items-center">
           {renderHearts()}
         </div>
       </div>
@@ -215,12 +215,12 @@ export default function HangmanPlay({ profiles = [], setupData = {}, _onSelectWi
           return (
             <div 
               key={idx}
-              className={`w-12 h-14 rounded-2xl border-2 flex items-center justify-center text-2xl font-black shadow-lg transition-all ${
+              className={`w-12 h-14 rounded-2xl border-2 flex items-center justify-center text-2xl font-black shadow-md transition-all ${
                 isRevealed
                   ? (gameState === 'lost' && !guessedLetters.includes(char)
-                      ? 'bg-rose-500/20 border-rose-500 text-rose-300'
-                      : 'bg-indigo-600/30 border-indigo-500 text-white shadow-indigo-500/20')
-                  : 'bg-[#121624] border-slate-700 text-transparent'
+                      ? 'bg-gsc-danger-soft border-gsc-danger text-gsc-danger-text'
+                      : 'bg-gsc-accent-soft border-gsc-accent text-gsc-accent-text')
+                  : 'bg-gsc-surface border-gsc-border-strong text-transparent'
               }`}
             >
               {isRevealed ? char : '_'}
@@ -230,24 +230,24 @@ export default function HangmanPlay({ profiles = [], setupData = {}, _onSelectWi
       </div>
 
       {/* WORD LENGTH BADGE */}
-      <span className="text-xs font-bold text-slate-400 mb-5 bg-slate-800/80 px-3 py-1 rounded-full border border-slate-700">
+      <span className="text-xs font-bold text-gsc-text-secondary mb-5 bg-gsc-elevated px-3.5 py-1 rounded-full border border-gsc-border-subtle">
         Word Length: {currentWord.length} letters • Words Remaining in Pool: {workingPool.length}
       </span>
 
       {/* USED LETTERS LIST DISPLAY */}
-      <div className="w-full bg-[#121624] border border-slate-800/90 rounded-2xl p-4 mb-6 shadow-lg flex flex-col items-center gap-2.5 transition-all">
+      <div className="w-full gsc-card p-4 mb-6 flex flex-col items-center gap-2.5 transition-all">
         <div className="flex items-center justify-between w-full px-1">
-          <span className="text-xs font-black text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
+          <span className="text-xs font-black text-gsc-text-secondary uppercase tracking-wider flex items-center gap-1.5">
             <SvgEmoji name="letters-case" />
             <span>Used Letters</span>
           </span>
-          <span className="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-slate-800/90 border border-slate-700 text-indigo-300">
+          <span className="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-gsc-elevated border border-gsc-border-subtle text-gsc-accent-text">
             {usedLetters.length}
           </span>
         </div>
 
         {usedLetters.length === 0 ? (
-          <p className="text-xs text-slate-500 font-medium py-2 italic tracking-wide">
+          <p className="text-xs text-gsc-text-muted font-medium py-2 italic tracking-wide">
             No letters used yet
           </p>
         ) : (
@@ -257,10 +257,10 @@ export default function HangmanPlay({ profiles = [], setupData = {}, _onSelectWi
               return (
                 <span
                   key={letter}
-                  className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl font-black text-xs transition-all shadow-md transform hover:scale-105 ${
+                  className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl font-black text-xs transition-all shadow-sm ${
                     isCorrect
-                      ? 'bg-emerald-500/20 border border-emerald-500/50 text-emerald-300 shadow-emerald-950/40'
-                      : 'bg-rose-500/20 border border-rose-500/40 text-rose-300/80 line-through shadow-rose-950/40'
+                      ? 'bg-gsc-success-soft border border-emerald-600/40 text-gsc-success-text'
+                      : 'bg-gsc-danger-soft border border-rose-600/40 text-gsc-danger-text line-through'
                   }`}
                 >
                   <span className="text-sm font-black">{letter}</span>
@@ -277,8 +277,8 @@ export default function HangmanPlay({ profiles = [], setupData = {}, _onSelectWi
         <div className="w-full grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
           
           {/* 1. GUESS SINGLE LETTER */}
-          <form onSubmit={handleSubmitLetter} className="bg-[#121624] p-4 rounded-2xl border border-slate-800/80 flex flex-col gap-3">
-            <label className="text-xs font-black text-indigo-300 uppercase tracking-wider text-left">
+          <form onSubmit={handleSubmitLetter} className="gsc-card p-4 flex flex-col gap-3">
+            <label className="text-xs font-black text-gsc-accent-text uppercase tracking-wider text-left">
               <SvgEmoji name="letters-abc" className="mr-1.5" /> Guess a Single Letter
             </label>
             <div className="flex gap-2">
@@ -290,11 +290,11 @@ export default function HangmanPlay({ profiles = [], setupData = {}, _onSelectWi
                   setInputLetter(val ? val[val.length - 1].toUpperCase() : '');
                 }}
                 placeholder="A-Z"
-                className="w-16 bg-[#0f121d] border border-slate-700 rounded-xl px-3 py-2 text-center text-lg font-black text-white focus:outline-none focus:border-indigo-500 uppercase"
+                className="gsc-input w-16 px-2 py-2 text-center text-lg font-black uppercase"
               />
               <button
                 type="submit"
-                className="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl text-xs uppercase tracking-wider transition-all shadow-md cursor-pointer"
+                className="gsc-btn-primary flex-1 text-xs uppercase tracking-wider"
               >
                 Submit Letter
               </button>
@@ -302,8 +302,8 @@ export default function HangmanPlay({ profiles = [], setupData = {}, _onSelectWi
           </form>
 
           {/* 2. GUESS FULL WORD */}
-          <form onSubmit={handleSubmitFullWord} className="bg-[#121624] p-4 rounded-2xl border border-slate-800/80 flex flex-col gap-3">
-            <label className="text-xs font-black text-amber-300 uppercase tracking-wider text-left">
+          <form onSubmit={handleSubmitFullWord} className="gsc-card p-4 flex flex-col gap-3">
+            <label className="text-xs font-black text-gsc-gold-text uppercase tracking-wider text-left">
               <SvgEmoji name="bulb" className="mr-1.5" /> Solve Entire Word
             </label>
             <div className="flex gap-2">
@@ -312,11 +312,11 @@ export default function HangmanPlay({ profiles = [], setupData = {}, _onSelectWi
                 value={inputFullWord}
                 onChange={(e) => setInputFullWord(e.target.value.toUpperCase())}
                 placeholder="FULL WORD..."
-                className="flex-1 bg-[#0f121d] border border-slate-700 rounded-xl px-4 py-2 text-sm font-bold text-white focus:outline-none focus:border-amber-500 uppercase"
+                className="gsc-input flex-1 px-4 py-2 text-sm font-bold uppercase"
               />
               <button
                 type="submit"
-                className="bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 text-slate-950 font-black rounded-xl text-xs uppercase tracking-wider transition-all shadow-md px-4 cursor-pointer"
+                className="gsc-btn-gold text-xs uppercase tracking-wider px-4 shrink-0"
               >
                 Solve Word
               </button>
@@ -327,24 +327,24 @@ export default function HangmanPlay({ profiles = [], setupData = {}, _onSelectWi
 
       {/* GAME OVER / VICTORY BANNER & NEXT ROUND OR GAME COMPLETED BUTTON */}
       {gameState !== 'playing' && (
-        <div className={`w-full p-6 rounded-3xl border-2 mb-6 shadow-2xl animate-bounce-short ${
+        <div className={`w-full p-6 rounded-3xl border-2 mb-6 shadow-xl animate-bounce-short ${
           gameState === 'won'
-            ? 'bg-gradient-to-r from-emerald-500/20 via-teal-500/30 to-emerald-500/20 border-emerald-400 text-emerald-200'
-            : 'bg-gradient-to-r from-rose-500/20 via-red-500/30 to-rose-500/20 border-rose-400 text-rose-200'
+            ? 'bg-gsc-success-soft border-emerald-600 text-gsc-success-text'
+            : 'bg-gsc-danger-soft border-rose-600 text-gsc-danger-text'
         }`}>
           <div className="text-4xl mb-2 flex items-center justify-center">{gameState === 'won' ? <SvgEmoji name="crown" size={40} /> : <SvgEmoji name="skull" size={40} />}</div>
-          <h3 className="text-xl font-black mb-2 uppercase">{gameState === 'won' ? 'ROUND VICTORY!' : 'ROUND OVER'}</h3>
-          <p className="text-sm font-bold leading-relaxed mb-6">{endMessage}</p>
+          <h3 className="text-xl font-black mb-2 uppercase text-gsc-text-primary">{gameState === 'won' ? 'ROUND VICTORY!' : 'ROUND OVER'}</h3>
+          <p className="text-sm font-bold leading-relaxed mb-6 text-gsc-text-primary">{endMessage}</p>
 
           {!isLastRound ? (
             <button
               onClick={handleNextRound}
-              className="px-8 py-3.5 rounded-2xl font-black text-sm uppercase tracking-wider transition-all duration-300 shadow-xl bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-400 hover:to-purple-500 text-white cursor-pointer active:scale-95"
+              className="gsc-btn-primary px-8 py-3.5 text-sm uppercase tracking-wider"
             >
               NEXT ROUND
             </button>
           ) : (
-            <div className="inline-block bg-slate-900/90 border border-amber-500/40 text-amber-300 px-6 py-3 rounded-2xl font-black text-sm uppercase tracking-widest shadow-lg">
+            <div className="inline-block bg-gsc-surface border-2 border-amber-500 text-gsc-gold-text px-6 py-3 rounded-2xl font-black text-sm uppercase tracking-widest shadow-md">
               <SvgEmoji name="flag" className="mr-1.5 inline" /> HANGMAN MATCH COMPLETED! ({totalRounds} of {totalRounds} Rounds Played)
             </div>
           )}

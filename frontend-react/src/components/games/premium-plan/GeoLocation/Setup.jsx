@@ -85,46 +85,46 @@ export default function GeoLocationSetup({ value, onChange }) {
   };
 
   return (
-    <div className="bg-[#1b2238] p-6 rounded-2xl border border-slate-800 animate-fadeIn">
-      <h3 className="text-lg font-black text-amber-400 mb-2 flex items-center gap-2">
-        GeoLocation Setup <span className="text-[10px] bg-amber-500/20 text-amber-400 px-2 py-0.5 rounded uppercase font-bold">Premium</span>
+    <div className="bg-gsc-surface p-6 rounded-2xl border border-gsc-border-subtle text-gsc-text-primary animate-fadeIn">
+      <h3 className="text-lg font-black text-gsc-gold-text mb-2 flex items-center gap-2">
+        GeoLocation Setup <span className="text-[10px] bg-gsc-gold-soft text-gsc-gold-text border border-amber-600/30 px-2 py-0.5 rounded uppercase font-bold">Premium</span>
       </h3>
-      <p className="text-xs text-slate-400 mb-6">
+      <p className="text-xs text-gsc-text-secondary mb-6">
         Configure geolocation game parameters and manage locations with their visual image pools.
       </p>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
         <div>
-          <label className="block text-[11px] font-black text-indigo-300 uppercase tracking-wider mb-2">
+          <label className="block text-[11px] font-black text-gsc-accent-text uppercase tracking-wider mb-2">
             Rounds per Player
           </label>
           <input
             type="number"
             value={value?.rounds_per_player || 2}
             onChange={(e) => handleNumericChange('rounds_per_player', e.target.value)}
-            className="w-full bg-[#121624] border border-slate-800 rounded-xl px-4 py-2.5 text-sm font-bold focus:outline-none focus:border-purple-500 text-slate-200"
+            className="gsc-input font-bold"
             min="1"
             max="10"
           />
         </div>
 
         <div>
-          <label className="block text-[11px] font-black text-indigo-300 uppercase tracking-wider mb-2">
+          <label className="block text-[11px] font-black text-gsc-accent-text uppercase tracking-wider mb-2">
             Min. Images per Round
           </label>
           <input
             type="number"
             value={value?.images_per_round || 3}
             onChange={(e) => handleNumericChange('images_per_round', e.target.value)}
-            className="w-full bg-[#121624] border border-slate-800 rounded-xl px-4 py-2.5 text-sm font-bold focus:outline-none focus:border-purple-500 text-slate-200"
+            className="gsc-input font-bold"
             min="1"
             max="10"
           />
         </div>
       </div>
 
-      <div className="border-t border-slate-800/80 pt-6">
-        <h4 className="text-xs font-black text-indigo-300 uppercase tracking-wider mb-3">
+      <div className="border-t border-gsc-border-subtle pt-6">
+        <h4 className="text-xs font-black text-gsc-accent-text uppercase tracking-wider mb-3">
           Add New Location
         </h4>
         <form onSubmit={handleAddLocation} className="flex gap-2 mb-6">
@@ -133,41 +133,41 @@ export default function GeoLocationSetup({ value, onChange }) {
             placeholder="Location Name (e.g. Chichen Itza)..."
             value={newLocName}
             onChange={(e) => setNewLocName(e.target.value)}
-            className="flex-grow bg-[#121624] border border-slate-800 rounded-xl px-4 py-2.5 text-sm font-bold focus:outline-none focus:border-purple-500 text-slate-200 placeholder:text-slate-700"
+            className="gsc-input flex-grow font-bold"
           />
           <button
             type="submit"
-            className="bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-6 rounded-xl text-xs uppercase tracking-wider transition-colors"
+            className="gsc-btn-primary px-6 text-xs uppercase tracking-wider shrink-0"
           >
             Add Location
           </button>
         </form>
 
-        <h4 className="text-xs font-black text-indigo-300 uppercase tracking-wider mb-3">
+        <h4 className="text-xs font-black text-gsc-accent-text uppercase tracking-wider mb-3">
           Configured Locations ({value?.locations?.length || 0})
         </h4>
 
-        <div className="space-y-4 max-h-[460px] overflow-y-auto bg-[#0f121d] p-4 rounded-xl border border-slate-900">
+        <div className="space-y-4 max-h-[460px] overflow-y-auto gsc-inset p-4">
           {value?.locations?.map((loc, locIdx) => {
             const currentImgCount = loc.images?.length || 0;
             const isMinMet = currentImgCount >= minImagesRequired;
 
             return (
-              <div key={locIdx} className="bg-[#1b2238] border border-slate-800 p-4 rounded-xl space-y-4">
-                <div className="flex justify-between items-center gap-4 border-b border-slate-800 pb-3">
-                  <div className="flex items-center gap-3">
+              <div key={locIdx} className="gsc-card p-4 space-y-4">
+                <div className="flex justify-between items-center gap-4 border-b border-gsc-border-subtle pb-3">
+                  <div className="flex items-center gap-3 flex-wrap">
                     <input
                       type="text"
                       value={loc.location_name}
                       onChange={(e) => handleLocationNameChange(locIdx, e.target.value)}
-                      className="bg-transparent text-sm font-black text-indigo-300 focus:outline-none border-b border-transparent focus:border-indigo-500 pb-0.5"
+                      className="gsc-input w-auto py-1.5 px-3 text-sm font-black text-gsc-accent-text"
                     />
                     {isMinMet ? (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                      <span className="text-[10px] font-bold px-2.5 py-1 rounded-md bg-gsc-success-soft text-gsc-success-text border border-emerald-600/35">
                         <span className="inline-flex items-center gap-1"><SvgEmoji name="check" /> {currentImgCount} / {minImagesRequired} min</span>
                       </span>
                     ) : (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30">
+                      <span className="text-[10px] font-bold px-2.5 py-1 rounded-md bg-gsc-gold-soft text-gsc-gold-text border border-amber-600/35">
                         <span className="inline-flex items-center gap-1"><SvgEmoji name="warning" /> {currentImgCount} / {minImagesRequired} min</span> (Need {minImagesRequired - currentImgCount} more)
                       </span>
                     )}
@@ -176,23 +176,23 @@ export default function GeoLocationSetup({ value, onChange }) {
                   <button
                     type="button"
                     onClick={() => handleRemoveLocation(locIdx)}
-                    className="text-xs text-rose-500 hover:text-rose-400 font-bold uppercase transition-colors"
+                    className="gsc-btn-danger py-1.5 px-3 text-xs uppercase shrink-0"
                   >
                     Delete Location
                   </button>
                 </div>
 
                 <div className="space-y-3">
-                  <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+                  <label className="block text-[10px] font-bold text-gsc-text-muted uppercase tracking-wider">
                     Image Pool ({currentImgCount} images)
                   </label>
 
                   {/* VISUAL IMAGE TILES GRID */}
                   <div className="flex flex-wrap gap-3 items-center">
                     {/* UPLOAD TILE (LIKE PROFILE AVATAR PICKER) */}
-                    <label className="w-20 h-20 shrink-0 rounded-xl bg-[#121624] border-2 border-dashed border-slate-700 hover:border-indigo-500 transition-colors flex flex-col items-center justify-center cursor-pointer text-slate-500 hover:text-indigo-400 group">
-                      <span className="text-xl font-bold text-slate-400 group-hover:text-indigo-400">+</span>
-                      <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400 group-hover:text-indigo-400">Upload</span>
+                    <label className="w-20 h-20 shrink-0 rounded-xl bg-gsc-interactive hover:bg-gsc-interactive-hover border-2 border-dashed border-gsc-interactive-border hover:border-gsc-accent transition-colors flex flex-col items-center justify-center cursor-pointer text-gsc-text-secondary hover:text-gsc-accent-text group shadow-sm">
+                      <span className="text-xl font-bold">+</span>
+                      <span className="text-[9px] font-bold uppercase tracking-wider">Upload</span>
                       <input
                         type="file"
                         accept="image/*"
@@ -206,7 +206,7 @@ export default function GeoLocationSetup({ value, onChange }) {
                     {loc.images?.map((img, imgIdx) => (
                       <div
                         key={imgIdx}
-                        className="relative w-20 h-20 rounded-xl overflow-hidden border border-slate-700 bg-[#0f121d] group shrink-0 shadow-md"
+                        className="relative w-20 h-20 rounded-xl overflow-hidden border border-gsc-border-strong bg-gsc-inset group shrink-0 shadow-md"
                       >
                         <img
                           src={img}
@@ -224,7 +224,7 @@ export default function GeoLocationSetup({ value, onChange }) {
                         <button
                           type="button"
                           onClick={() => handleRemoveImageFromLocation(locIdx, imgIdx)}
-                          className="absolute top-1 right-1 bg-rose-600/90 hover:bg-rose-600 text-white w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold transition-all opacity-0 group-hover:opacity-100 shadow"
+                          className="absolute top-1 right-1 bg-rose-600/90 hover:bg-rose-600 text-white w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold transition-all opacity-0 group-hover:opacity-100 shadow cursor-pointer"
                           title="Remove Image"
                         >
                           <SvgEmoji name="close" />
@@ -240,12 +240,12 @@ export default function GeoLocationSetup({ value, onChange }) {
                       placeholder="Or paste image URL (https://...)..."
                       value={newImageUrls[locIdx] || ''}
                       onChange={(e) => setNewImageUrls({ ...newImageUrls, [locIdx]: e.target.value })}
-                      className="flex-grow bg-[#121624] border border-slate-850 rounded-lg px-3 py-1.5 text-xs font-bold focus:outline-none focus:border-purple-500 text-slate-200 placeholder:text-slate-700"
+                      className="gsc-input flex-grow py-2 px-3 text-xs font-bold"
                     />
                     <button
                       type="button"
                       onClick={() => handleAddUrlToLocation(locIdx)}
-                      className="bg-purple-600 hover:bg-purple-500 text-white font-bold px-3 rounded-lg text-[10px] uppercase tracking-wider transition-colors"
+                      className="gsc-btn-primary py-2 px-4 text-[11px] uppercase tracking-wider shrink-0"
                     >
                       Add URL
                     </button>
@@ -256,7 +256,7 @@ export default function GeoLocationSetup({ value, onChange }) {
           })}
 
           {(!value?.locations || value.locations.length === 0) && (
-            <p className="text-xs text-slate-600 py-4 text-center">No locations created yet.</p>
+            <p className="text-xs text-gsc-text-muted py-4 text-center">No locations created yet.</p>
           )}
         </div>
       </div>

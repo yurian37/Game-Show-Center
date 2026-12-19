@@ -258,24 +258,24 @@ export default function RapidRhythmSetup({ value, onChange }) {
   const hasEmptyAnswers = tracks.some(t => !t.answer || t.answer.trim() === '');
 
   return (
-    <div className="bg-[#1b2238] p-6 rounded-2xl border border-slate-800 animate-fadeIn text-slate-200">
-      <div className="flex justify-between items-center mb-2">
-        <h3 className="text-lg font-black text-amber-400 flex items-center gap-2">
+    <div className="bg-gsc-surface p-6 rounded-2xl border border-gsc-border-subtle animate-fadeIn text-gsc-text-primary">
+      <div className="flex justify-between items-center mb-2 gap-2 flex-wrap">
+        <h3 className="text-lg font-black text-gsc-gold-text flex items-center gap-2">
           <span className="inline-flex items-center gap-1.5"><SvgEmoji name="music" /> Rapid Rhythm Setup</span>
-          <span className="text-[10px] bg-amber-500/20 text-amber-400 px-2 py-0.5 rounded uppercase font-bold">Premium</span>
+          <span className="text-[10px] bg-gsc-gold-soft text-gsc-gold-text border border-amber-600/30 px-2 py-0.5 rounded uppercase font-bold">Premium</span>
         </h3>
-        <span className="text-xs font-bold text-slate-400 bg-slate-800/80 px-3 py-1 rounded-full border border-slate-700">
-          Tracks: <strong className="text-amber-400">{tracks.length}</strong>
+        <span className="text-xs font-bold text-gsc-text-secondary bg-gsc-elevated px-3 py-1 rounded-full border border-gsc-border-subtle">
+          Tracks: <strong className="text-gsc-gold-text">{tracks.length}</strong>
         </span>
       </div>
 
-      <p className="text-xs text-slate-400 mb-6">
+      <p className="text-xs text-gsc-text-secondary mb-6">
         Configure musical rounds, upload audio clips, define mandatory answers for each song, and customize the playback time window (Online max: 30s).
       </p>
 
       {/* ROUNDS PER PLAYER INPUT */}
       <div className="w-full max-w-xs mb-6">
-        <label className="block text-[11px] font-black text-indigo-300 uppercase tracking-wider mb-2">
+        <label className="block text-[11px] font-black text-gsc-accent-text uppercase tracking-wider mb-2">
           Rounds per Competitor
         </label>
         <div className="flex items-center gap-3">
@@ -283,11 +283,11 @@ export default function RapidRhythmSetup({ value, onChange }) {
             type="number"
             value={roundsPerPlayer}
             onChange={(e) => handleRoundsChange(e.target.value)}
-            className="w-full bg-[#121624] border border-slate-800 rounded-xl px-4 py-2.5 text-sm font-bold focus:outline-none focus:border-purple-500 text-slate-200"
+            className="gsc-input font-bold"
             min="1"
             max="20"
           />
-          <span className="text-xs text-slate-500 font-bold whitespace-nowrap">
+          <span className="text-xs text-gsc-text-muted font-bold whitespace-nowrap">
             rounds / player
           </span>
         </div>
@@ -295,12 +295,12 @@ export default function RapidRhythmSetup({ value, onChange }) {
 
       {/* ERROR ALERT */}
       {errorMessage && (
-        <div className="mb-4 bg-rose-500/20 border border-rose-500/40 text-rose-300 text-xs p-3 rounded-xl font-bold flex items-center justify-between animate-fadeIn">
+        <div className="mb-4 bg-gsc-danger-soft border border-gsc-danger text-gsc-danger-text text-xs p-3 rounded-xl font-bold flex items-center justify-between animate-fadeIn">
           <span className="inline-flex items-center gap-1.5"><SvgEmoji name="warning" /> {errorMessage}</span>
           <button
             type="button"
             onClick={() => setErrorMessage('')}
-            className="text-rose-400 hover:text-white font-bold ml-2 text-sm cursor-pointer"
+            className="text-gsc-danger-text hover:opacity-80 font-bold ml-2 text-sm cursor-pointer"
           >
             <SvgEmoji name="close" />
           </button>
@@ -309,29 +309,29 @@ export default function RapidRhythmSetup({ value, onChange }) {
 
       {/* MANDATORY ANSWER NOTICE ALERT IF ANY TRACK HAS EMPTY ANSWER */}
       {hasEmptyAnswers && (
-        <div className="mb-4 bg-amber-500/20 border border-amber-500/40 text-amber-300 text-xs p-3 rounded-xl font-bold flex items-center gap-2">
+        <div className="mb-4 bg-gsc-gold-soft border border-amber-600/40 text-gsc-gold-text text-xs p-3 rounded-xl font-bold flex items-center gap-2">
           <span className="inline-flex items-center gap-1.5"><SvgEmoji name="warning" /> Every audio track must have a non-empty Answer. Please fill in the missing answers below.</span>
         </div>
       )}
 
-      <div className="border-t border-slate-800/80 pt-6">
-        <div className="flex justify-between items-center mb-3">
-          <label className="block text-[11px] font-black text-indigo-300 uppercase tracking-wider">
+      <div className="border-t border-gsc-border-subtle pt-6">
+        <div className="flex justify-between items-center mb-3 gap-2 flex-wrap">
+          <label className="block text-[11px] font-black text-gsc-accent-text uppercase tracking-wider">
             Audio Tracks Pool & Trimming Controls
           </label>
-          <span className="text-[10px] font-bold text-amber-400 bg-amber-500/10 px-2.5 py-1 rounded-md border border-amber-500/20">
+          <span className="text-[10px] font-bold text-gsc-gold-text bg-gsc-gold-soft px-2.5 py-1 rounded-md border border-amber-600/30">
             <span className="inline-flex items-center gap-1.5"><SvgEmoji name="stopwatch" /> Online Max Window: 30s | Mandatory Answers</span>
           </span>
         </div>
 
         {/* MP3 FILE UPLOAD DROPZONE */}
-        <label className="w-full p-4 rounded-xl bg-[#121624] border-2 border-dashed border-slate-700 hover:border-purple-500 transition-colors flex items-center justify-center gap-3 cursor-pointer text-slate-400 hover:text-purple-300 mb-4 group">
+        <label className="w-full p-4 rounded-xl bg-gsc-interactive hover:bg-gsc-interactive-hover border-2 border-dashed border-gsc-interactive-border hover:border-gsc-accent transition-colors flex items-center justify-center gap-3 cursor-pointer text-gsc-text-secondary hover:text-gsc-accent-text mb-4 group shadow-sm">
           <span className="text-2xl inline-flex items-center justify-center"><SvgEmoji name="music" /></span>
           <div className="text-left">
-            <span className="text-xs font-bold uppercase tracking-wider block text-slate-300 group-hover:text-purple-300">
+            <span className="text-xs font-bold uppercase tracking-wider block text-gsc-text-primary group-hover:text-gsc-accent-text">
               {isLoading ? 'Analyzing Audio Files & Metadata...' : 'Upload MP3 Tracks'}
             </span>
-            <span className="text-[10px] text-slate-500 block">
+            <span className="text-[10px] text-gsc-text-muted block">
               Click to select one or multiple audio tracks (.mp3, .wav, .m4a)
             </span>
           </div>
@@ -346,8 +346,8 @@ export default function RapidRhythmSetup({ value, onChange }) {
         </label>
 
         {/* INPUT VIA URL WITH ANSWER FIELD */}
-        <form onSubmit={handleAddUrl} className="bg-[#121624] p-4 rounded-xl border border-slate-800 mb-6 space-y-3">
-          <span className="text-[10px] font-black text-indigo-400 uppercase tracking-widest block">
+        <form onSubmit={handleAddUrl} className="gsc-card p-4 mb-6 space-y-3">
+          <span className="text-[10px] font-black text-gsc-accent-text uppercase tracking-widest block">
             Add Single Track via Direct URL
           </span>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
@@ -356,34 +356,34 @@ export default function RapidRhythmSetup({ value, onChange }) {
               placeholder="Track Title (e.g. Bohemian Rhapsody)..."
               value={newTrackName}
               onChange={(e) => setNewTrackName(e.target.value)}
-              className="bg-[#0f121d] border border-slate-800 rounded-xl px-3 py-2 text-xs font-bold focus:outline-none focus:border-purple-500 text-slate-200 placeholder:text-slate-600"
+              className="gsc-input text-xs font-bold py-2 px-3"
             />
             <input
               type="text"
               placeholder="Direct Audio URL (https://.../song.mp3)..."
               value={newUrl}
               onChange={(e) => setNewUrl(e.target.value)}
-              className="bg-[#0f121d] border border-slate-800 rounded-xl px-3 py-2 text-xs font-bold focus:outline-none focus:border-purple-500 text-slate-200 placeholder:text-slate-600"
+              className="gsc-input text-xs font-bold py-2 px-3"
             />
             <input
               type="text"
               placeholder="Mandatory Answer (e.g. Queen - Bohemian Rhapsody)*..."
               value={newAnswer}
               onChange={(e) => setNewAnswer(e.target.value)}
-              className="bg-[#0f121d] border border-amber-500/40 rounded-xl px-3 py-2 text-xs font-black focus:outline-none focus:border-amber-400 text-amber-200 placeholder:text-amber-600/70"
+              className="gsc-input text-xs font-black py-2 px-3 border-amber-600/50 focus:border-amber-500 text-gsc-gold-text"
             />
           </div>
           <button
             type="submit"
             disabled={isLoading}
-            className="w-full bg-purple-600 hover:bg-purple-500 text-white font-bold py-2 rounded-xl text-xs uppercase tracking-wider transition-colors cursor-pointer shadow-md disabled:opacity-50"
+            className="gsc-btn-primary w-full py-2.5 text-xs uppercase tracking-wider"
           >
             + Add Track to Pool
           </button>
         </form>
 
         {/* AUDIO TRACKS LIST WITH ANSWER AND TRIMMING SLIDERS */}
-        <div className="space-y-4 max-h-[500px] overflow-y-auto bg-[#0f121d] p-4 rounded-xl border border-slate-900">
+        <div className="space-y-4 max-h-[500px] overflow-y-auto gsc-inset p-4">
           {tracks.map((track, idx) => {
             const hasAnswer = track.answer && track.answer.trim().length > 0;
             const isPreviewing = previewingTrackId === track.id;
@@ -395,14 +395,14 @@ export default function RapidRhythmSetup({ value, onChange }) {
             return (
               <div
                 key={track.id || idx}
-                className={`bg-[#1b2238] border p-4 rounded-2xl flex flex-col gap-3 shadow-lg transition-all ${
-                  !hasAnswer ? 'border-amber-500/60 ring-1 ring-amber-500/30' : 'border-slate-800'
+                className={`gsc-card p-4 flex flex-col gap-3 transition-all ${
+                  !hasAnswer ? 'border-amber-600 ring-1 ring-amber-500/40' : ''
                 }`}
               >
                 {/* TRACK HEADER: NUMBER, NAME, PREVIEW & DELETE */}
-                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 border-b border-slate-800/80 pb-2.5">
+                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 border-b border-gsc-border-subtle pb-2.5">
                   <div className="flex items-center gap-3 w-full sm:w-auto">
-                    <span className="w-8 h-8 rounded-lg bg-purple-500/20 border border-purple-500/30 flex items-center justify-center text-purple-300 font-black text-xs shrink-0">
+                    <span className="w-8 h-8 rounded-lg bg-gsc-accent-soft border border-indigo-500/35 flex items-center justify-center text-gsc-accent-text font-black text-xs shrink-0">
                       #{idx + 1}
                     </span>
                     <input
@@ -410,7 +410,7 @@ export default function RapidRhythmSetup({ value, onChange }) {
                       value={track.name || `Track #${idx + 1}`}
                       onChange={(e) => handleTrackFieldChange(idx, 'name', e.target.value)}
                       placeholder="Track title"
-                      className="bg-transparent text-xs font-black text-indigo-300 focus:outline-none border-b border-transparent focus:border-indigo-500 pb-0.5 truncate max-w-[200px]"
+                      className="gsc-input py-1 px-2.5 text-xs font-black text-gsc-accent-text max-w-[220px]"
                     />
                   </div>
 
@@ -419,10 +419,10 @@ export default function RapidRhythmSetup({ value, onChange }) {
                     <button
                       type="button"
                       onClick={() => handlePreviewToggle(track)}
-                      className={`px-3 py-1 rounded-lg text-xs font-black uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer ${
+                      className={`px-3 py-1.5 text-xs font-black uppercase tracking-wider ${
                         isPreviewing
-                          ? 'bg-rose-500 text-white shadow-[0_0_10px_rgba(244,63,94,0.5)] animate-pulse'
-                          : 'bg-indigo-600/30 hover:bg-indigo-600 text-indigo-300 hover:text-white border border-indigo-500/30'
+                          ? 'gsc-btn-danger animate-pulse'
+                          : 'gsc-btn-primary'
                       }`}
                     >
                       <span className="inline-flex items-center gap-1.5">{isPreviewing ? <><SvgEmoji name="stop" /> Stop Clip</> : <><SvgEmoji name="play" /> Preview Clip</>}</span>
@@ -433,7 +433,7 @@ export default function RapidRhythmSetup({ value, onChange }) {
                     <button
                       type="button"
                       onClick={() => handleRemoveTrack(idx)}
-                      className="bg-rose-500/20 hover:bg-rose-600 text-rose-400 hover:text-white p-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer"
+                      className="gsc-btn-danger py-1.5 px-2.5 text-xs"
                       title="Remove track"
                     >
                       <SvgEmoji name="close" />
@@ -442,10 +442,10 @@ export default function RapidRhythmSetup({ value, onChange }) {
                 </div>
 
                 {/* MANDATORY ANSWER ROW */}
-                <div className="grid grid-cols-1 md:grid-cols-[120px_1fr] items-center gap-2 bg-[#121624] p-2.5 rounded-xl border border-slate-800">
-                  <label className="text-[11px] font-black uppercase tracking-wider flex items-center gap-1 text-emerald-400">
+                <div className="grid grid-cols-1 md:grid-cols-[120px_1fr] items-center gap-2 bg-gsc-elevated p-2.5 rounded-xl border border-gsc-border-subtle">
+                  <label className="text-[11px] font-black uppercase tracking-wider flex items-center gap-1 text-gsc-success-text">
                     <span className="inline-flex items-center gap-1.5"><SvgEmoji name="bulb" /> Answer:</span>
-                    <span className="text-rose-400">*</span>
+                    <span className="text-gsc-danger-text">*</span>
                   </label>
                   <div className="relative">
                     <input
@@ -453,12 +453,12 @@ export default function RapidRhythmSetup({ value, onChange }) {
                       value={track.answer || ''}
                       onChange={(e) => handleTrackFieldChange(idx, 'answer', e.target.value)}
                       placeholder="Enter the correct answer (cannot be empty)..."
-                      className={`w-full bg-[#0f121d] border rounded-lg px-3 py-2 text-xs font-bold text-emerald-300 focus:outline-none placeholder:text-slate-600 ${
-                        !hasAnswer ? 'border-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.3)]' : 'border-emerald-500/30 focus:border-emerald-400'
+                      className={`gsc-input py-2 px-3 text-xs font-bold ${
+                        !hasAnswer ? 'border-rose-500 ring-1 ring-rose-500/30' : 'border-emerald-600/40 focus:border-emerald-500'
                       }`}
                     />
                     {!hasAnswer && (
-                      <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-black text-rose-400 bg-rose-500/10 px-2 py-0.5 rounded uppercase">
+                      <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-black text-gsc-danger-text bg-gsc-danger-soft px-2 py-0.5 rounded uppercase">
                         Required
                       </span>
                     )}
@@ -466,17 +466,17 @@ export default function RapidRhythmSetup({ value, onChange }) {
                 </div>
 
                 {/* TIME RANGE CONFIGURATION (START TIME, SPAN, END TIME) */}
-                <div className="bg-[#121624] p-3 rounded-xl border border-slate-800 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between text-[11px] font-bold text-slate-400 gap-2">
+                <div className="bg-gsc-elevated p-3 rounded-xl border border-gsc-border-subtle space-y-3">
+                  <div className="flex flex-wrap items-center justify-between text-[11px] font-bold text-gsc-text-secondary gap-2">
                     <div className="flex items-center gap-2">
-                      <span className="text-indigo-400 inline-flex items-center gap-1"><SvgEmoji name="stopwatch" /> Playback Segment:</span>
-                      <span className="text-slate-200 font-mono font-black inline-flex items-center gap-1">{start}s <SvgEmoji name="arrow-right" /> {end}s</span>
+                      <span className="text-gsc-accent-text inline-flex items-center gap-1"><SvgEmoji name="stopwatch" /> Playback Segment:</span>
+                      <span className="text-gsc-text-primary font-mono font-black inline-flex items-center gap-1">{start}s <SvgEmoji name="arrow-right" /> {end}s</span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="bg-purple-500/20 text-purple-300 px-2 py-0.5 rounded border border-purple-500/30 text-[10px] font-black">
+                      <span className="bg-gsc-accent-soft text-gsc-accent-text px-2 py-0.5 rounded border border-indigo-500/30 text-[10px] font-black">
                         Window Span: {span}s / max 30s
                       </span>
-                      <span className="text-slate-500 text-[10px]">Total Track: {dur}s</span>
+                      <span className="text-gsc-text-muted text-[10px]">Total Track: {dur}s</span>
                     </div>
                   </div>
 
@@ -484,9 +484,9 @@ export default function RapidRhythmSetup({ value, onChange }) {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     {/* START TIME */}
                     <div className="space-y-1">
-                      <div className="flex justify-between text-[10px] font-black uppercase text-indigo-300">
+                      <div className="flex justify-between text-[10px] font-black uppercase text-gsc-accent-text">
                         <span>Start Time (0s - {dur - 1}s)</span>
-                        <span className="font-mono text-indigo-400">{start}s</span>
+                        <span className="font-mono">{start}s</span>
                       </div>
                       <input
                         type="range"
@@ -494,15 +494,15 @@ export default function RapidRhythmSetup({ value, onChange }) {
                         max={Math.max(0, dur - 1)}
                         value={start}
                         onChange={(e) => handleTrackFieldChange(idx, 'startTime', e.target.value)}
-                        className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-indigo-500"
+                        className="w-full h-2 bg-gsc-inset rounded-lg appearance-none cursor-pointer accent-indigo-600"
                       />
                     </div>
 
                     {/* END TIME */}
                     <div className="space-y-1">
-                      <div className="flex justify-between text-[10px] font-black uppercase text-purple-300">
+                      <div className="flex justify-between text-[10px] font-black uppercase text-purple-800 dark:text-purple-300">
                         <span>End Time (max {Math.min(dur, start + 30)}s)</span>
-                        <span className="font-mono text-purple-400">{end}s</span>
+                        <span className="font-mono">{end}s</span>
                       </div>
                       <input
                         type="range"
@@ -510,7 +510,7 @@ export default function RapidRhythmSetup({ value, onChange }) {
                         max={Math.min(dur, start + 30)}
                         value={end}
                         onChange={(e) => handleTrackFieldChange(idx, 'endTime', e.target.value)}
-                        className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-purple-500"
+                        className="w-full h-2 bg-gsc-inset rounded-lg appearance-none cursor-pointer accent-purple-600"
                       />
                     </div>
                   </div>
@@ -521,7 +521,7 @@ export default function RapidRhythmSetup({ value, onChange }) {
           })}
 
           {tracks.length === 0 && (
-            <div className="text-center py-8 text-slate-500 text-xs">
+            <div className="text-center py-8 text-gsc-text-muted text-xs">
               Audio pool is empty. Upload MP3 files or add audio URLs above to configure Rapid Rhythm tracks.
             </div>
           )}

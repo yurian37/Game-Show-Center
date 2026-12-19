@@ -1,6 +1,7 @@
 import React from 'react';
-import logoImg from '../assets/logo.png';
 import SvgEmoji from './SvgEmoji';
+
+const LOGO_URL = `${import.meta.env.BASE_URL}logo.webp`;
 
 export default function LoadPage({ onNavigate, onOpenLegal }) {
   return (
@@ -10,8 +11,12 @@ export default function LoadPage({ onNavigate, onOpenLegal }) {
       <section className="gsc-panel p-8 md:p-12 text-center">
         <div className="flex flex-col items-center justify-center mb-6">
           <img 
-            src={logoImg} 
+            src={LOGO_URL} 
             alt="Game Show Center" 
+            width={677}
+            height={369}
+            fetchPriority="high"
+            decoding="async"
             className="max-h-36 md:max-h-44 w-auto object-contain"
           />
         </div>
@@ -29,7 +34,7 @@ export default function LoadPage({ onNavigate, onOpenLegal }) {
           <button
             type="button"
             onClick={() => onNavigate('settings')}
-            className="gsc-btn-primary w-full sm:w-auto text-base py-4 px-8 shadow-lg shadow-indigo-950/50"
+            className="gsc-btn-primary w-full sm:w-auto text-base py-4 px-8"
           >
             <SvgEmoji name="lightning" size={18} />
             <span>Launch Match Settings Panel</span>

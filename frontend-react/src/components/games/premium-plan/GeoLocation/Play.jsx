@@ -197,16 +197,16 @@ export default function GeoLocationPlay({ profiles = [], setupData = {}, onSelec
   const currentImageSrc = currentLocation?.images?.[currentImageIndex] || '';
 
   return (
-    <div className="w-full flex flex-col items-center justify-center text-center animate-fadeIn select-none">
+    <div className="w-full flex flex-col items-center justify-center text-center animate-fadeIn select-none text-gsc-text-primary">
       
       {/* HEADER STATUS / BADGES */}
       <div className="mb-4 flex flex-wrap items-center justify-center gap-2">
-        <span className="text-xs font-black text-amber-400 uppercase tracking-widest bg-amber-500/10 px-3.5 py-1 rounded-full border border-amber-500/20 shadow-sm flex items-center gap-1.5">
+        <span className="text-xs font-black text-gsc-gold-text uppercase tracking-widest bg-gsc-gold-soft px-3.5 py-1 rounded-full border border-amber-600/35 shadow-sm flex items-center gap-1.5">
           <span className="inline-flex items-center gap-1.5"><SvgEmoji name="globe" /> GeoLocation Premium</span>
           <span>•</span>
           <span>Round {Math.min(roundNumber, totalMatchRounds)} of {totalMatchRounds}</span>
         </span>
-        <span className="text-[11px] font-bold text-slate-400 bg-slate-800/60 px-3 py-1 rounded-full border border-slate-700/60">
+        <span className="text-[11px] font-bold text-gsc-text-secondary bg-gsc-elevated px-3 py-1 rounded-full border border-gsc-border-subtle">
           Unseen Locations Pool: {workingPool.length}
         </span>
       </div>
@@ -215,17 +215,17 @@ export default function GeoLocationPlay({ profiles = [], setupData = {}, onSelec
       {/* 1. MATCH FINISHED SCREEN (When all rounds are completed)                  */}
       {/* ========================================================================= */}
       {isMatchFinished ? (
-        <div className="w-full max-w-[680px] h-[380px] bg-[#121624] border-2 border-amber-500/50 rounded-3xl p-8 flex flex-col items-center justify-center gap-4 shadow-2xl animate-fadeIn text-center">
-          <div className="w-16 h-16 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-4xl shadow-inner animate-bounce">
+        <div className="w-full max-w-[680px] h-[380px] gsc-panel border-2 border-amber-500 p-8 flex flex-col items-center justify-center gap-4 animate-fadeIn text-center">
+          <div className="w-16 h-16 rounded-2xl bg-gsc-gold-soft border border-amber-600/35 flex items-center justify-center text-4xl shadow-inner animate-bounce">
             <SvgEmoji name="trophy" size={40} />
           </div>
-          <h3 className="text-2xl font-black text-amber-300 uppercase tracking-wider">
+          <h3 className="text-2xl font-black text-gsc-gold-text uppercase tracking-wider">
             ALL GEOLOCATION ROUNDS COMPLETED!
           </h3>
-          <p className="text-xs font-bold text-slate-300 max-w-md leading-relaxed">
+          <p className="text-xs font-bold text-gsc-text-secondary max-w-md leading-relaxed">
             All {totalMatchRounds} scheduled rounds have concluded ({numPlayers} competitor(s) × {roundsPerPlayer} round/player). Adjust final scores above or proceed to the next game!
           </p>
-          <div className="flex items-center gap-2 text-[11px] font-bold text-slate-400 mt-2 bg-slate-900/80 px-4 py-2 rounded-xl border border-slate-800">
+          <div className="flex items-center gap-2 text-[11px] font-bold text-gsc-text-secondary mt-2 bg-gsc-elevated px-4 py-2 rounded-xl border border-gsc-border-subtle">
             <span className="inline-flex items-center gap-1.5"><SvgEmoji name="flag" /> Ready for Winner Announcement or Next Minigame</span>
           </div>
         </div>
@@ -233,28 +233,27 @@ export default function GeoLocationPlay({ profiles = [], setupData = {}, onSelec
         /* ========================================================================= */
         /* 2. RULE 1: WAITING SCREEN (Hidden before starting round, exact same size)  */
         /* ========================================================================= */
-        <div className="w-full max-w-[680px] h-[380px] bg-[#121624] border-2 border-indigo-500/30 rounded-3xl p-8 flex flex-col items-center justify-center gap-5 shadow-2xl animate-fadeIn text-center relative overflow-hidden group">
-          <div className="absolute inset-0 bg-gradient-to-b from-indigo-500/10 via-transparent to-purple-500/10 pointer-events-none" />
-          
-          <div className="w-20 h-20 rounded-3xl bg-indigo-500/10 border border-indigo-500/30 flex items-center justify-center text-4xl shadow-inner group-hover:scale-105 transition-transform duration-300">
+        <div className="w-full max-w-[680px] h-[380px] gsc-panel border-2 border-gsc-border-strong p-8 flex flex-col items-center justify-center gap-5 animate-fadeIn text-center relative overflow-hidden group">
+          <div className="w-20 h-20 rounded-3xl bg-gsc-accent-soft border border-indigo-500/35 flex items-center justify-center text-4xl shadow-inner group-hover:scale-105 transition-transform duration-300">
             <SvgEmoji name="compass" size={40} />
           </div>
 
           <div className="space-y-1.5 z-10">
-            <span className="text-[10px] font-black text-indigo-400 uppercase tracking-widest block">
+            <span className="text-[10px] font-black text-gsc-accent-text uppercase tracking-widest block">
               Round {roundNumber} of {totalMatchRounds}
             </span>
-            <h3 className="text-xl md:text-2xl font-black text-white uppercase tracking-tight">
+            <h3 className="text-xl md:text-2xl font-black text-gsc-text-primary uppercase tracking-tight">
               Ready to Explore the Mystery Location?
             </h3>
-            <p className="text-xs font-medium text-slate-400 max-w-sm mx-auto leading-relaxed">
+            <p className="text-xs font-medium text-gsc-text-secondary max-w-sm mx-auto leading-relaxed">
               Decide which competitor will play this round. When ready, press start to reveal the first clue image.
             </p>
           </div>
 
           <button
+            type="button"
             onClick={handleStartRound}
-            className="z-10 px-8 py-3.5 rounded-2xl font-black text-xs uppercase tracking-wider bg-gradient-to-r from-amber-400 to-yellow-300 hover:from-amber-300 hover:to-yellow-200 text-slate-950 shadow-xl shadow-amber-500/20 active:scale-95 transition-all cursor-pointer flex items-center gap-2 font-mono"
+            className="gsc-btn-gold z-10 px-8 py-3.5 text-xs uppercase tracking-wider font-mono"
           >
             <span className="inline-flex items-center gap-1.5"><SvgEmoji name="rocket" /> Start Round</span>
           </button>
@@ -266,13 +265,13 @@ export default function GeoLocationPlay({ profiles = [], setupData = {}, onSelec
         <div className="w-full flex flex-col items-center gap-4">
           
           {/* IMAGE CONTAINER (SPECIFIC FIXED SIZE: 680px x 380px) */}
-          <div className="w-full max-w-[680px] h-[380px] rounded-3xl overflow-hidden relative border-2 border-indigo-500/40 bg-[#090c15] shadow-2xl flex items-center justify-center group">
+          <div className="w-full max-w-[680px] h-[380px] rounded-3xl overflow-hidden relative border-2 border-gsc-border-strong bg-gsc-stage-3d shadow-xl flex items-center justify-center group">
             
             {/* SKELETON / LOADING INDICATOR */}
             {!imageLoaded && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#0d111e] z-10">
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-gsc-stage-3d z-10">
                 <div className="w-8 h-8 border-3 border-indigo-500/30 border-t-indigo-400 rounded-full animate-spin" />
-                <span className="text-[10px] font-bold text-slate-400 tracking-wider uppercase">Loading Location Clue...</span>
+                <span className="text-[10px] font-bold text-slate-300 tracking-wider uppercase">Loading Location Clue...</span>
               </div>
             )}
 
@@ -300,20 +299,20 @@ export default function GeoLocationPlay({ profiles = [], setupData = {}, onSelec
           </div>
 
           {/* ANSWER DISPLAY BOX (HIDDEN / REVEALED) */}
-          <div className="w-full max-w-[680px] bg-[#121624] border border-slate-800 p-4 rounded-2xl flex flex-col items-center justify-center gap-2 shadow-lg transition-all">
-            <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
+          <div className="w-full max-w-[680px] gsc-card p-4 flex flex-col items-center justify-center gap-2 transition-all">
+            <span className="text-[10px] font-black text-gsc-text-secondary uppercase tracking-widest">
               Location Mystery Answer
             </span>
 
             {isAnswerRevealed ? (
-              <div className="w-full text-center py-2.5 px-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 animate-fadeIn">
-                <span className="text-lg md:text-xl font-black text-emerald-300 tracking-wide flex items-center justify-center gap-2">
+              <div className="w-full text-center py-2.5 px-4 rounded-xl bg-gsc-success-soft border border-emerald-600/40 animate-fadeIn">
+                <span className="text-lg md:text-xl font-black text-gsc-success-text tracking-wide flex items-center justify-center gap-2">
                   <SvgEmoji name="monument" />
                   <span>{currentLocation?.location_name || 'Secret Location'}</span>
                 </span>
               </div>
             ) : (
-              <div className="w-full text-center py-2.5 px-4 rounded-xl bg-slate-900 border border-slate-800 text-slate-500 text-sm font-bold flex items-center justify-center gap-2 select-none">
+              <div className="w-full text-center py-2.5 px-4 rounded-xl bg-gsc-inset border border-gsc-border-subtle text-gsc-text-muted text-sm font-bold flex items-center justify-center gap-2 select-none">
                 <span className="inline-flex items-center gap-1.5"><SvgEmoji name="lock" /> Answer Hidden</span>
               </div>
             )}
@@ -324,12 +323,11 @@ export default function GeoLocationPlay({ profiles = [], setupData = {}, onSelec
             
             {/* BUTTON RULE 3 & 4: NEXT IMAGE / LAST IMAGE */}
             <button
+              type="button"
               onClick={handleNextImage}
               disabled={isLastImage}
-              className={`py-3.5 px-6 rounded-2xl font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-md active:scale-95 cursor-pointer ${
-                isLastImage
-                  ? 'bg-slate-800 text-slate-500 border border-slate-700/50 opacity-60 cursor-not-allowed'
-                  : 'bg-gradient-to-r from-indigo-600 to-indigo-500 hover:from-indigo-500 hover:to-indigo-400 text-white border border-indigo-400/40 shadow-indigo-500/20'
+              className={`py-3.5 px-6 text-xs uppercase tracking-wider ${
+                isLastImage ? 'gsc-btn-secondary opacity-60 cursor-not-allowed' : 'gsc-btn-primary'
               }`}
             >
               {isLastImage ? (
@@ -348,15 +346,17 @@ export default function GeoLocationPlay({ profiles = [], setupData = {}, onSelec
             {/* BUTTON RULE 2: REVEAL ANSWER -> NEXT ROUND */}
             {!isAnswerRevealed ? (
               <button
+                type="button"
                 onClick={handleRevealAnswer}
-                className="py-3.5 px-6 rounded-2xl font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 bg-gradient-to-r from-amber-400 to-yellow-300 hover:from-amber-300 hover:to-yellow-200 text-slate-950 border border-yellow-200 shadow-md shadow-amber-500/20 active:scale-95 transition-all cursor-pointer"
+                className="gsc-btn-gold py-3.5 px-6 text-xs uppercase tracking-wider"
               >
                 <span className="inline-flex items-center gap-1.5"><SvgEmoji name="eye" /> Reveal Answer</span>
               </button>
             ) : (
               <button
+                type="button"
                 onClick={handleNextRound}
-                className="py-3.5 px-6 rounded-2xl font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white border border-emerald-300/40 shadow-md shadow-emerald-500/20 active:scale-95 transition-all cursor-pointer animate-pulse"
+                className="gsc-btn-success py-3.5 px-6 text-xs uppercase tracking-wider animate-pulse"
               >
                 <span className="inline-flex items-center gap-1.5">{roundNumber >= totalMatchRounds ? <><SvgEmoji name="flag" /> Finish Match</> : <>Next Round <SvgEmoji name="arrow-right" /></>}</span>
               </button>

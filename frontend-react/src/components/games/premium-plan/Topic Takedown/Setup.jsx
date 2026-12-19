@@ -101,30 +101,30 @@ export default function TopicTakedownSetup({ value, onChange }) {
     : normalizeCategories(numCategories, questionsPerCategory, rawCategories);
 
   return (
-    <div className="bg-[#1b2238] p-6 rounded-2xl border border-slate-800 animate-fadeIn">
+    <div className="bg-gsc-surface p-6 rounded-2xl border border-gsc-border-subtle text-gsc-text-primary animate-fadeIn">
       {/* Title & Badge */}
       <div className="flex items-center justify-between flex-wrap gap-2 mb-3">
-        <h3 className="text-lg font-black text-amber-400 flex items-center gap-2">
+        <h3 className="text-lg font-black text-gsc-gold-text flex items-center gap-2">
           <span className="inline-flex items-center gap-1.5"><SvgEmoji name="target" /> Topic Takedown</span>
-          <span className="text-[10px] bg-amber-500/20 text-amber-400 border border-amber-500/30 px-2 py-0.5 rounded-full uppercase font-bold tracking-wider">
+          <span className="text-[10px] bg-gsc-gold-soft text-gsc-gold-text border border-amber-600/30 px-2 py-0.5 rounded-full uppercase font-bold tracking-wider">
             Online Mode (Text-Only)
           </span>
         </h3>
-        <span className="text-xs font-mono text-slate-400 bg-[#121624] px-3 py-1 rounded-lg border border-slate-800">
-          Rectangular Board: <strong className="text-purple-300">{numCategories} Cols</strong> × <strong className="text-indigo-300">{questionsPerCategory} Rows</strong> ({numCategories * questionsPerCategory} questions)
+        <span className="text-xs font-mono text-gsc-text-secondary bg-gsc-elevated px-3 py-1 rounded-lg border border-gsc-border-subtle">
+          Rectangular Board: <strong className="text-purple-800 dark:text-purple-300">{numCategories} Cols</strong> × <strong className="text-gsc-accent-text">{questionsPerCategory} Rows</strong> ({numCategories * questionsPerCategory} questions)
         </span>
       </div>
 
-      <p className="text-xs text-slate-400 mb-6 leading-relaxed">
+      <p className="text-xs text-gsc-text-secondary mb-6 leading-relaxed">
         Configure the category and question board. In online mode, up to a maximum of <strong>3 categories</strong> and <strong>4 questions per category</strong> are supported (text-only format).
       </p>
 
       {/* Grid Configuration Controls */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6 bg-[#121624] p-4 rounded-xl border border-slate-800/80">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6 gsc-inset p-4">
         <div>
-          <label className="block text-[11px] font-black text-indigo-300 uppercase tracking-wider mb-2 flex items-center justify-between">
+          <label className="text-[11px] font-black text-gsc-accent-text uppercase tracking-wider mb-2 flex items-center justify-between">
             <span># Categories (Columns)</span>
-            <span className="text-[10px] text-amber-400 font-normal">Max 3</span>
+            <span className="text-[10px] text-gsc-gold-text font-bold">Max 3</span>
           </label>
           <div className="flex items-center gap-2">
             {[1, 2, 3].map((num) => (
@@ -132,10 +132,11 @@ export default function TopicTakedownSetup({ value, onChange }) {
                 key={num}
                 type="button"
                 onClick={() => handleNumCategoriesChange(num)}
-                className={`flex-1 py-2.5 rounded-xl font-black text-xs transition-all ${
+                aria-pressed={numCategories === num}
+                className={`flex-1 py-2.5 text-xs font-black ${
                   numCategories === num
-                    ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-lg ring-2 ring-purple-400/50'
-                    : 'bg-[#1b2238] hover:bg-[#232c48] text-slate-400 border border-slate-800'
+                    ? 'gsc-btn-primary'
+                    : 'gsc-btn-secondary'
                 }`}
               >
                 {num} {num === 1 ? 'Category' : 'Categories'}
@@ -145,9 +146,9 @@ export default function TopicTakedownSetup({ value, onChange }) {
         </div>
 
         <div>
-          <label className="block text-[11px] font-black text-indigo-300 uppercase tracking-wider mb-2 flex items-center justify-between">
+          <label className="text-[11px] font-black text-gsc-accent-text uppercase tracking-wider mb-2 flex items-center justify-between">
             <span># Questions per Category (Rows)</span>
-            <span className="text-[10px] text-amber-400 font-normal">Max 4</span>
+            <span className="text-[10px] text-gsc-gold-text font-bold">Max 4</span>
           </label>
           <div className="flex items-center gap-2">
             {[1, 2, 3, 4].map((num) => (
@@ -155,10 +156,11 @@ export default function TopicTakedownSetup({ value, onChange }) {
                 key={num}
                 type="button"
                 onClick={() => handleQuestionsPerCategoryChange(num)}
-                className={`flex-1 py-2.5 rounded-xl font-black text-xs transition-all ${
+                aria-pressed={questionsPerCategory === num}
+                className={`flex-1 py-2.5 text-xs font-black ${
                   questionsPerCategory === num
-                    ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 shadow-lg ring-2 ring-amber-400/50'
-                    : 'bg-[#1b2238] hover:bg-[#232c48] text-slate-400 border border-slate-800'
+                    ? 'gsc-btn-gold'
+                    : 'gsc-btn-secondary'
                 }`}
               >
                 {num} {num === 1 ? 'Question' : 'Questions'}
@@ -170,9 +172,9 @@ export default function TopicTakedownSetup({ value, onChange }) {
 
       {/* Rectangular Categories and Questions Editor */}
       <div className="space-y-6">
-        <h4 className="text-xs font-black text-indigo-300 uppercase tracking-wider flex items-center justify-between">
+        <h4 className="text-xs font-black text-gsc-accent-text uppercase tracking-wider flex items-center justify-between">
           <span>Board Categories & Questions</span>
-          <span className="text-[11px] text-slate-500 font-normal">All rows must be filled</span>
+          <span className="text-[11px] text-gsc-text-muted font-normal">All rows must be filled</span>
         </h4>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -181,15 +183,15 @@ export default function TopicTakedownSetup({ value, onChange }) {
             return (
               <div
                 key={catIdx}
-                className="bg-[#121624] border border-slate-800 rounded-xl p-4 flex flex-col gap-4 shadow-md"
+                className="gsc-inset p-4 flex flex-col gap-4"
               >
                 {/* Category Header */}
-                <div className="border-b border-slate-800 pb-3">
+                <div className="border-b border-gsc-border-subtle pb-3">
                   <div className="flex items-center justify-between mb-1.5">
-                    <span className="text-[10px] font-black uppercase text-purple-400 tracking-wider">
+                    <span className="text-[10px] font-black uppercase text-purple-800 dark:text-purple-300 tracking-wider">
                       Column #{catIdx + 1}
                     </span>
-                    <span className="text-[10px] font-mono text-slate-500">
+                    <span className="text-[10px] font-mono text-gsc-text-muted">
                       {questionsPerCategory} questions
                     </span>
                   </div>
@@ -198,7 +200,7 @@ export default function TopicTakedownSetup({ value, onChange }) {
                     value={cat.category_name || cat.categoryName || ''}
                     placeholder={`Category Name #${catIdx + 1}`}
                     onChange={(e) => handleCategoryNameChange(catIdx, e.target.value)}
-                    className="w-full bg-[#1b2238] border border-slate-700/80 rounded-lg px-3 py-1.5 text-xs font-bold text-slate-100 focus:outline-none focus:border-purple-500 placeholder:text-slate-600"
+                    className="gsc-input py-1.5 px-3 text-xs font-bold"
                   />
                 </div>
 
@@ -211,23 +213,23 @@ export default function TopicTakedownSetup({ value, onChange }) {
                     return (
                       <div
                         key={qIdx}
-                        className={`p-3 rounded-lg border text-xs space-y-2 transition-colors ${
+                        className={`p-3 rounded-xl border text-xs space-y-2 transition-colors ${
                           isFilled
-                            ? 'bg-[#181f34] border-slate-800'
-                            : 'bg-[#181f34]/50 border-amber-500/30'
+                            ? 'bg-gsc-surface border-gsc-border-subtle'
+                            : 'bg-gsc-surface border-amber-600/50'
                         }`}
                       >
-                        <div className="flex items-center justify-between text-[10px] font-bold text-slate-400 uppercase">
-                          <span className="text-amber-400">Question #{qIdx + 1}</span>
+                        <div className="flex items-center justify-between text-[10px] font-bold text-gsc-text-secondary uppercase">
+                          <span className="text-gsc-gold-text">Question #{qIdx + 1}</span>
                           {!isFilled && (
-                            <span className="text-amber-400/80 text-[9px] lowercase font-normal">
+                            <span className="text-gsc-gold-text bg-gsc-gold-soft px-1.5 py-0.5 rounded text-[9px] lowercase font-bold">
                               required
                             </span>
                           )}
                         </div>
 
                         <div>
-                          <label className="block text-[9px] font-bold text-slate-500 uppercase mb-0.5">
+                          <label className="block text-[9px] font-bold text-gsc-text-muted uppercase mb-0.5">
                             Question (Text)
                           </label>
                           <input
@@ -235,12 +237,12 @@ export default function TopicTakedownSetup({ value, onChange }) {
                             placeholder="Question text..."
                             value={qObj.question || ''}
                             onChange={(e) => handleQuestionChange(catIdx, qIdx, 'question', e.target.value)}
-                            className="w-full bg-[#0f121d] border border-slate-800 rounded px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500 font-medium placeholder:text-slate-700"
+                            className="gsc-input py-1.5 px-2.5 text-xs font-medium"
                           />
                         </div>
 
                         <div>
-                          <label className="block text-[9px] font-bold text-slate-500 uppercase mb-0.5">
+                          <label className="block text-[9px] font-bold text-gsc-text-muted uppercase mb-0.5">
                             Correct Answer (Text)
                           </label>
                           <input
@@ -248,7 +250,7 @@ export default function TopicTakedownSetup({ value, onChange }) {
                             placeholder="Answer..."
                             value={qObj.answer || ''}
                             onChange={(e) => handleQuestionChange(catIdx, qIdx, 'answer', e.target.value)}
-                            className="w-full bg-[#0f121d] border border-slate-800 rounded px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500 font-medium placeholder:text-slate-700"
+                            className="gsc-input py-1.5 px-2.5 text-xs font-medium focus:border-emerald-500"
                           />
                         </div>
                       </div>

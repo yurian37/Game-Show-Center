@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import Modal from '../Modal';
 import SvgEmoji from '../SvgEmoji';
 import flipMp3 from '../../assets/roulette/flip.mp3';
 import winMp3 from '../../assets/roulette/win.mp3';
@@ -22,8 +23,8 @@ function DieVisual({ value, faces, isRolling }) {
     <div
       className={`relative w-32 h-32 md:w-36 md:h-36 rounded-3xl flex items-center justify-center border-2 transition-all duration-150 select-none ${
         isRolling
-          ? 'bg-indigo-600/25 border-indigo-400 scale-95 rotate-6 shadow-[0_0_32px_rgba(99,102,241,0.45)]'
-          : 'bg-gsc-elevated border-amber-400/60 shadow-[0_14px_34px_rgba(0,0,0,0.45)]'
+          ? 'bg-gsc-accent-soft border-gsc-accent scale-95 rotate-6 shadow-[0_0_32px_rgba(79,70,229,0.35)]'
+          : 'bg-gsc-interactive border-gsc-gold shadow-lg'
       }`}
     >
       <span className="absolute top-2 left-2.5 text-[10px] font-mono font-bold uppercase tracking-wider text-gsc-text-muted">
@@ -38,7 +39,7 @@ function DieVisual({ value, faces, isRolling }) {
               cx={cx}
               cy={cy}
               r="9.5"
-              fill={isRolling ? '#a5b4fc' : '#fbbf24'}
+              fill={isRolling ? 'var(--gsc-accent-text)' : 'var(--gsc-gold-text)'}
             />
           ))}
         </svg>
@@ -46,7 +47,7 @@ function DieVisual({ value, faces, isRolling }) {
         <span
           className={`font-mono font-black gsc-tabular tracking-tight ${
             value >= 100 ? 'text-4xl' : 'text-5xl md:text-6xl'
-          } ${isRolling ? 'text-indigo-300' : 'text-gsc-gold-text'}`}
+          } ${isRolling ? 'text-gsc-accent-text' : 'text-gsc-gold-text'}`}
         >
           {value}
         </span>
@@ -138,18 +139,19 @@ export default function ArenaDiceModal({ isOpen, onClose }) {
   const totalSum = values.reduce((acc, n) => acc + n, 0);
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="chance-dice-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-fadeIn"
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      canClose={!isRolling}
+      ariaLabelledBy="chance-dice-title"
+      panelClassName="relative w-full max-w-xl gsc-panel border-indigo-500/35 p-6 md:p-8 flex flex-col items-center max-h-[90vh] overflow-y-auto"
     >
-      <div className="relative w-full max-w-xl gsc-panel border-indigo-500/35 p-6 md:p-8 flex flex-col items-center max-h-[90vh] overflow-y-auto">
         <button
           type="button"
           onClick={onClose}
           disabled={isRolling}
-          className="gsc-btn-secondary absolute top-4 right-4 py-1.5 px-3 text-xs"
+          aria-label="Close Dice modal"
+          className="gsc-btn-secondary absolute top-4 right-4 py-2 px-3.5 text-xs"
         >
           <SvgEmoji name="close" size={14} /> Close
         </button>
@@ -180,11 +182,12 @@ export default function ArenaDiceModal({ isOpen, onClose }) {
                   key={count}
                   type="button"
                   disabled={isRolling}
+                  aria-pressed={diceCount === count}
                   onClick={() => handleDiceCountChange(count)}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold font-mono cursor-pointer border transition-all ${
+                  className={`min-h-[44px] px-3 py-2 rounded-lg text-xs font-bold font-mono cursor-pointer transition-all ${
                     diceCount === count
-                      ? 'bg-gsc-accent text-white border-indigo-400'
-                      : 'bg-gsc-surface text-gsc-text-secondary border-gsc-border-subtle hover:border-gsc-border-strong'
+                      ? 'bg-gsc-accent text-white border-2 border-indigo-400'
+                      : 'gsc-interactive-card text-gsc-text-primary'
                   }`}
                 >
                   {count} {count === 1 ? 'Die' : 'Dice'}
@@ -199,11 +202,12 @@ export default function ArenaDiceModal({ isOpen, onClose }) {
                 key={preset}
                 type="button"
                 disabled={isRolling}
+                aria-pressed={faces === preset}
                 onClick={() => handleSelectFaces(preset)}
-                className={`px-2.5 py-1.5 rounded-lg text-xs font-extrabold font-mono gsc-tabular cursor-pointer border transition-all ${
+                className={`gsc-touch-target px-3 py-2 rounded-lg text-xs font-extrabold font-mono gsc-tabular cursor-pointer transition-all ${
                   faces === preset
-                    ? 'bg-amber-500/20 text-gsc-gold-text border-amber-400/60'
-                    : 'bg-gsc-surface text-gsc-text-secondary border-gsc-border-subtle hover:border-gsc-border-strong'
+                    ? 'bg-gsc-gold-soft text-gsc-gold-text border-2 border-gsc-gold'
+                    : 'gsc-interactive-card text-gsc-text-primary'
                 }`}
               >
                 D{preset}
@@ -231,7 +235,7 @@ export default function ArenaDiceModal({ isOpen, onClose }) {
                   }
                 }}
                 onBlur={() => handleSelectFaces(customFacesInput)}
-                className="w-16 bg-gsc-surface border border-gsc-border-strong rounded-lg px-2 py-1 text-xs font-mono font-bold text-gsc-text-primary text-center focus:outline-none focus:border-indigo-400"
+                className="gsc-input !w-20 px-2 py-2 text-xs font-mono font-bold text-center"
               />
             </div>
           </div>
@@ -310,7 +314,6 @@ export default function ArenaDiceModal({ isOpen, onClose }) {
             ))}
           </div>
         )}
-      </div>
-    </div>
+    </Modal>
   );
 }

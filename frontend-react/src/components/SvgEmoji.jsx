@@ -115,44 +115,67 @@ const emojiToNameMap = {
   '🇧🇷': 'flag-br'
 };
 
-// Import all SVGs as raw or URL via Vite glob import
-const svgModules = import.meta.glob('../assets/emojis/*.svg', { eager: true, query: '?raw', import: 'default' });
+const SPRITE_URL = `${import.meta.env.BASE_URL}emoji-sprite.svg`;
 
-// Cache parsed SVG elements
-const svgCache = {};
+const AVAILABLE_ICONS = new Set([
+  'arrow-down', 'arrow-right', 'back', 'book', 'bricks', 'bulb', 'camera-flash', 'camera',
+  'caret-down', 'chart', 'check-circle', 'check', 'circle-dot', 'circle-filled', 'circle-outline',
+  'citrus', 'clipboard', 'close', 'compass', 'construction', 'credit-card', 'crown', 'desktop',
+  'dice', 'document', 'eye-off', 'eye', 'fire', 'flag-br', 'flag-es', 'flag-fr', 'flag-us', 'flag',
+  'flask', 'fog', 'folder-open', 'folder', 'gamepad', 'gear', 'globe', 'handshake', 'heart', 'help',
+  'home', 'hourglass', 'ice', 'image', 'inbox', 'info', 'key', 'letters-abc', 'letters-case',
+  'lightbulb', 'lightning', 'link', 'lock', 'masks', 'medal-bronze', 'medal-gold', 'medal-silver',
+  'megaphone', 'monitor', 'monkey-hide', 'monument', 'music', 'musical-notes', 'palette', 'party',
+  'pause', 'play', 'plus', 'previous', 'prohibited', 'puzzle', 'question', 'refresh', 'rocket',
+  'sad', 'save', 'scroll', 'search-plus', 'search', 'settings', 'skull', 'slot-machine', 'sparkles',
+  'speaker-mute', 'speaker', 'star', 'stop', 'stopwatch', 'swords', 'target', 'timer', 'trash',
+  'trophy', 'user', 'users', 'volume', 'vortex', 'warning', 'wave'
+]);
 
 export function resolveIconName(nameOrEmoji) {
   if (!nameOrEmoji) return 'gear';
   return emojiToNameMap[nameOrEmoji] || nameOrEmoji;
 }
 
-export default function SvgEmoji({ name, emoji, size, className = '', style = {}, ...props }) {
+export default function SvgEmoji({ name, emoji, size, decorative, className = '', style = {}, ...props }) {
   const iconName = resolveIconName(emoji || name);
-  const path = `../assets/emojis/${iconName}.svg`;
-  const rawSvg = svgModules[path];
+  const sizeValue = size ? (typeof size === 'number' ? `${size}px` : size) : '1em';
+  const sizeStyle = { width: sizeValue, height: sizeValue };
+  const hasAccessibleLabel = Boolean(props['aria-label'] || props['aria-labelledby']);
+  const isDecorative = decorative !== undefined ? decorative : !hasAccessibleLabel;
+  const a11yProps = isDecorative
+    ? { 'aria-hidden': 'true' }
+    : { role: props.role || 'img' };
 
-  const sizeStyle = size ? { width: typeof size === 'number' ? `${size}px` : size, height: typeof size === 'number' ? `${size}px` : size } : {};
-
-  if (!rawSvg) {
-    return <span className={`inline-block ${className}`} style={{ ...sizeStyle, ...style }} {...props}>{emoji || name}</span>;
+  if (!AVAILABLE_ICONS.has(iconName)) {
+    return (
+      <span
+        {...a11yProps}
+        className={`inline-block ${className}`}
+        style={{ ...sizeStyle, ...style }}
+        {...props}
+      >
+        {emoji || name}
+      </span>
+    );
   }
 
   return (
-    <span
-      className={`inline-flex items-center justify-center align-middle shrink-0 select-none ${className}`}
+    <svg
+      viewBox="0 0 24 24"
+      focusable="false"
+      {...a11yProps}
+      className={`inline-block align-middle shrink-0 select-none ${className}`}
       style={{
-        display: 'inline-flex',
         verticalAlign: '-0.125em',
-        width: '1em',
-        height: '1em',
         color: 'inherit',
-        fill: 'currentColor',
         ...sizeStyle,
         ...style
       }}
-      dangerouslySetInnerHTML={{ __html: rawSvg }}
       {...props}
-    />
+    >
+      <use href={`${SPRITE_URL}#gsc-${iconName}`} />
+    </svg>
   );
 }
 

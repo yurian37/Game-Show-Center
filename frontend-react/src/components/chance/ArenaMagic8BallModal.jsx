@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import Modal from '../Modal';
 import SvgEmoji from '../SvgEmoji';
 import flipMp3 from '../../assets/roulette/flip.mp3';
 import winMp3 from '../../assets/roulette/win.mp3';
@@ -138,25 +139,26 @@ export default function ArenaMagic8BallModal({ isOpen, onClose }) {
   if (!isOpen) return null;
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="chance-8ball-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-fadeIn"
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      canClose={!isShaking}
+      ariaLabelledBy="chance-8ball-title"
+      panelClassName="relative w-full max-w-xl gsc-panel border-purple-500/40 p-6 md:p-8 flex flex-col items-center max-h-[90vh] overflow-y-auto"
     >
-      <div className="relative w-full max-w-xl gsc-panel border-purple-500/40 p-6 md:p-8 flex flex-col items-center max-h-[90vh] overflow-y-auto">
         <button
           type="button"
           onClick={onClose}
           disabled={isShaking}
-          className="gsc-btn-secondary absolute top-4 right-4 py-1.5 px-3 text-xs"
+          aria-label="Close Magic 8-Ball modal"
+          className="gsc-btn-secondary absolute top-4 right-4 py-2 px-3.5 text-xs"
         >
           <SvgEmoji name="close" size={14} /> Close
         </button>
 
         {/* HEADER */}
         <div className="text-center mb-4">
-          <div className="inline-flex items-center gap-2 bg-purple-500/15 border border-purple-500/35 px-3 py-1 rounded-lg text-purple-300 text-xs font-bold uppercase tracking-wider mb-2">
+          <div className="inline-flex items-center gap-2 bg-purple-500/15 border border-purple-500/35 px-3 py-1 rounded-lg text-purple-800 dark:text-purple-300 text-xs font-bold uppercase tracking-wider mb-2">
             <SvgEmoji name="target" size={14} />
             <span>Chance · Magic 8-Ball</span>
           </div>
@@ -171,13 +173,13 @@ export default function ArenaMagic8BallModal({ isOpen, onClose }) {
         {/* STAGE / MANAGE MODE SWITCH */}
         <div className="w-full flex items-center justify-between gsc-inset px-3.5 py-2 mb-4">
           <span className="text-xs font-mono font-bold gsc-tabular text-gsc-text-secondary">
-            Active Challenges: <strong className="text-purple-300">{options.length}</strong>
+            Active Challenges: <strong className="text-purple-800 dark:text-purple-300">{options.length}</strong>
           </span>
           <button
             type="button"
             disabled={isShaking}
             onClick={() => setIsManageOpen((v) => !v)}
-            className="text-xs font-bold text-gsc-gold-text hover:underline cursor-pointer inline-flex items-center gap-1"
+            className="gsc-btn-secondary py-1.5 px-3 text-xs text-gsc-gold-text"
           >
             <SvgEmoji name="gear" size={13} />
             {isManageOpen ? 'Back to 8-Ball' : 'Manage Challenges'}
@@ -194,7 +196,7 @@ export default function ArenaMagic8BallModal({ isOpen, onClose }) {
                 onChange={(e) => setNewOptionText(e.target.value)}
                 maxLength={80}
                 placeholder="Add a new challenge or twist…"
-                className="flex-1 bg-gsc-inset border border-gsc-border-strong rounded-xl px-3.5 py-2 text-xs font-semibold text-gsc-text-primary placeholder:text-gsc-text-muted focus:outline-none focus:border-purple-400"
+                className="gsc-input flex-1 text-xs font-semibold"
               />
               <button
                 type="submit"
@@ -243,23 +245,27 @@ export default function ArenaMagic8BallModal({ isOpen, onClose }) {
                           onChange={(e) => setEditingText(e.target.value)}
                           onKeyDown={(e) => {
                             if (e.key === 'Enter') handleSaveEdit();
-                            if (e.key === 'Escape') setEditingIndex(null);
+                            if (e.key === 'Escape') {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              setEditingIndex(null);
+                            }
                           }}
                           autoFocus
                           maxLength={80}
-                          className="flex-1 bg-gsc-inset border border-indigo-400 rounded-lg px-2.5 py-1 text-xs font-semibold text-gsc-text-primary focus:outline-none"
+                          className="gsc-input flex-1 text-xs font-semibold"
                         />
                         <button
                           type="button"
                           onClick={handleSaveEdit}
-                          className="px-2.5 py-1 rounded-lg bg-gsc-success text-white text-xs font-bold cursor-pointer"
+                          className="gsc-btn-success px-3 py-1.5 text-xs"
                         >
                           Save
                         </button>
                         <button
                           type="button"
                           onClick={() => setEditingIndex(null)}
-                          className="px-2 py-1 rounded-lg bg-gsc-inset text-gsc-text-secondary text-xs font-bold cursor-pointer"
+                          className="gsc-btn-secondary px-3 py-1.5 text-xs"
                         >
                           Cancel
                         </button>
@@ -274,7 +280,7 @@ export default function ArenaMagic8BallModal({ isOpen, onClose }) {
                           <button
                             type="button"
                             onClick={() => handleStartEdit(idx)}
-                            className="px-2 py-1 rounded-lg bg-gsc-inset hover:bg-indigo-500/20 text-gsc-accent-text text-[11px] font-bold cursor-pointer border border-gsc-border-subtle"
+                            className="gsc-btn-secondary px-3 py-1.5 text-xs text-gsc-accent-text"
                           >
                             Edit
                           </button>
@@ -282,10 +288,11 @@ export default function ArenaMagic8BallModal({ isOpen, onClose }) {
                             type="button"
                             disabled={options.length <= 1}
                             onClick={() => handleDeleteOption(idx)}
-                            className="p-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-600 text-rose-400 hover:text-white disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                            aria-label={`Delete challenge ${idx + 1}`}
+                            className="gsc-touch-target rounded-lg bg-gsc-danger-soft hover:bg-gsc-danger text-gsc-danger-text hover:text-white border border-gsc-danger/40 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer transition-colors flex items-center justify-center"
                             title={options.length <= 1 ? 'At least 1 challenge is required' : 'Delete challenge'}
                           >
-                            <SvgEmoji name="trash" size={12} />
+                            <SvgEmoji name="trash" size={14} />
                           </button>
                         </div>
                       </>
@@ -376,8 +383,8 @@ export default function ArenaMagic8BallModal({ isOpen, onClose }) {
             {/* SELECTED CHALLENGE READOUT FOR PROJECTOR LEGIBILITY */}
             <div className="w-full mt-3 flex flex-col items-center">
               {selectedOption && !isShaking ? (
-                <div className="w-full bg-purple-500/15 border border-purple-400/45 rounded-xl p-3.5 text-center animate-fadeIn mb-4">
-                  <span className="text-xs font-bold uppercase tracking-wider text-purple-300 inline-flex items-center gap-1.5">
+                <div className="w-full bg-purple-500/15 border border-purple-500/45 rounded-xl p-3.5 text-center animate-fadeIn mb-4">
+                  <span className="text-xs font-bold uppercase tracking-wider text-purple-800 dark:text-purple-300 inline-flex items-center gap-1.5">
                     <SvgEmoji name="sparkles" size={14} /> Selected Challenge
                   </span>
                   <h3 className="text-lg md:text-xl font-extrabold text-gsc-text-primary mt-0.5">
@@ -423,7 +430,6 @@ export default function ArenaMagic8BallModal({ isOpen, onClose }) {
             </div>
           </>
         )}
-      </div>
-    </div>
+    </Modal>
   );
 }

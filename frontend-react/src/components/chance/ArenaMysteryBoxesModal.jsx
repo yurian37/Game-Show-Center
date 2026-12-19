@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import Modal from '../Modal';
 import SvgEmoji from '../SvgEmoji';
 import flipMp3 from '../../assets/roulette/flip.mp3';
 import winMp3 from '../../assets/roulette/win.mp3';
@@ -25,8 +26,8 @@ const TYPE_STYLES = {
   },
   twist: {
     label: 'Twist',
-    badge: 'bg-purple-500/20 text-purple-300 border-purple-400/45',
-    card: 'bg-purple-500/15 border-purple-400/60 shadow-[0_0_24px_rgba(168,85,247,0.25)]',
+    badge: 'bg-purple-500/20 text-purple-800 dark:text-purple-300 border-purple-500/45',
+    card: 'bg-purple-500/15 border-purple-500/60 shadow-[0_0_24px_rgba(168,85,247,0.22)]',
     icon: 'lightning'
   },
   trap: {
@@ -182,18 +183,19 @@ export default function ArenaMysteryBoxesModal({ isOpen, onClose }) {
   const allRevealed = boardOrder.length > 0 && openedIds.size >= boardOrder.length;
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="chance-mystery-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-fadeIn"
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      canClose={!isBusy}
+      ariaLabelledBy="chance-mystery-title"
+      panelClassName="relative w-full max-w-2xl gsc-panel border-amber-500/40 p-6 md:p-8 flex flex-col items-center max-h-[90vh] overflow-y-auto"
     >
-      <div className="relative w-full max-w-2xl gsc-panel border-amber-500/40 p-6 md:p-8 flex flex-col items-center max-h-[90vh] overflow-y-auto">
         <button
           type="button"
           onClick={onClose}
           disabled={isBusy}
-          className="gsc-btn-secondary absolute top-4 right-4 py-1.5 px-3 text-xs"
+          aria-label="Close Mystery Boxes modal"
+          className="gsc-btn-secondary absolute top-4 right-4 py-2 px-3.5 text-xs"
         >
           <SvgEmoji name="close" size={14} /> Close
         </button>
@@ -221,11 +223,12 @@ export default function ArenaMysteryBoxesModal({ isOpen, onClose }) {
                 key={count}
                 type="button"
                 disabled={isBusy}
+                aria-pressed={boxCount === count}
                 onClick={() => handleBoxCountChange(count)}
-                className={`px-2.5 py-1 rounded-lg text-xs font-extrabold font-mono gsc-tabular cursor-pointer border transition-all ${
+                className={`gsc-touch-target px-3 py-2 rounded-lg text-xs font-extrabold font-mono gsc-tabular cursor-pointer transition-all ${
                   boxCount === count
-                    ? 'bg-gsc-accent text-white border-indigo-400'
-                    : 'bg-gsc-surface text-gsc-text-secondary border-gsc-border-subtle hover:border-gsc-border-strong'
+                    ? 'bg-gsc-accent text-white border-2 border-indigo-400'
+                    : 'gsc-interactive-card text-gsc-text-primary'
                 }`}
               >
                 {count}
@@ -237,7 +240,7 @@ export default function ArenaMysteryBoxesModal({ isOpen, onClose }) {
             type="button"
             disabled={isBusy}
             onClick={() => setIsManageOpen((v) => !v)}
-            className="text-xs font-bold text-gsc-gold-text hover:underline cursor-pointer inline-flex items-center gap-1"
+            className="min-h-[44px] px-2 text-xs font-bold text-gsc-gold-text hover:underline cursor-pointer inline-flex items-center gap-1"
           >
             <SvgEmoji name="gear" size={13} />
             {isManageOpen ? 'Back to Boxes' : 'Edit Rewards'}
@@ -275,15 +278,16 @@ export default function ArenaMysteryBoxesModal({ isOpen, onClose }) {
                     value={prize.text}
                     onChange={(e) => handlePrizeChange(idx, 'text', e.target.value)}
                     placeholder={`Reward for Box #${idx + 1}…`}
-                    className="flex-1 bg-gsc-inset border border-gsc-border-strong rounded-lg px-3 py-1.5 text-xs font-semibold text-gsc-text-primary focus:outline-none focus:border-amber-400"
+                    className="gsc-input flex-1 text-xs font-semibold"
                   />
                   <div className="flex items-center gap-1 shrink-0">
                     {Object.entries(TYPE_STYLES).map(([typeKey, meta]) => (
                       <button
                         key={typeKey}
                         type="button"
+                        aria-pressed={prize.type === typeKey}
                         onClick={() => handlePrizeChange(idx, 'type', typeKey)}
-                        className={`px-2 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider border cursor-pointer transition-all ${
+                        className={`min-h-[44px] px-2.5 py-1.5 rounded-md text-[11px] font-bold uppercase tracking-wider border cursor-pointer transition-all ${
                           prize.type === typeKey
                             ? meta.badge
                             : 'bg-gsc-inset text-gsc-text-muted border-gsc-border-subtle opacity-60 hover:opacity-100'
@@ -345,10 +349,10 @@ export default function ArenaMysteryBoxesModal({ isOpen, onClose }) {
                       isShuffling ? 'opacity-50 scale-95' : ''
                     } ${
                       isOpening
-                        ? 'gsc-motion-wiggle bg-amber-500/20 border-amber-400 shadow-[0_0_28px_rgba(245,158,11,0.45)] cursor-wait'
+                        ? 'gsc-motion-wiggle bg-amber-500/20 border-amber-500 shadow-[0_0_28px_rgba(245,158,11,0.45)] cursor-wait'
                         : isOpened
                           ? `${styleMeta.card} cursor-default animate-fadeIn`
-                          : 'bg-gsc-elevated border-gsc-border-strong hover:border-amber-400/75 hover:-translate-y-1 hover:shadow-[0_14px_30px_rgba(0,0,0,0.45)] cursor-pointer active:scale-[0.98]'
+                          : 'gsc-interactive-card hover:border-gsc-gold hover:-translate-y-1 cursor-pointer active:scale-[0.98]'
                     }`}
                   >
                     {isOpened ? (
@@ -432,7 +436,6 @@ export default function ArenaMysteryBoxesModal({ isOpen, onClose }) {
             </div>
           </>
         )}
-      </div>
-    </div>
+    </Modal>
   );
 }

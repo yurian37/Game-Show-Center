@@ -1,15 +1,30 @@
-import React, { useState, useEffect, useRef } from 'react';
-import logoImg from './assets/logo.png';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import LoadPage from './components/LoadPage';
-import Settings from './components/Settings';
-import OnGameHost from './components/OnGameHost';
-import ArenaStage from './components/ArenaStage';
-import WinnerStage from './components/WinnerStage';
+
+const LOGO_URL = `${import.meta.env.BASE_URL}logo.webp`;
 import AdsterraBanner from './components/AdsterraBanner';
-import LegalModal from './components/LegalModal';
 import CookieConsentBanner from './components/CookieConsentBanner';
-import AuthModal from './components/AuthModal';
 import SvgEmoji from './components/SvgEmoji';
+
+const Settings = lazy(() => import('./components/Settings'));
+const OnGameHost = lazy(() => import('./components/OnGameHost'));
+const ArenaStage = lazy(() => import('./components/ArenaStage'));
+const WinnerStage = lazy(() => import('./components/WinnerStage'));
+const LegalModal = lazy(() => import('./components/LegalModal'));
+const AuthModal = lazy(() => import('./components/AuthModal'));
+
+function ScreenLoadingFallback() {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="w-full max-w-4xl gsc-panel p-10 flex flex-col items-center justify-center gap-3 text-gsc-text-secondary animate-fadeIn"
+    >
+      <div className="w-8 h-8 rounded-full border-2 border-gsc-border-strong border-t-gsc-accent animate-spin" />
+      <span className="text-xs font-semibold tracking-wide uppercase font-mono">Loading view…</span>
+    </div>
+  );
+}
 
 import soundManager from './services/soundManager';
 import {
@@ -39,18 +54,19 @@ class ErrorBoundary extends React.Component {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="bg-[#1b2238] border-2 border-rose-500/50 p-8 rounded-3xl text-center max-w-lg mx-auto shadow-2xl my-8">
+        <div className="gsc-panel border-2 border-gsc-danger p-8 rounded-3xl text-center max-w-lg mx-auto my-8">
           <span className="text-4xl mb-4 block"><SvgEmoji name="warning" size={40} /></span>
-          <h3 className="text-xl font-black text-rose-400 mb-2 uppercase">Render Error Caught</h3>
-          <p className="text-xs text-slate-300 mb-4 bg-slate-900/80 p-3 rounded-xl font-mono text-left overflow-auto max-h-40 border border-slate-800">
+          <h3 className="text-xl font-black text-gsc-danger-text mb-2 uppercase">Render Error Caught</h3>
+          <p className="text-xs text-gsc-text-secondary mb-4 gsc-inset p-3 font-mono text-left overflow-auto max-h-40">
             {this.state.error?.toString()}
           </p>
           <button
+            type="button"
             onClick={() => {
               this.setState({ hasError: false });
               if (this.props.onReset) this.props.onReset();
             }}
-            className="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold px-6 py-3 rounded-xl uppercase tracking-wider transition-all cursor-pointer"
+            className="gsc-btn-primary text-xs uppercase tracking-wider px-6 py-3"
           >
             Return to Settings
           </button>
@@ -75,6 +91,7 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
+    document.documentElement.classList.toggle('dark', theme === 'dark');
     try {
       localStorage.setItem('gsc_theme', theme);
     } catch {
@@ -265,8 +282,11 @@ export default function App() {
           onClick={() => handleNavigate('home')}
         >
           <img 
-            src={logoImg} 
+            src={LOGO_URL} 
             alt="Game Show Center Logo" 
+            width={677}
+            height={369}
+            decoding="async"
             className="h-9 w-auto object-contain"
           />
           <span className="text-xl md:text-2xl font-extrabold tracking-tight text-gsc-text-primary">
@@ -274,14 +294,15 @@ export default function App() {
           </span>
         </button>
 
-        <nav className="flex items-center gap-1.5 sm:gap-2 text-sm font-semibold text-gsc-text-secondary" aria-label="Main navigation">
+        <nav className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-sm font-semibold text-gsc-text-secondary" aria-label="Main navigation">
           <button
             type="button"
             onClick={() => handleNavigate('home')}
-            className={`px-3 py-1.5 rounded-lg transition-colors duration-150 cursor-pointer ${
+            aria-current={screen === 'home' ? 'page' : undefined}
+            className={`min-h-[44px] px-3.5 py-2 rounded-lg transition-all duration-150 cursor-pointer inline-flex items-center border ${
               screen === 'home'
-                ? 'text-gsc-text-primary bg-gsc-elevated border border-gsc-border-strong'
-                : 'hover:text-gsc-text-primary hover:bg-gsc-elevated/60'
+                ? 'text-gsc-text-primary bg-gsc-interactive border-gsc-accent font-bold shadow-xs'
+                : 'border-transparent hover:text-gsc-text-primary hover:bg-gsc-interactive hover:border-gsc-interactive-border'
             }`}
           >
             Home
@@ -289,10 +310,11 @@ export default function App() {
           <button
             type="button"
             onClick={() => handleNavigate('settings')}
-            className={`px-3 py-1.5 rounded-lg transition-colors duration-150 cursor-pointer ${
+            aria-current={screen === 'settings' ? 'page' : undefined}
+            className={`min-h-[44px] px-3.5 py-2 rounded-lg transition-all duration-150 cursor-pointer inline-flex items-center border ${
               screen === 'settings'
-                ? 'text-gsc-text-primary bg-gsc-elevated border border-gsc-border-strong'
-                : 'hover:text-gsc-text-primary hover:bg-gsc-elevated/60'
+                ? 'text-gsc-text-primary bg-gsc-interactive border-gsc-accent font-bold shadow-xs'
+                : 'border-transparent hover:text-gsc-text-primary hover:bg-gsc-interactive hover:border-gsc-interactive-border'
             }`}
           >
             Game Settings
@@ -300,14 +322,14 @@ export default function App() {
           <button
             type="button"
             onClick={() => handleOpenLegal('contact')}
-            className="px-3 py-1.5 rounded-lg hover:text-gsc-text-primary hover:bg-gsc-elevated/60 transition-colors duration-150 cursor-pointer hidden sm:inline-flex"
+            className="min-h-[44px] px-3.5 py-2 rounded-lg border border-transparent hover:text-gsc-text-primary hover:bg-gsc-interactive hover:border-gsc-interactive-border transition-all duration-150 cursor-pointer hidden sm:inline-flex items-center"
           >
             Contact Us
           </button>
           <button
             type="button"
             onClick={() => handleOpenLegal('privacy')}
-            className="px-3 py-1.5 rounded-lg hover:text-gsc-text-primary hover:bg-gsc-elevated/60 transition-colors duration-150 cursor-pointer hidden sm:inline-flex"
+            className="min-h-[44px] px-3.5 py-2 rounded-lg border border-transparent hover:text-gsc-text-primary hover:bg-gsc-interactive hover:border-gsc-interactive-border transition-all duration-150 cursor-pointer hidden sm:inline-flex items-center"
           >
             Privacy Policy
           </button>
@@ -316,10 +338,11 @@ export default function App() {
             onClick={toggleSfxMute}
             title={isSfxMuted ? 'Unmute sound effects' : 'Mute sound effects'}
             aria-label={isSfxMuted ? 'Unmute sound effects' : 'Mute sound effects'}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gsc-elevated border text-xs font-bold transition-colors duration-150 cursor-pointer ${
+            aria-pressed={isSfxMuted}
+            className={`gsc-touch-target inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold transition-all duration-150 cursor-pointer border shadow-xs ${
               isSfxMuted
-                ? 'border-rose-500/50 text-gsc-danger-text hover:border-rose-400'
-                : 'border-gsc-border-strong text-gsc-text-primary hover:border-gsc-accent-text'
+                ? 'bg-gsc-danger-soft border-gsc-danger text-gsc-danger-text hover:opacity-90'
+                : 'bg-gsc-interactive border-gsc-interactive-border text-gsc-text-primary hover:bg-gsc-interactive-hover hover:border-gsc-accent'
             }`}
           >
             <SvgEmoji name={isSfxMuted ? 'speaker-mute' : 'speaker'} size={15} />
@@ -330,7 +353,7 @@ export default function App() {
             onClick={toggleTheme}
             title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
             aria-label={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gsc-elevated border border-gsc-border-strong text-xs font-bold text-gsc-text-primary hover:border-gsc-accent-text transition-colors duration-150 cursor-pointer"
+            className="gsc-touch-target inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-gsc-interactive border border-gsc-interactive-border shadow-xs text-xs font-bold text-gsc-text-primary hover:bg-gsc-interactive-hover hover:border-gsc-accent transition-all duration-150 cursor-pointer"
           >
             {theme === 'dark' ? (
               <>
@@ -359,12 +382,12 @@ export default function App() {
                   ? `${authState.displayName} (${authState.points}/${getMaxPoints()} pts)`
                   : 'Sign in with a username to earn points & unlock more Premium games'
             }
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold transition-colors duration-150 cursor-pointer ${
+            className={`min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg border shadow-xs text-xs font-bold transition-all duration-150 cursor-pointer ${
               authState.role === 'admin'
-                ? 'bg-amber-500/15 border-amber-500/50 text-gsc-gold-text hover:border-amber-400'
+                ? 'bg-gsc-gold-soft border-gsc-gold text-gsc-gold-text hover:opacity-90'
                 : authState.role === 'player'
-                  ? 'bg-indigo-500/15 border-indigo-400/50 text-gsc-text-primary hover:border-gsc-accent-text'
-                  : 'bg-gsc-elevated border-gsc-border-strong text-gsc-text-primary hover:border-gsc-accent-text'
+                  ? 'bg-gsc-accent-soft border-gsc-accent text-gsc-text-primary hover:bg-gsc-interactive-hover'
+                  : 'bg-gsc-interactive border-gsc-interactive-border text-gsc-text-primary hover:bg-gsc-interactive-hover hover:border-gsc-accent'
             }`}
           >
             {authState.role === 'admin' ? (
@@ -399,9 +422,9 @@ export default function App() {
       <div className="flex flex-grow w-full max-w-[1920px] mx-auto items-stretch relative">
         
         {/* PUBLICIDAD IZQUIERDA (SPONSOR SPACE 1 - Adsterra Banner & Offline Edition Spotlight) */}
-        <aside className="hidden lg:flex w-52 xl:w-64 bg-gsc-surface/50 border-r border-gsc-border-subtle flex-col p-4 justify-start items-center relative shrink-0">
+        <aside className="hidden lg:flex w-52 xl:w-64 bg-gsc-surface border-r border-gsc-border-subtle flex-col p-4 justify-start items-center relative shrink-0">
           <div className="w-full text-center sticky top-6">
-            <p className="text-xs font-semibold text-gsc-text-muted tracking-wider uppercase mb-4">
+            <p className="text-xs font-bold text-gsc-text-muted tracking-wider uppercase mb-3">
               Sponsor Space
             </p>
             
@@ -412,57 +435,58 @@ export default function App() {
         {/* MAIN CONTENT */}
         <main className="flex-grow flex items-center justify-center p-4 sm:p-6 md:p-8 lg:p-10 min-w-0 overflow-x-hidden">
           <ErrorBoundary onReset={() => setScreen('settings')}>
-            
-            {screen === 'home' && (
-              <LoadPage 
-                onNavigate={handleNavigate} 
-                onOpenLegal={handleOpenLegal}
-              />
-            )}
-            
-            {screen === 'settings' && (
-              <Settings
-                onNavigate={handleNavigate}
-                authState={authState}
-                onOpenAuthModal={() => handleOpenAuthModal(false)}
-                onRoundCreated={handleRoundCreated}
-              />
-            )}
-            
-            {/* VISTA: EL ESTUDIO DE PRODUCCIÓN */}
-            {screen === 'host' && (
-              <OnGameHost 
-                selectedGames={matchData?.selectedGames || []}
-                gameMode={matchData?.gameMode || '1vs1'}
-                initialPlayers={matchData?.initialPlayers || {}}
-                scorePresets={matchData?.scorePresets}
-                initialGamesSetup={matchData?.initialGamesSetup || null}
-                onNavigate={handleNavigate}
-              />
-            )}
+            <Suspense fallback={<ScreenLoadingFallback />}>
+              {screen === 'home' && (
+                <LoadPage 
+                  onNavigate={handleNavigate} 
+                  onOpenLegal={handleOpenLegal}
+                />
+              )}
+              
+              {screen === 'settings' && (
+                <Settings
+                  onNavigate={handleNavigate}
+                  authState={authState}
+                  onOpenAuthModal={() => handleOpenAuthModal(false)}
+                  onRoundCreated={handleRoundCreated}
+                />
+              )}
+              
+              {/* VISTA: EL ESTUDIO DE PRODUCCIÓN */}
+              {screen === 'host' && (
+                <OnGameHost 
+                  selectedGames={matchData?.selectedGames || []}
+                  gameMode={matchData?.gameMode || '1vs1'}
+                  initialPlayers={matchData?.initialPlayers || {}}
+                  scorePresets={matchData?.scorePresets}
+                  initialGamesSetup={matchData?.initialGamesSetup || null}
+                  onNavigate={handleNavigate}
+                />
+              )}
 
-            {/* VIEW: LIVE GAME ARENA STAGE */}
-            {screen === 'arena' && (
-              <ArenaStage
-                matchData={matchData || {}}
-                onNavigate={handleNavigate}
-              />
-            )}
+              {/* VIEW: LIVE GAME ARENA STAGE */}
+              {screen === 'arena' && (
+                <ArenaStage
+                  matchData={matchData || {}}
+                  onNavigate={handleNavigate}
+                />
+              )}
 
-            {/* VIEW: WINNER & FINAL PODIUM STAGE */}
-            {screen === 'winner' && (
-              <WinnerStage
-                matchData={matchData || {}}
-                onNavigate={handleNavigate}
-              />
-            )}
+              {/* VIEW: WINNER & FINAL PODIUM STAGE */}
+              {screen === 'winner' && (
+                <WinnerStage
+                  matchData={matchData || {}}
+                  onNavigate={handleNavigate}
+                />
+              )}
+            </Suspense>
           </ErrorBoundary>
         </main>
 
         {/* PUBLICIDAD DERECHA (SPONSOR SPACE 2 - Adsterra Banner & Local AI Spotlight) */}
-        <aside className="hidden lg:flex w-52 xl:w-64 bg-gsc-surface/50 border-l border-gsc-border-subtle flex-col p-4 justify-start items-center relative shrink-0">
+        <aside className="hidden lg:flex w-52 xl:w-64 bg-gsc-surface border-l border-gsc-border-subtle flex-col p-4 justify-start items-center relative shrink-0">
           <div className="w-full text-center sticky top-6">
-            <p className="text-xs font-semibold text-gsc-text-muted tracking-wider uppercase mb-4">
+            <p className="text-xs font-bold text-gsc-text-muted tracking-wider uppercase mb-3">
               Sponsor Space
             </p>
 
@@ -473,11 +497,13 @@ export default function App() {
       </div>
 
       {/* PUBLICIDAD RESPONSIVA PARA MÓVIL Y TABLET (< LG) */}
-      <div className="lg:hidden w-full flex flex-col items-center justify-center py-6 bg-gsc-surface/50 border-t border-gsc-border-subtle">
-        <p className="text-xs font-semibold text-gsc-text-muted tracking-wider uppercase mb-3">
+      <div className="lg:hidden w-full flex flex-col items-center justify-center py-6 px-4 bg-gsc-surface border-t border-gsc-border-subtle">
+        <p className="text-xs font-bold text-gsc-text-muted tracking-wider uppercase mb-3">
           Sponsor Space
         </p>
-        <AdsterraBanner zoneKey="4e1cbb94898a46491d4e929a66cfbc53" position="left" label="Sponsored Space" width={160} height={600} />
+        <div className="w-full max-w-xs">
+          <AdsterraBanner zoneKey="4e1cbb94898a46491d4e929a66cfbc53" position="left" label="Sponsored Space" width={160} height={600} />
+        </div>
       </div>
 
       {/* FOOTER */}
@@ -489,11 +515,11 @@ export default function App() {
           </strong>
           . All rights reserved.
         </p>
-        <div className="flex items-center gap-4 text-gsc-text-secondary text-xs font-medium">
+        <div className="flex flex-wrap items-center justify-center gap-2 text-gsc-text-secondary text-xs font-medium">
           <button 
             type="button" 
             onClick={() => handleOpenLegal('contact')}
-            className="hover:text-gsc-text-primary transition-colors cursor-pointer"
+            className="min-h-[44px] px-2 hover:text-gsc-text-primary transition-colors cursor-pointer inline-flex items-center"
           >
             Contact Us
           </button>
@@ -501,7 +527,7 @@ export default function App() {
           <button 
             type="button" 
             onClick={() => handleOpenLegal('privacy')}
-            className="hover:text-gsc-text-primary transition-colors cursor-pointer"
+            className="min-h-[44px] px-2 hover:text-gsc-text-primary transition-colors cursor-pointer inline-flex items-center"
           >
             Privacy Policy
           </button>
@@ -509,7 +535,7 @@ export default function App() {
           <button 
             type="button" 
             onClick={() => handleOpenLegal('terms')}
-            className="hover:text-gsc-text-primary transition-colors cursor-pointer"
+            className="min-h-[44px] px-2 hover:text-gsc-text-primary transition-colors cursor-pointer inline-flex items-center"
           >
             Terms of Service
           </button>
@@ -517,7 +543,7 @@ export default function App() {
           <button 
             type="button" 
             onClick={() => handleOpenLegal('about')}
-            className="hover:text-gsc-text-primary transition-colors cursor-pointer"
+            className="min-h-[44px] px-2 hover:text-gsc-text-primary transition-colors cursor-pointer inline-flex items-center"
           >
             About YonIA Enterprise
           </button>
@@ -540,33 +566,41 @@ export default function App() {
       )}
 
       {/* MODAL DE AUTENTICACION (USERNAME / GUEST / HIDDEN ADMIN VAULT) */}
-      <AuthModal
-        isOpen={isAuthModalOpen}
-        onClose={() => setIsAuthModalOpen(false)}
-        authState={authState}
-        initialRevealAdmin={authRevealAdmin}
-        onPlayerLoginSuccess={(playerAuth) => {
-          setAuthState(playerAuth);
-          showPointsNotice(
-            playerAuth.isNewUser
-              ? `Welcome, ${playerAuth.displayName}! Play rounds to earn points and unlock Premium games.`
-              : `Welcome back, ${playerAuth.displayName}! (${playerAuth.points}/${getMaxPoints()} pts)`,
-            false
-          );
-        }}
-        onAdminLoginSuccess={(adminAuth) => {
-          setAuthState(adminAuth);
-          showPointsNotice('Studio Admin Vault unlocked — all Basic & Premium games available.', true);
-        }}
-        onSignOut={handleSignOut}
-      />
+      {isAuthModalOpen && (
+        <Suspense fallback={null}>
+          <AuthModal
+            isOpen={isAuthModalOpen}
+            onClose={() => setIsAuthModalOpen(false)}
+            authState={authState}
+            initialRevealAdmin={authRevealAdmin}
+            onPlayerLoginSuccess={(playerAuth) => {
+              setAuthState(playerAuth);
+              showPointsNotice(
+                playerAuth.isNewUser
+                  ? `Welcome, ${playerAuth.displayName}! Play rounds to earn points and unlock Premium games.`
+                  : `Welcome back, ${playerAuth.displayName}! (${playerAuth.points}/${getMaxPoints()} pts)`,
+                false
+              );
+            }}
+            onAdminLoginSuccess={(adminAuth) => {
+              setAuthState(adminAuth);
+              showPointsNotice('Studio Admin Vault unlocked — all Basic & Premium games available.', true);
+            }}
+            onSignOut={handleSignOut}
+          />
+        </Suspense>
+      )}
 
       {/* MODAL LEGAL Y DE POLÍTICAS */}
-      <LegalModal 
-        isOpen={isLegalModalOpen} 
-        onClose={() => setIsLegalModalOpen(false)} 
-        initialTab={legalInitialTab}
-      />
+      {isLegalModalOpen && (
+        <Suspense fallback={null}>
+          <LegalModal 
+            isOpen={isLegalModalOpen} 
+            onClose={() => setIsLegalModalOpen(false)} 
+            initialTab={legalInitialTab}
+          />
+        </Suspense>
+      )}
 
       {/* BANNER DE CONSENTIMIENTO DE PRIVACIDAD Y COOKIES (GDPR & ISO 27701) */}
       <CookieConsentBanner onOpenPrivacyPolicy={() => handleOpenLegal('privacy')} />

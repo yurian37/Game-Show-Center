@@ -7,9 +7,8 @@
  */
 
 // Auto-discovery of per-dynamic audio assets (strictly co-located in src/assets/<dynamic>/)
-// Supports .mp3, .wav, and .ogg without requiring a shared sounds folder.
-const dynamicAudioAssets = import.meta.glob('../assets/*/*.{mp3,wav,ogg}', {
-  eager: true,
+// Non-eager glob keeps audio URLs and small inlined assets out of the initial JS bundle.
+const dynamicAudioLoaders = import.meta.glob('../assets/*/*.{mp3,wav,ogg}', {
   import: 'default'
 });
 
@@ -20,31 +19,44 @@ class SoundManager {
     this.activeAudio = null;
     this.activeTrackConfig = null;
     this.muted = false;
+    this.resolvedAudioUrls = new Map();
+    this.playRequestId = 0;
   }
 
-  /**
-   * Resolves a co-located sound asset URL from src/assets/<dynamicFolder>/<soundName>.<ext>
-   * Returns null if the file has not been added yet (fail-safe plug-and-play).
-   */
-  resolveDynamicSfx(dynamicFolder, soundName) {
+  _findDynamicSfxKey(dynamicFolder, soundName) {
     if (!dynamicFolder || !soundName) return null;
     const folder = String(dynamicFolder).trim().toLowerCase();
     const name = String(soundName).trim().replace(/\.(mp3|wav|ogg)$/i, '').toLowerCase();
 
     for (const ext of SUPPORTED_AUDIO_EXTS) {
       const exactKey = `../assets/${folder}/${name}.${ext}`;
-      if (dynamicAudioAssets[exactKey]) {
-        return dynamicAudioAssets[exactKey];
+      if (exactKey in dynamicAudioLoaders) {
+        return exactKey;
       }
     }
     return null;
   }
 
   /**
+   * Resolves a co-located sound asset URL lazily from src/assets/<dynamicFolder>/<soundName>.<ext>
+   * Returns null if the file has not been added yet (fail-safe plug-and-play).
+   */
+  async resolveDynamicSfx(dynamicFolder, soundName) {
+    const exactKey = this._findDynamicSfxKey(dynamicFolder, soundName);
+    if (!exactKey) return null;
+    if (this.resolvedAudioUrls.has(exactKey)) {
+      return this.resolvedAudioUrls.get(exactKey);
+    }
+    const url = await dynamicAudioLoaders[exactKey]();
+    this.resolvedAudioUrls.set(exactKey, url);
+    return url;
+  }
+
+  /**
    * Returns true if a specific dynamic sound asset is currently installed.
    */
   hasDynamicSfx(dynamicFolder, soundName) {
-    return this.resolveDynamicSfx(dynamicFolder, soundName) !== null;
+    return this._findDynamicSfxKey(dynamicFolder, soundName) !== null;
   }
 
   /**
@@ -58,9 +70,27 @@ class SoundManager {
    */
   playDynamicSfx(dynamicFolder, soundName, volume = 0.85) {
     if (this.muted) return false;
-    const url = this.resolveDynamicSfx(dynamicFolder, soundName);
-    if (!url) return false;
-    this.playSfx(url, volume);
+    const exactKey = this._findDynamicSfxKey(dynamicFolder, soundName);
+    if (!exactKey) return false;
+
+    const cachedUrl = this.resolvedAudioUrls.get(exactKey);
+    if (cachedUrl) {
+      this.playSfx(cachedUrl, volume);
+      return true;
+    }
+
+    this.stopAll();
+    const requestId = this.playRequestId;
+    dynamicAudioLoaders[exactKey]()
+      .then((url) => {
+        this.resolvedAudioUrls.set(exactKey, url);
+        if (!this.muted && this.playRequestId === requestId && url) {
+          this.playSfx(url, volume);
+        }
+      })
+      .catch((err) => {
+        console.warn('[SoundManager] Failed to load dynamic SFX:', err);
+      });
     return true;
   }
 
@@ -84,6 +114,7 @@ class SoundManager {
    * Immediately stops any currently playing sound or song and cleans up listeners.
    */
   stopAll() {
+    this.playRequestId += 1;
     if (this.activeAudio) {
       try {
         this.activeAudio.pause();

@@ -30,14 +30,14 @@ export const CHANCE_MINICORES = [
     label: 'Magic 8-Ball',
     description: 'Live editable challenge oracle',
     icon: 'target',
-    accentClass: 'text-purple-400 bg-purple-500/10 border-purple-500/30'
+    accentClass: 'text-purple-800 dark:text-purple-300 bg-purple-500/15 border-purple-500/35'
   },
   {
     id: 'mysteryboxes',
     label: 'Mystery Boxes',
     description: '3–6 sealed boxes with editable rewards',
     icon: 'inbox',
-    accentClass: 'text-amber-300 bg-amber-500/15 border-amber-400/35'
+    accentClass: 'text-gsc-gold-text bg-gsc-gold-soft border-amber-500/40'
   }
 ];
 

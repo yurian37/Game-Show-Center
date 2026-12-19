@@ -1,11 +1,12 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, lazy, Suspense } from 'react';
 import SvgEmoji from '../SvgEmoji';
-import ArenaRouletteModal from '../ArenaRouletteModal';
-import ArenaDiceModal from './ArenaDiceModal';
-import ArenaCoinFlipModal from './ArenaCoinFlipModal';
-import ArenaMagic8BallModal from './ArenaMagic8BallModal';
-import ArenaMysteryBoxesModal from './ArenaMysteryBoxesModal';
 import CHANCE_MINICORES from './chanceRegistry';
+
+const ArenaRouletteModal = lazy(() => import('../ArenaRouletteModal'));
+const ArenaDiceModal = lazy(() => import('./ArenaDiceModal'));
+const ArenaCoinFlipModal = lazy(() => import('./ArenaCoinFlipModal'));
+const ArenaMagic8BallModal = lazy(() => import('./ArenaMagic8BallModal'));
+const ArenaMysteryBoxesModal = lazy(() => import('./ArenaMysteryBoxesModal'));
 
 /**
  * Compact Arena "Chance" launcher + overlay orchestrator.
@@ -83,7 +84,7 @@ export default function ChanceLauncher({ profiles = [] }) {
                 type="button"
                 role="menuitem"
                 onClick={() => handleSelectTool(tool.id)}
-                className="w-full text-left px-2.5 py-2 rounded-xl hover:bg-gsc-elevated transition-colors flex items-center gap-3 cursor-pointer group"
+                className="w-full min-h-[44px] text-left px-2.5 py-2 rounded-xl hover:bg-gsc-elevated transition-colors flex items-center gap-3 cursor-pointer group"
               >
                 <span
                   className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 ${tool.accentClass}`}
@@ -104,28 +105,40 @@ export default function ChanceLauncher({ profiles = [] }) {
         </div>
       )}
 
-      {/* ACTIVE MINICORE OVERLAYS (NON-DESTRUCTIVE OVER THE ARENA) */}
-      <ArenaRouletteModal
-        isOpen={activeTool === 'roulette'}
-        onClose={() => setActiveTool(null)}
-        profiles={profiles}
-      />
-      <ArenaDiceModal
-        isOpen={activeTool === 'dice'}
-        onClose={() => setActiveTool(null)}
-      />
-      <ArenaCoinFlipModal
-        isOpen={activeTool === 'coin'}
-        onClose={() => setActiveTool(null)}
-      />
-      <ArenaMagic8BallModal
-        isOpen={activeTool === 'eightball'}
-        onClose={() => setActiveTool(null)}
-      />
-      <ArenaMysteryBoxesModal
-        isOpen={activeTool === 'mysteryboxes'}
-        onClose={() => setActiveTool(null)}
-      />
+      {/* ACTIVE MINICORE OVERLAYS (LAZY-LOADED ON DEMAND) */}
+      <Suspense fallback={null}>
+        {activeTool === 'roulette' && (
+          <ArenaRouletteModal
+            isOpen
+            onClose={() => setActiveTool(null)}
+            profiles={profiles}
+          />
+        )}
+        {activeTool === 'dice' && (
+          <ArenaDiceModal
+            isOpen
+            onClose={() => setActiveTool(null)}
+          />
+        )}
+        {activeTool === 'coin' && (
+          <ArenaCoinFlipModal
+            isOpen
+            onClose={() => setActiveTool(null)}
+          />
+        )}
+        {activeTool === 'eightball' && (
+          <ArenaMagic8BallModal
+            isOpen
+            onClose={() => setActiveTool(null)}
+          />
+        )}
+        {activeTool === 'mysteryboxes' && (
+          <ArenaMysteryBoxesModal
+            isOpen
+            onClose={() => setActiveTool(null)}
+          />
+        )}
+      </Suspense>
     </div>
   );
 }

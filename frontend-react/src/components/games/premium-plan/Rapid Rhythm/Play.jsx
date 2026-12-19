@@ -233,16 +233,16 @@ export default function RapidRhythmPlay({ profiles = [], setupData = {}, onSelec
   const progressPercent = Math.min(100, Math.max(0, (elapsedInSpan / spanSec) * 100));
 
   return (
-    <div className="w-full flex flex-col items-center justify-center text-center animate-fadeIn select-none text-slate-200">
+    <div className="w-full flex flex-col items-center justify-center text-center animate-fadeIn select-none text-gsc-text-primary">
       
       {/* HEADER STATUS / BADGES */}
       <div className="mb-4 flex flex-wrap items-center justify-center gap-2">
-        <span className="text-xs font-black text-amber-400 uppercase tracking-widest bg-amber-500/10 px-3.5 py-1 rounded-full border border-amber-500/20 shadow-sm flex items-center gap-1.5">
+        <span className="text-xs font-black text-gsc-gold-text uppercase tracking-widest bg-gsc-gold-soft px-3.5 py-1 rounded-full border border-amber-600/35 shadow-sm flex items-center gap-1.5">
           <span className="inline-flex items-center gap-1.5"><SvgEmoji name="music" /> Rapid Rhythm</span>
           <span>•</span>
           <span>Song {Math.min(roundNumber, totalMatchRounds)} of {totalMatchRounds}</span>
         </span>
-        <span className="text-[11px] font-bold text-slate-400 bg-slate-800/60 px-3 py-1 rounded-full border border-slate-700/60">
+        <span className="text-[11px] font-bold text-gsc-text-secondary bg-gsc-elevated px-3 py-1 rounded-full border border-gsc-border-subtle">
           Remaining in Pool: {workingPool.length}
         </span>
       </div>
@@ -251,17 +251,17 @@ export default function RapidRhythmPlay({ profiles = [], setupData = {}, onSelec
       {/* 1. MATCH COMPLETED SCREEN                                                 */}
       {/* ========================================================================= */}
       {isMatchFinished ? (
-        <div className="w-full max-w-[680px] min-h-[380px] bg-[#121624] border-2 border-amber-500/50 rounded-3xl p-8 flex flex-col items-center justify-center gap-4 shadow-2xl animate-fadeIn text-center">
-          <div className="w-16 h-16 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-4xl shadow-inner animate-bounce">
+        <div className="w-full max-w-[680px] min-h-[380px] gsc-panel border-2 border-amber-500 p-8 flex flex-col items-center justify-center gap-4 animate-fadeIn text-center">
+          <div className="w-16 h-16 rounded-2xl bg-gsc-gold-soft border border-amber-600/35 flex items-center justify-center text-4xl shadow-inner animate-bounce">
             <SvgEmoji name="trophy" size={40} />
           </div>
-          <h3 className="text-2xl font-black text-amber-300 uppercase tracking-wider">
+          <h3 className="text-2xl font-black text-gsc-gold-text uppercase tracking-wider">
             ALL RAPID RHYTHM ROUNDS COMPLETED!
           </h3>
-          <p className="text-xs font-bold text-slate-300 max-w-md leading-relaxed">
+          <p className="text-xs font-bold text-gsc-text-secondary max-w-md leading-relaxed">
             All {totalMatchRounds} scheduled song clips have been played ({numPlayers} competitor(s) × {roundsPerPlayer} round/player). Award points above or proceed to the winner stage!
           </p>
-          <div className="flex items-center gap-2 text-[11px] font-bold text-slate-400 mt-2 bg-slate-900/80 px-4 py-2 rounded-xl border border-slate-800">
+          <div className="flex items-center gap-2 text-[11px] font-bold text-gsc-text-secondary mt-2 bg-gsc-elevated px-4 py-2 rounded-xl border border-gsc-border-subtle">
             <span className="inline-flex items-center gap-1.5"><SvgEmoji name="flag" /> Ready for Winner Announcement or Next Minigame</span>
           </div>
         </div>
@@ -273,12 +273,12 @@ export default function RapidRhythmPlay({ profiles = [], setupData = {}, onSelec
           
           {/* AUDIO ERROR ALERT */}
           {audioError && (
-            <div className="w-full bg-rose-500/20 border border-rose-500/40 text-rose-300 text-xs p-3 rounded-2xl font-bold flex items-center justify-between">
+            <div className="w-full bg-gsc-danger-soft border border-gsc-danger text-gsc-danger-text text-xs p-3 rounded-2xl font-bold flex items-center justify-between">
               <span className="inline-flex items-center gap-1.5"><SvgEmoji name="warning" /> {audioError}</span>
               <button
                 type="button"
                 onClick={() => setAudioError('')}
-                className="text-rose-400 hover:text-white font-bold ml-2 cursor-pointer"
+                className="text-gsc-danger-text hover:opacity-80 font-bold ml-2 cursor-pointer"
               >
                 <SvgEmoji name="close" />
               </button>
@@ -288,14 +288,12 @@ export default function RapidRhythmPlay({ profiles = [], setupData = {}, onSelec
           {/* ======================================================================= */}
           {/* RULE 1: HIDDEN / REVEALABLE ANSWER CARD                                 */}
           {/* ======================================================================= */}
-          <div className="w-full bg-gradient-to-b from-[#181f34] to-[#121624] border-2 border-indigo-500/40 rounded-3xl p-6 shadow-2xl relative overflow-hidden flex flex-col items-center gap-4">
-            <div className="absolute inset-0 bg-gradient-to-r from-purple-500/5 via-indigo-500/10 to-amber-500/5 pointer-events-none" />
-
-            <div className="flex items-center justify-between w-full z-10">
-              <span className="text-[10px] font-black text-indigo-400 uppercase tracking-widest bg-indigo-500/10 px-3 py-1 rounded-lg border border-indigo-500/20">
+          <div className="w-full gsc-panel border-2 border-gsc-border-strong p-6 relative overflow-hidden flex flex-col items-center gap-4">
+            <div className="flex items-center justify-between w-full z-10 gap-2 flex-wrap">
+              <span className="text-[10px] font-black text-gsc-accent-text uppercase tracking-widest bg-gsc-accent-soft px-3 py-1 rounded-lg border border-indigo-500/30">
                 Track #{roundNumber} Clue
               </span>
-              <span className="text-[10px] font-black text-amber-400 bg-amber-500/10 px-3 py-1 rounded-lg border border-amber-500/20">
+              <span className="text-[10px] font-black text-gsc-gold-text bg-gsc-gold-soft px-3 py-1 rounded-lg border border-amber-600/35">
                 <span className="inline-flex items-center gap-1"><SvgEmoji name="stopwatch" /> {startSec}s <SvgEmoji name="arrow-right" /> {endSec}s ({spanSec}s Clip)</span>
               </span>
             </div>
@@ -303,26 +301,26 @@ export default function RapidRhythmPlay({ profiles = [], setupData = {}, onSelec
             {/* MYSTERY / REVEALED ANSWER CONTAINER */}
             <div className={`w-full min-h-[90px] rounded-2xl flex flex-col items-center justify-center p-4 transition-all duration-300 z-10 border ${
               isAnswerRevealed
-                ? 'bg-gradient-to-r from-emerald-950/80 to-teal-950/80 border-emerald-400/60 shadow-[0_0_25px_rgba(16,185,129,0.3)]'
-                : 'bg-[#0b0e17]/90 border-slate-700/60 shadow-inner'
+                ? 'bg-gsc-success-soft border-emerald-600 shadow-md'
+                : 'bg-gsc-inset border-gsc-border-subtle shadow-inner'
             }`}>
               {isAnswerRevealed ? (
                 <div className="animate-fadeIn space-y-1">
-                  <span className="text-[10px] font-black text-emerald-400 uppercase tracking-widest block">
+                  <span className="text-[10px] font-black text-gsc-success-text uppercase tracking-widest block">
                     <SvgEmoji name="sparkles" className="mr-1.5 inline" /> Correct Answer:
                   </span>
-                  <h4 className="text-xl md:text-2xl font-black text-emerald-200 tracking-wide">
+                  <h4 className="text-xl md:text-2xl font-black text-gsc-text-primary tracking-wide">
                     {currentTrack?.answer || "No answer configured"}
                   </h4>
                 </div>
               ) : (
                 <div className="flex items-center gap-3">
-                  <span className="text-2xl inline-flex items-center justify-center"><SvgEmoji name="lock" /></span>
+                  <span className="text-2xl inline-flex items-center justify-center text-gsc-text-secondary"><SvgEmoji name="lock" /></span>
                   <div className="text-left">
-                    <span className="text-base font-black text-slate-300 tracking-widest">
+                    <span className="text-base font-black text-gsc-text-secondary tracking-widest">
                       ••••••••••••••••••••
                     </span>
-                    <span className="text-[10px] text-slate-500 block font-bold uppercase">
+                    <span className="text-[10px] text-gsc-text-muted block font-bold uppercase">
                       Answer is currently hidden from contestants
                     </span>
                   </div>
@@ -332,6 +330,7 @@ export default function RapidRhythmPlay({ profiles = [], setupData = {}, onSelec
 
             {/* RULE 1 BUTTON: REVEAL / HIDE ANSWER AT ANY MOMENT */}
             <button
+              type="button"
               onClick={() => {
                 const nextRevealed = !isAnswerRevealed;
                 setIsAnswerRevealed(nextRevealed);
@@ -339,10 +338,8 @@ export default function RapidRhythmPlay({ profiles = [], setupData = {}, onSelec
                   setIsPlaying(false);
                 }
               }}
-              className={`z-10 px-6 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider transition-all cursor-pointer flex items-center gap-2 border ${
-                isAnswerRevealed
-                  ? 'bg-emerald-600/30 hover:bg-emerald-600/50 text-emerald-300 border-emerald-500/40'
-                  : 'bg-amber-400 hover:bg-yellow-300 text-slate-950 border-yellow-300 shadow-lg shadow-amber-500/20 active:scale-95'
+              className={`z-10 px-6 py-2.5 text-xs uppercase tracking-wider ${
+                isAnswerRevealed ? 'gsc-btn-secondary' : 'gsc-btn-gold'
               }`}
             >
               <span className="inline-flex items-center gap-1.5">{isAnswerRevealed ? <><SvgEmoji name="monkey-hide" /> Hide Answer</> : <><SvgEmoji name="eye" /> Reveal Answer</>}</span>
@@ -352,17 +349,17 @@ export default function RapidRhythmPlay({ profiles = [], setupData = {}, onSelec
           {/* ======================================================================= */}
           {/* RULE 2 & 3: AUDIO PLAYER ENGINE & EQUALIZER VISUALIZER                 */}
           {/* ======================================================================= */}
-          <div className="w-full bg-[#121624] border border-slate-800 rounded-3xl p-6 shadow-xl flex flex-col gap-5">
+          <div className="w-full gsc-card p-6 flex flex-col gap-5">
             
             {/* ANIMATED SOUND EQUALIZER BARS */}
-            <div className="h-16 flex items-end justify-center gap-1.5 px-4 bg-[#090c14] rounded-2xl border border-slate-900 overflow-hidden py-3">
+            <div className="h-16 flex items-end justify-center gap-1.5 px-4 bg-[#101422] rounded-2xl border-2 border-gsc-border-strong overflow-hidden py-3">
               {[40, 75, 55, 90, 60, 100, 45, 80, 65, 95, 50, 85, 70, 40, 90, 60].map((h, i) => (
                 <div
                   key={i}
                   className={`w-2.5 rounded-full transition-all duration-150 ${
                     isPlaying
                       ? 'bg-gradient-to-t from-indigo-500 via-purple-500 to-amber-400 animate-pulse'
-                      : 'bg-slate-800 h-2'
+                      : 'bg-slate-700 h-2'
                   }`}
                   style={{
                     height: isPlaying ? `${Math.max(15, (h * (i % 2 === 0 ? 0.9 : 1.1)))}%` : '8px',
@@ -374,26 +371,27 @@ export default function RapidRhythmPlay({ profiles = [], setupData = {}, onSelec
 
             {/* TIMELINE PROGRESS BAR (START TO END TIME) */}
             <div className="space-y-1.5">
-              <div className="flex justify-between text-[11px] font-mono font-bold text-slate-400 px-1">
+              <div className="flex justify-between text-[11px] font-mono font-bold text-gsc-text-secondary px-1">
                 <span>{Math.round(elapsedInSpan)}s / {spanSec}s</span>
-                <span className="text-indigo-400 font-black">Segment: [{startSec}s - {endSec}s]</span>
+                <span className="text-gsc-accent-text font-black">Segment: [{startSec}s - {endSec}s]</span>
               </div>
 
-              <div className="w-full h-3 bg-[#090c14] rounded-full overflow-hidden border border-slate-800 relative">
+              <div className="w-full h-3 bg-gsc-inset rounded-full overflow-hidden border border-gsc-border-strong relative">
                 <div
-                  className="h-full bg-gradient-to-r from-indigo-500 via-purple-500 to-amber-400 transition-all duration-100 rounded-full"
+                  className="h-full bg-gradient-to-r from-indigo-600 via-purple-600 to-amber-500 transition-all duration-100 rounded-full"
                   style={{ width: `${progressPercent}%` }}
                 />
               </div>
             </div>
 
             {/* MAIN PLAYBACK CONTROLS */}
-            <div className="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-slate-800/80">
+            <div className="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-gsc-border-subtle">
               
               {/* REPLAY FROM START */}
               <button
+                type="button"
                 onClick={handleReplay}
-                className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer border border-slate-700"
+                className="gsc-btn-secondary px-4 py-2.5 text-xs uppercase tracking-wider"
                 title="Restart clip from configured start time"
               >
                 <span className="inline-flex items-center gap-1.5"><SvgEmoji name="previous" /> Replay ({startSec}s)</span>
@@ -401,18 +399,17 @@ export default function RapidRhythmPlay({ profiles = [], setupData = {}, onSelec
 
               {/* BIG PLAY / PAUSE BUTTON */}
               <button
+                type="button"
                 onClick={togglePlayPause}
-                className={`px-8 py-3.5 rounded-2xl font-black text-sm uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer shadow-xl ${
-                  isPlaying
-                    ? 'bg-rose-600 hover:bg-rose-500 text-white shadow-rose-600/30'
-                    : 'bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white shadow-emerald-500/30 active:scale-95'
+                className={`px-8 py-3.5 text-sm uppercase tracking-wider ${
+                  isPlaying ? 'gsc-btn-danger' : 'gsc-btn-success'
                 }`}
               >
                 <span className="inline-flex items-center gap-1.5">{isPlaying ? <><SvgEmoji name="pause" /> Pause Clip</> : <><SvgEmoji name="play" /> Play Clip</>}</span>
               </button>
 
               {/* VOLUME SLIDER */}
-              <div className="flex items-center gap-2 bg-[#090c14] px-3 py-1.5 rounded-xl border border-slate-800">
+              <div className="flex items-center gap-2 bg-gsc-elevated px-3 py-2 rounded-xl border border-gsc-border-subtle">
                 <SvgEmoji name="speaker" className="text-xs" />
                 <input
                   type="range"
@@ -421,7 +418,7 @@ export default function RapidRhythmPlay({ profiles = [], setupData = {}, onSelec
                   step="0.05"
                   value={volume}
                   onChange={(e) => handleVolumeChange(e.target.value)}
-                  className="w-20 h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-indigo-500"
+                  className="w-20 h-2 bg-gsc-inset rounded-lg appearance-none cursor-pointer accent-indigo-600"
                 />
               </div>
             </div>
@@ -431,8 +428,9 @@ export default function RapidRhythmPlay({ profiles = [], setupData = {}, onSelec
           {/* NEXT TRACK BUTTON */}
           <div className="w-full">
             <button
+              type="button"
               onClick={handleNextTrack}
-              className="w-full py-4 px-8 rounded-2xl font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white border border-indigo-400/40 shadow-xl shadow-indigo-500/20 active:scale-95 transition-all cursor-pointer"
+              className="gsc-btn-primary w-full py-4 px-8 text-sm uppercase tracking-wider"
             >
               <span className="inline-flex items-center gap-1.5">{roundNumber >= totalMatchRounds ? <><SvgEmoji name="flag" /> Finish Match</> : <>Next Song <SvgEmoji name="arrow-right" /></>}</span>
             </button>

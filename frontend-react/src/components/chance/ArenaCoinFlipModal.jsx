@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import Modal from '../Modal';
 import SvgEmoji from '../SvgEmoji';
 import flipMp3 from '../../assets/flipcoin/flip.mp3';
 import winMp3 from '../../assets/flipcoin/win.mp3';
@@ -57,18 +58,19 @@ export default function ArenaCoinFlipModal({ isOpen, onClose }) {
   const cleanTails = tailsLabel.trim() || 'Tails';
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="chance-coin-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-fadeIn"
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      canClose={!isFlipping}
+      ariaLabelledBy="chance-coin-title"
+      panelClassName="relative w-full max-w-lg gsc-panel border-emerald-500/35 p-6 md:p-8 flex flex-col items-center max-h-[90vh] overflow-y-auto"
     >
-      <div className="relative w-full max-w-lg gsc-panel border-emerald-500/35 p-6 md:p-8 flex flex-col items-center max-h-[90vh] overflow-y-auto">
         <button
           type="button"
           onClick={onClose}
           disabled={isFlipping}
-          className="gsc-btn-secondary absolute top-4 right-4 py-1.5 px-3 text-xs"
+          aria-label="Close Coin Flip modal"
+          className="gsc-btn-secondary absolute top-4 right-4 py-2 px-3.5 text-xs"
         >
           <SvgEmoji name="close" size={14} /> Close
         </button>
@@ -97,7 +99,7 @@ export default function ArenaCoinFlipModal({ isOpen, onClose }) {
             type="button"
             disabled={isFlipping}
             onClick={() => setShowCustomize((v) => !v)}
-            className="text-xs font-bold text-gsc-accent-text hover:underline cursor-pointer"
+            className="min-h-[44px] px-2 text-xs font-bold text-gsc-accent-text hover:underline cursor-pointer"
           >
             {showCustomize ? 'Hide Labels' : 'Customize Sides'}
           </button>
@@ -116,7 +118,7 @@ export default function ArenaCoinFlipModal({ isOpen, onClose }) {
                 value={headsLabel}
                 onChange={(e) => setHeadsLabel(e.target.value)}
                 placeholder="Heads"
-                className="w-full bg-gsc-inset border border-gsc-border-strong rounded-lg px-3 py-1.5 text-xs font-bold text-gsc-text-primary focus:outline-none focus:border-amber-400"
+                className="gsc-input text-xs font-bold"
               />
             </div>
             <div>
@@ -130,7 +132,7 @@ export default function ArenaCoinFlipModal({ isOpen, onClose }) {
                 value={tailsLabel}
                 onChange={(e) => setTailsLabel(e.target.value)}
                 placeholder="Tails"
-                className="w-full bg-gsc-inset border border-gsc-border-strong rounded-lg px-3 py-1.5 text-xs font-bold text-gsc-text-primary focus:outline-none focus:border-indigo-400"
+                className="gsc-input text-xs font-bold"
               />
             </div>
           </div>
@@ -231,7 +233,6 @@ export default function ArenaCoinFlipModal({ isOpen, onClose }) {
             </button>
           </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

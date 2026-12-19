@@ -1,4 +1,5 @@
-import { gamesList } from '../components/games/gamesRegistry';
+const premiumGameDescriptors = import.meta.glob('../components/games/premium-plan/*/description.json');
+const TOTAL_PREMIUM_GAMES = Object.keys(premiumGameDescriptors).length;
 
 const ADMIN_VAULT_SALT = 'gsc-yonia-vault-v1';
 const ADMIN_USER_DIGEST = '3eef834f56f87361df9df44692bde5dbd9f891b72b591b8532552689ac7bf733';
@@ -14,7 +15,7 @@ export const POINTS_PER_PREMIUM_SLOT = 50;
 export const ARENA_BONUS_MIN_MS = 10 * 60 * 1000; // 10 minutes
 
 export function getTotalPremiumGames() {
-  return gamesList.filter((g) => g.plan === 'premium').length;
+  return TOTAL_PREMIUM_GAMES;
 }
 
 /**

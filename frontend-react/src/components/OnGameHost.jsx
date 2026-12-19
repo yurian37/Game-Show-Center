@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, Suspense } from 'react';
 import SvgEmoji from './SvgEmoji';
-import { gamesRegistry } from './games/gamesRegistry';
+import { gamesRegistry, loadGameSerialize } from './games/gamesRegistry';
 import {
   generateInitialsAvatarDataUrl,
   isCustomAvatar,
@@ -177,9 +177,9 @@ export default function OnGameHost({ selectedGames = [], gameMode = '1vs1', init
     return { valid: true };
   };
 
-  const validateGameSetup = (game, setupData, numPlayers) => {
+  const validateGameSetup = async (game, setupData, numPlayers) => {
     const name = game.name;
-    const serializeFn = gamesRegistry[name]?.serialize;
+    const serializeFn = await loadGameSerialize(name);
     const data = serializeFn ? serializeFn(setupData) : setupData;
 
     if (name === 'Roulette' || name === 'Flip Coin') {
@@ -293,10 +293,10 @@ export default function OnGameHost({ selectedGames = [], gameMode = '1vs1', init
   };
 
   // --- SAVE STEPS 1..N: GAME SETUP ---
-  const handleSaveGameStep = (gameIndex) => {
+  const handleSaveGameStep = async (gameIndex) => {
     const game = selectedGames[gameIndex];
     const setupData = gamesSetup[game.name];
-    const result = validateGameSetup(game, setupData, profiles.length);
+    const result = await validateGameSetup(game, setupData, profiles.length);
 
     if (!result.valid) {
       setValidationError(result.message);
@@ -335,15 +335,24 @@ export default function OnGameHost({ selectedGames = [], gameMode = '1vs1', init
         : initialPlayers?.scorePresets
     );
 
+    const serializedPairs = await Promise.all(
+      selectedGames.map(async (game) => {
+        const setupData = gamesSetup[game.name];
+        const serializeFn = await loadGameSerialize(game.name);
+        return {
+          game,
+          setupData,
+          serializedSetup: serializeFn ? serializeFn(setupData) : setupData,
+          packageSetup: serializeFn ? serializeFn(setupData) : { game: game.name, ...setupData }
+        };
+      })
+    );
+
     const masterPackage = {
       gameMode: gameMode,
       numPlayers: sanitizedProfiles.length,
       scorePresets: resolvedScorePresets,
-      setups: selectedGames.map(game => {
-        const setupData = gamesSetup[game.name];
-        const serializeFn = gamesRegistry[game.name]?.serialize;
-        return serializeFn ? serializeFn(setupData) : { game: game.name, ...setupData };
-      })
+      setups: serializedPairs.map((item) => item.packageSetup)
     };
 
     console.log("Submitting Master Match Request to Java Backend:", masterPackage);
@@ -351,17 +360,12 @@ export default function OnGameHost({ selectedGames = [], gameMode = '1vs1', init
     const apiUrl = (import.meta.env.VITE_API_URL || 'http://localhost:8080').replace(/\/+$/, '');
 
     const launchArena = (responseData = null) => {
-      const updatedSelectedGames = selectedGames.map(game => {
-        const setupData = gamesSetup[game.name];
-        const serializeFn = gamesRegistry[game.name]?.serialize;
-        const serializedSetup = serializeFn ? serializeFn(setupData) : setupData;
-        return {
-          ...game,
-          setupData: setupData,
-          setup: setupData || game.setup,
-          serializedSetup: serializedSetup
-        };
-      });
+      const updatedSelectedGames = serializedPairs.map(({ game, setupData, serializedSetup }) => ({
+        ...game,
+        setupData: setupData,
+        setup: setupData || game.setup,
+        serializedSetup: serializedSetup
+      }));
 
       onNavigate('arena', {
         gameMode,
@@ -426,16 +430,17 @@ export default function OnGameHost({ selectedGames = [], gameMode = '1vs1', init
             <button
               type="button"
               key={idx}
+              aria-current={isCurrent ? 'step' : undefined}
               onClick={() => handleStepClick(idx)}
               disabled={!isAccessible}
-              className={`py-2 px-3.5 text-xs font-bold rounded-lg transition-all duration-150 ease-gsc-out flex items-center gap-2 cursor-pointer ${
+              className={`min-h-[44px] py-2 px-3.5 text-xs font-bold rounded-lg transition-all duration-150 ease-gsc-out flex items-center gap-2 border ${
                 isCurrent 
-                  ? 'bg-gsc-accent text-white shadow-sm' 
+                  ? 'bg-gsc-accent border-indigo-400 text-white shadow-sm cursor-pointer' 
                   : isCompleted 
-                    ? 'bg-gsc-elevated text-gsc-success-text border border-emerald-500/30 hover:border-emerald-400/50' 
+                    ? 'bg-gsc-interactive text-gsc-success-text border-gsc-success/55 hover:bg-gsc-interactive-hover shadow-xs cursor-pointer' 
                     : isAccessible
-                      ? 'text-gsc-text-secondary hover:text-gsc-text-primary hover:bg-gsc-elevated/60'
-                      : 'text-gsc-text-muted opacity-40 cursor-not-allowed'
+                      ? 'bg-gsc-interactive text-gsc-text-primary border-gsc-interactive-border hover:bg-gsc-interactive-hover hover:border-gsc-accent shadow-xs cursor-pointer'
+                      : 'bg-transparent border-transparent text-gsc-text-muted opacity-45 cursor-not-allowed'
               }`}
             >
               <span className="font-mono gsc-tabular">{isCompleted ? <SvgEmoji name="check" size={14} /> : `${idx + 1}.`}</span>
@@ -448,12 +453,12 @@ export default function OnGameHost({ selectedGames = [], gameMode = '1vs1', init
 
       {/* VALIDATION ERROR ALERT */}
       {validationError && (
-        <div role="alert" className="mb-6 p-4 rounded-xl bg-rose-950/60 border border-rose-500/40 text-rose-200 text-sm font-semibold flex justify-between items-center animate-fadeIn">
+        <div role="alert" className="mb-6 p-4 rounded-xl bg-gsc-danger-soft border-2 border-gsc-danger text-gsc-danger-text text-sm font-semibold flex justify-between items-center animate-fadeIn">
           <span className="flex items-center gap-2">
             <SvgEmoji name="warning" size={16} />
             <span className="whitespace-pre-line">{validationError}</span>
           </span>
-          <button type="button" onClick={() => setValidationError('')} aria-label="Dismiss error" className="text-rose-200 hover:text-white font-bold text-sm ml-4 cursor-pointer flex items-center">
+          <button type="button" onClick={() => setValidationError('')} aria-label="Dismiss error" className="gsc-touch-target text-gsc-danger-text hover:opacity-75 font-bold text-sm ml-2 rounded-lg cursor-pointer inline-flex items-center justify-center shrink-0">
             <SvgEmoji name="close" size={16} />
           </button>
         </div>
@@ -557,17 +562,26 @@ export default function OnGameHost({ selectedGames = [], gameMode = '1vs1', init
                 </div>
 
                 {GameSetupComponent ? (
-                  <GameSetupComponent
-                    value={gamesSetup[game.name]}
-                    onChange={(newSetup) => {
-                      setGamesSetup(prev => ({
-                        ...prev,
-                        [game.name]: newSetup
-                      }));
-                    }}
-                    numPlayers={profiles.length}
-                    players={profiles}
-                  />
+                  <Suspense
+                    fallback={
+                      <div className="p-8 flex flex-col items-center justify-center gap-2 text-gsc-text-secondary">
+                        <div className="w-6 h-6 rounded-full border-2 border-gsc-border-strong border-t-gsc-accent animate-spin" />
+                        <span className="text-xs font-mono">Loading {game.name} settings…</span>
+                      </div>
+                    }
+                  >
+                    <GameSetupComponent
+                      value={gamesSetup[game.name]}
+                      onChange={(newSetup) => {
+                        setGamesSetup(prev => ({
+                          ...prev,
+                          [game.name]: newSetup
+                        }));
+                      }}
+                      numPlayers={profiles.length}
+                      players={profiles}
+                    />
+                  </Suspense>
                 ) : (
                   <div className="p-4 text-gsc-text-secondary text-sm">No settings panel found for {game.name}.</div>
                 )}

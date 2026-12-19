@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import Modal from './Modal';
 import SvgEmoji from './SvgEmoji';
 import {
   getAllowedPremiumSlots,
@@ -113,45 +114,46 @@ export default function AuthModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose?.();
-      }}
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      ariaLabelledBy="auth-modal-title"
+      ariaDescribedBy="auth-modal-desc"
+      overlayClassName="bg-black/75 backdrop-blur-sm"
+      panelClassName="bg-gsc-surface border border-gsc-border-strong rounded-3xl shadow-2xl w-full max-w-md overflow-hidden"
     >
-      <div className="bg-gsc-surface border border-gsc-border-strong rounded-3xl shadow-2xl w-full max-w-md overflow-hidden">
-        {/* Header */}
-        <div className="px-6 py-5 border-b border-gsc-border-subtle flex items-center justify-between bg-gsc-elevated/60">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gsc-accent/15 border border-gsc-accent/30 flex items-center justify-center">
-              <SvgEmoji name={authState?.role === 'admin' ? 'crown' : 'sparkles'} size={22} />
-            </div>
-            <div>
-              <h2 className="text-base font-black text-gsc-text-primary tracking-tight">
-                {authState?.role === 'admin'
-                  ? 'Administrator Vault'
-                  : authState?.role === 'player'
-                    ? 'Player Profile'
-                    : 'Quick Username Sign In'}
-              </h2>
-              <p className="text-xs text-gsc-text-secondary">
-                {authState?.role === 'admin'
-                  ? 'Full unrestricted studio access'
-                  : authState?.role === 'player'
-                    ? 'No password needed · Points saved automatically'
-                    : 'Enter a username to save points & unlock Premium'}
-              </p>
-            </div>
+      {/* Header */}
+      <div className="px-6 py-5 border-b border-gsc-border-subtle flex items-center justify-between bg-gsc-elevated/60 gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-xl bg-gsc-accent/15 border border-gsc-accent/30 flex items-center justify-center shrink-0">
+            <SvgEmoji name={authState?.role === 'admin' ? 'crown' : 'sparkles'} size={22} />
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close account modal"
-            className="w-8 h-8 rounded-lg bg-gsc-inset border border-gsc-border-subtle text-gsc-text-secondary hover:text-gsc-text-primary flex items-center justify-center cursor-pointer transition-colors"
-          >
-            ✕
-          </button>
+          <div className="min-w-0">
+            <h2 id="auth-modal-title" className="text-base font-black text-gsc-text-primary tracking-tight">
+              {authState?.role === 'admin'
+                ? 'Administrator Vault'
+                : authState?.role === 'player'
+                  ? 'Player Profile'
+                  : 'Quick Username Sign In'}
+            </h2>
+            <p id="auth-modal-desc" className="text-xs text-gsc-text-secondary">
+              {authState?.role === 'admin'
+                ? 'Full unrestricted studio access'
+                : authState?.role === 'player'
+                  ? 'No password needed · Points saved automatically'
+                  : 'Enter a username to save points & unlock Premium'}
+            </p>
+          </div>
         </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close account modal"
+          className="gsc-btn-secondary gsc-touch-target !p-0 shrink-0"
+        >
+          <span aria-hidden="true">✕</span>
+        </button>
+      </div>
 
         {/* Body */}
         <div className="p-6 space-y-5">
@@ -173,7 +175,7 @@ export default function AuthModal({
                   await onSignOut?.();
                   onClose?.();
                 }}
-                className="w-full py-2.5 px-4 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-gsc-danger-text text-xs font-extrabold uppercase tracking-wider transition-colors cursor-pointer"
+                className="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-gsc-danger-text text-xs font-extrabold uppercase tracking-wider transition-colors cursor-pointer"
               >
                 Sign Out Admin Session
               </button>
@@ -231,7 +233,7 @@ export default function AuthModal({
                   await onSignOut?.();
                   onClose?.();
                 }}
-                className="w-full py-2.5 px-4 rounded-xl bg-gsc-elevated hover:bg-rose-500/15 border border-gsc-border-strong hover:border-rose-500/40 text-gsc-text-secondary hover:text-gsc-danger-text text-xs font-extrabold uppercase tracking-wider transition-colors cursor-pointer"
+                className="gsc-btn-secondary w-full py-2.5 px-4 text-xs uppercase tracking-wider hover:border-gsc-danger hover:text-gsc-danger-text"
               >
                 Switch Username / Sign Out
               </button>
@@ -264,13 +266,13 @@ export default function AuthModal({
                     maxLength={32}
                     required
                     autoFocus
-                    className="w-full px-4 py-3 rounded-xl bg-gsc-inset border border-gsc-border-strong text-gsc-text-primary text-sm font-semibold focus:outline-none focus:border-gsc-accent"
+                    className="gsc-input font-semibold"
                   />
                 </div>
                 <button
                   type="submit"
                   disabled={isSubmitting || usernameInput.trim().length < 2}
-                  className="gsc-btn-primary w-full py-3 px-4 text-sm font-extrabold disabled:opacity-50"
+                  className="gsc-btn-primary w-full py-3 px-4 text-sm font-extrabold"
                 >
                   <SvgEmoji name="user" size={16} />
                   <span>{isSubmitting ? 'Signing in...' : 'Continue with Username'}</span>
@@ -280,7 +282,7 @@ export default function AuthModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="w-full py-2.5 px-4 rounded-xl bg-gsc-elevated hover:bg-gsc-inset border border-gsc-border-strong text-gsc-text-secondary hover:text-gsc-text-primary text-xs font-bold transition-colors cursor-pointer"
+                className="gsc-btn-secondary w-full py-2.5 px-4 text-xs"
               >
                 Continue as Guest (1 Premium Slot)
               </button>
@@ -298,7 +300,7 @@ export default function AuthModal({
                     <button
                       type="button"
                       onClick={() => setShowHiddenAdmin(false)}
-                      className="text-[10px] text-gsc-text-muted hover:text-gsc-text-primary cursor-pointer"
+                      className="text-xs font-bold text-gsc-text-muted hover:text-gsc-text-primary cursor-pointer"
                     >
                       Hide
                     </button>
@@ -309,7 +311,7 @@ export default function AuthModal({
                     onChange={(e) => setAdminUser(e.target.value)}
                     placeholder="Administrator ID"
                     autoComplete="off"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-gsc-inset border border-gsc-border-strong text-gsc-text-primary text-xs font-semibold focus:outline-none focus:border-gsc-accent"
+                    className="gsc-input text-xs font-semibold"
                   />
                   <input
                     type="password"
@@ -317,12 +319,12 @@ export default function AuthModal({
                     onChange={(e) => setAdminPass(e.target.value)}
                     placeholder="Access Passkey"
                     autoComplete="off"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-gsc-inset border border-gsc-border-strong text-gsc-text-primary text-xs font-semibold focus:outline-none focus:border-gsc-accent"
+                    className="gsc-input text-xs font-semibold"
                   />
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="w-full py-2.5 px-4 rounded-xl bg-gsc-gold hover:opacity-90 text-slate-950 text-xs font-black uppercase tracking-wider transition-all cursor-pointer disabled:opacity-60"
+                    className="gsc-btn-gold w-full py-2.5 px-4 text-xs uppercase tracking-wider"
                   >
                     {isSubmitting ? 'Verifying...' : 'Unlock Studio Admin'}
                   </button>
@@ -348,7 +350,6 @@ export default function AuthModal({
           </span>
           <span className="tabular-nums">Username Auth</span>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

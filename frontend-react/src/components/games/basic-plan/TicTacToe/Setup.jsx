@@ -12,19 +12,19 @@ export default function TicTacToeSetup({ value, onChange }) {
   };
 
   const options = [
-    { key: 'red', label: 'Red Team', icon: 'circle-dot', style: 'border-rose-500/20 hover:border-rose-500/50 text-rose-300 bg-rose-500/5' },
-    { key: 'blue', label: 'Blue Team', icon: 'circle-dot', style: 'border-sky-500/20 hover:border-sky-500/50 text-sky-300 bg-sky-500/5' },
-    { key: 'random', label: 'Random', icon: 'dice', style: 'border-amber-500/20 hover:border-amber-500/50 text-amber-300 bg-amber-500/5' }
+    { key: 'red', label: 'Red Team', icon: 'circle-dot', activeStyle: 'bg-rose-600 border-rose-500 text-white shadow-md', idleStyle: 'gsc-interactive-card text-rose-800 dark:text-rose-300 hover:border-rose-500' },
+    { key: 'blue', label: 'Blue Team', icon: 'circle-dot', activeStyle: 'bg-sky-600 border-sky-500 text-white shadow-md', idleStyle: 'gsc-interactive-card text-sky-800 dark:text-sky-300 hover:border-sky-500' },
+    { key: 'random', label: 'Random', icon: 'dice', activeStyle: 'bg-gsc-gold border-amber-600 text-[#1c170e] shadow-md', idleStyle: 'gsc-interactive-card text-gsc-gold-text hover:border-gsc-gold' }
   ];
 
   return (
-    <div className="bg-[#1b2238] p-6 rounded-2xl border border-slate-800 animate-fadeIn">
-      <h3 className="text-lg font-black text-purple-300 mb-2">TicTacToe Configuration</h3>
-      <p className="text-xs text-slate-400 mb-6">
+    <div className="bg-gsc-surface p-6 rounded-2xl border border-gsc-border-subtle animate-fadeIn text-gsc-text-primary">
+      <h3 className="text-lg font-black text-gsc-accent-text mb-2">TicTacToe Configuration</h3>
+      <p className="text-xs text-gsc-text-secondary mb-6">
         Select which team will start the TicTacToe match.
       </p>
 
-      <label className="block text-[11px] font-black text-indigo-300 uppercase tracking-wider mb-3">
+      <label className="block text-[11px] font-black text-gsc-accent-text uppercase tracking-wider mb-3">
         Starting Team
       </label>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-xl">
@@ -34,11 +34,10 @@ export default function TicTacToeSetup({ value, onChange }) {
             <button
               key={opt.key}
               type="button"
+              aria-pressed={isActive}
               onClick={() => selectTeam(opt.key)}
-              className={`p-4 rounded-xl border font-bold text-sm text-center transition-all ${opt.style} ${
-                isActive 
-                  ? 'ring-2 ring-indigo-500 border-indigo-500 bg-indigo-500/10 text-indigo-200' 
-                  : 'opacity-70 hover:opacity-100'
+              className={`min-h-[52px] p-4 rounded-xl border-2 font-bold text-sm text-center transition-all cursor-pointer active:scale-[0.98] ${
+                isActive ? opt.activeStyle : opt.idleStyle
               }`}
             >
               {opt.icon ? <span className="flex items-center justify-center gap-1.5"><SvgEmoji name={opt.icon} /> {opt.label}</span> : opt.label}
