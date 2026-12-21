@@ -59,7 +59,7 @@ export default function CookieConsentBanner({ onOpenPrivacyPolicy }) {
               Privacy &amp; Cookie Preferences
             </h4>
             <p className="text-xs text-gsc-text-secondary leading-relaxed max-w-2xl">
-              We use strictly necessary session cookies for security and core navigation. Game Show Center runs purely in-memory in your browser—<strong className="text-gsc-text-primary">we do not store or archive your custom activity configurations or match setups on remote servers</strong>. With your consent, verified partner networks (Adsterra) use anonymous identifiers to deliver relevant sponsorships that keep this platform free.
+              We use strictly necessary session cookies for security and core navigation. Game Show Center runs purely in-memory in your browser—<strong className="text-gsc-text-primary">we do not store or archive your custom activity configurations or match setups on remote servers</strong>. With your consent, we use anonymous Google Analytics metrics to improve the platform and verified partner networks (Adsterra) to deliver sponsorships that keep it free.
             </p>
           </div>
         </div>

@@ -35,6 +35,21 @@ import {
   signOutAll,
   subscribeToAuthState,
 } from './services/authService';
+import {
+  initAnalyticsConsentBridge,
+  trackMatchCompleted,
+  trackRoundStarted,
+  trackScreenView,
+  trackUserSignIn,
+} from './services/analytics';
+
+const SCREEN_TITLES = {
+  home: 'Game Show Center – Live Classroom & Event Gameshows',
+  settings: 'Game Settings | Game Show Center',
+  host: 'Host Production Deck | Game Show Center',
+  arena: 'Live Arena Stage | Game Show Center',
+  winner: 'Championship Podium | Game Show Center',
+};
 
 class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -156,6 +171,15 @@ export default function App() {
     return unsubscribe;
   }, []);
 
+  useEffect(() => {
+    return initAnalyticsConsentBridge();
+  }, []);
+
+  useEffect(() => {
+    document.title = SCREEN_TITLES[screen] || SCREEN_TITLES.home;
+    trackScreenView(screen);
+  }, [screen]);
+
   const handleOpenAuthModal = () => {
     setIsAuthModalOpen(true);
   };
@@ -196,12 +220,25 @@ export default function App() {
   const handleNavigate = (view, data = null) => {
     soundManager.stopAll();
 
-    // Track Arena entry time for the 10-minute completion bonus
+    // Track Arena entry time for the 10-minute completion bonus & analytics
     if (view === 'arena') {
       arenaEnteredAtRef.current = Date.now();
+      const nextGames = data?.selectedGames || matchData?.selectedGames || [];
+      trackRoundStarted({
+        gameMode: data?.gameMode || matchData?.gameMode || '1vs1',
+        gameCount: nextGames.length,
+      });
     }
 
-    // Check 10-minute Arena completion bonus when finishing the round (arena -> winner)
+    // Track match completion & 10-minute Arena completion bonus (arena -> winner)
+    if (screen === 'arena' && view === 'winner') {
+      const finishedGames = data?.selectedGames || matchData?.selectedGames || [];
+      trackMatchCompleted({
+        gameMode: data?.gameMode || matchData?.gameMode || '1vs1',
+        gameCount: finishedGames.length,
+      });
+    }
+
     if (screen === 'arena' && view === 'winner' && authState.role === 'player') {
       const enteredAt = arenaEnteredAtRef.current;
       const sessionKey = matchData?.matchSessionId || `arena_${enteredAt || 0}`;
@@ -545,6 +582,7 @@ export default function App() {
             authState={authState}
             onPlayerLoginSuccess={(playerAuth) => {
               setAuthState(playerAuth);
+              trackUserSignIn(playerAuth.providerId);
               showPointsNotice(
                 playerAuth.isNewUser
                   ? `Welcome, ${playerAuth.displayName}! Play rounds to earn points and unlock Premium games.`
@@ -554,6 +592,7 @@ export default function App() {
             }}
             onAdminLoginSuccess={(adminAuth) => {
               setAuthState(adminAuth);
+              trackUserSignIn(adminAuth.providerId);
               showPointsNotice('Studio Admin role verified — all Basic & Premium games unlocked.', true);
             }}
             onProfileRefresh={(refreshedAuth) => {
