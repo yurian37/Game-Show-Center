@@ -1,9 +1,0 @@
-{
-  "game" : "Guess_Character",
-  "battleRoyale" : false,
-  "rounds_per_player" : 3,
-  "enable_timer" : true,
-  "timer_seconds" : 30,
-  "media_pool" : [ "games/Guess Character/images/ai_spongebob_squarepants_1_46892278.jpg", "games/Guess Character/images/ai_patrick_star_1_46921482.jpg", "games/Guess Character/images/ai_squidward_tentacles_1_46965167.jpg", "games/Guess Character/images/ai_mr_krabs_1_47013252.jpg", "games/Guess Character/images/ai_plankton_1_47154647.jpg", "games/Guess Character/images/ai_danny_phantom_1_47198895.jpg", "games/Guess Character/images/ai_sam_manson_1_47228030.jpg", "games/Guess Character/images/ai_tucker_foley_1_47267512.jpg", "games/Guess Character/images/ai_samurai_jack_1_47428561.jpg", "games/Guess Character/images/ai_genji_1_47716239.jpg" ],
-  "copyright_warnings" : [ "games/Guess Character/images/ai_sam_manson_1_47228030.jpg", "games/Guess Character/images/ai_mr_krabs_1_47013252.jpg", "games/Guess Character/images/ai_spongebob_squarepants_1_46892278.jpg", "games/Guess Character/images/ai_squidward_tentacles_1_46965167.jpg", "games/Guess Character/images/ai_tucker_foley_1_47267512.jpg", "games/Guess Character/images/ai_samurai_jack_1_47428561.jpg", "games/Guess Character/images/ai_patrick_star_1_46921482.jpg", "games/Guess Character/images/ai_danny_phantom_1_47198895.jpg" ]
-}

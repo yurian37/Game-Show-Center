@@ -135,3 +135,7 @@ logs/
 **/logs/
 *.log
 
+
+# Template Offline (local only, excluded from GitHub)
+template-offline/
+
