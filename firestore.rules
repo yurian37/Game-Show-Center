@@ -1,0 +1,149 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // REUSABLE HARDENED HELPERS
+    // =========================================================================
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Protected Admin check:
+    // 1. Dedicated read-only /admins/{uid} document (created in Firebase Console), OR
+    // 2. Protected role == 'admin' field on /users/{uid} (non-escalatable by clients), OR
+    // 3. Verified project owner bootstrap email.
+    function isAdmin() {
+      return isEmailVerified() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (
+          exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+        ) ||
+        request.auth.token.email == 'pvalencianocr@gmail.com'
+      );
+    }
+
+    // =========================================================================
+    // ENTITY VALIDATION BLUEPRINT: UserProfile
+    // Synchronized with firebase-blueprint.json
+    // =========================================================================
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'points', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'role', 'points', 'createdAt', 'updatedAt'])
+        && data.uid is string
+        && data.uid == userId
+        && isValidId(data.uid)
+        && data.displayName is string
+        && data.displayName.size() >= 2
+        && data.displayName.size() <= 48
+        && (!('email' in data) || data.email == null || (data.email is string && data.email.size() <= 254))
+        && (!('photoURL' in data) || data.photoURL == null || (data.photoURL is string && data.photoURL.size() <= 512))
+        && data.role is string
+        && data.role in ['player', 'admin']
+        && data.points is int
+        && data.points >= 0
+        && data.points <= 200
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // =========================================================================
+    // COLLECTION: /users/{userId}
+    // Private user profiles, protected RBAC role, and capped reward points
+    // =========================================================================
+
+    match /users/{userId} {
+      // Strict PII isolation: only the owner or an admin can read a profile
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+
+      // Prevent user scraping; only admins may list user documents
+      allow list: if isAdmin();
+
+      // Users can initialize their own profile ONLY as 'player' with 0 points
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().role == 'player'
+        && incoming().points == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (!('email' in incoming()) || incoming().email == null || incoming().email == request.auth.token.email);
+
+      // Action-based updates wrapped in isValidUserProfile
+      allow update: if isSignedIn()
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Tier 1: Verified Admin can manage profile fields including role and points
+          isAdmin()
+          ||
+          // Tier 2 — Action: Award earned gameplay points (verified email required, +1..+5 per write, max 200)
+          (
+            isOwner(userId)
+            && isEmailVerified()
+            && incoming().role == existing().role
+            && incoming().diff(existing()).affectedKeys().hasOnly(['points', 'updatedAt'])
+            && incoming().points > existing().points
+            && incoming().points <= existing().points + 5
+            && incoming().points <= 200
+          )
+          ||
+          // Tier 2 — Action: Update own displayName / photoURL without touching role or points
+          (
+            isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().points == existing().points
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isAdmin();
+    }
+
+    // =========================================================================
+    // COLLECTION: /admins/{userId}
+    // Protected Admin role registry — NEVER writable from client SDKs.
+    // Manage exclusively in Firebase Console -> Firestore Database -> admins/{uid}
+    // =========================================================================
+
+    match /admins/{userId} {
+      // A signed-in user may only check whether their own UID exists in /admins
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+  }
+}

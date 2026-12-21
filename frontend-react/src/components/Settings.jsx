@@ -151,7 +151,7 @@ export default function Settings({ onNavigate, authState, onOpenAuthModal, onRou
           const hint =
             authState?.role === 'player'
               ? `Maximum ${maxPremiumAllowed} Premium game${maxPremiumAllowed > 1 ? 's' : ''} unlocked (${authState.points || 0} pts). Earn 50 pts to unlock another Premium slot.`
-              : `Guests can select up to ${maxPremiumAllowed} Premium game per match. Sign in with a username to earn points and unlock more!`;
+              : `Guests can select up to ${maxPremiumAllowed} Premium game per match. Sign in with Google or email to earn points and unlock more!`;
           showToast(hint, "warning");
           return;
         }

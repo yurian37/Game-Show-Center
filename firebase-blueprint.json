@@ -1,0 +1,85 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile, protected role, and accumulated reward points for Game Show Center Web.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Authentication UID matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Public display name shown in the Studio header and profile modal.",
+          "minLength": 2,
+          "maxLength": 48
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "User email address from Firebase Auth (private to owner and admins).",
+          "maxLength": 254
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Optional avatar URL from Google Sign-In.",
+          "maxLength": 512
+        },
+        "role": {
+          "type": "string",
+          "enum": ["player", "admin"],
+          "description": "Protected RBAC role. Clients can only initialize 'player' and cannot escalate to 'admin'."
+        },
+        "points": {
+          "type": "integer",
+          "description": "Accumulated reward points (0 to 200) unlocking simultaneous Premium game slots."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last profile or points update."
+        }
+      },
+      "required": ["uid", "displayName", "role", "points", "createdAt", "updatedAt"]
+    },
+    "AdminRoleGrant": {
+      "title": "AdminRoleGrant",
+      "description": "Protected admin marker document managed strictly in Firebase Console or Admin SDK (never writable by clients).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Authentication UID granted Studio Admin access.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional administrative note.",
+          "maxLength": 200
+        }
+      },
+      "required": ["uid"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Per-user profile document storing displayName, private email, protected role, and reward points."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRoleGrant" },
+      "description": "Protected admin registry; client writes are permanently denied and each user can only check their own UID."
+    }
+  }
+}

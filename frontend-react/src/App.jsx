@@ -32,9 +32,8 @@ import {
   awardPlayerPoints,
   getGuestAuthState,
   getMaxPoints,
-  isAdminSessionActive,
-  restoreSavedUserSession,
   signOutAll,
+  subscribeToAuthState,
 } from './services/authService';
 
 class ErrorBoundary extends React.Component {
@@ -134,29 +133,14 @@ export default function App() {
   const [isLegalModalOpen, setIsLegalModalOpen] = useState(false);
   const [legalInitialTab, setLegalInitialTab] = useState('privacy');
 
-  // 3.1. Auth State (Guest / Google / Encrypted Admin) & Points Rewards
-  const [authState, setAuthState] = useState(() => {
-    if (isAdminSessionActive()) {
-      return {
-        role: 'admin',
-        id: 'admin-vault',
-        displayName: 'Studio Admin',
-        email: null,
-        avatarUrl: null,
-        points: getMaxPoints(),
-      };
-    }
-    return getGuestAuthState();
-  });
+  // 3.1. Auth State (Guest / Firebase Player / Protected Firestore Admin) & Points Rewards
+  const [authState, setAuthState] = useState(() => getGuestAuthState());
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
-  const [authRevealAdmin, setAuthRevealAdmin] = useState(false);
   const [pointsNotice, setPointsNotice] = useState(null);
 
   const arenaEnteredAtRef = useRef(null);
   const awardedRoundIdsRef = useRef(new Set());
   const awardedArenaFinishRef = useRef(new Set());
-  const headerBadgeTapCountRef = useRef(0);
-  const headerBadgeTimerRef = useRef(null);
 
   const showPointsNotice = (message, highlight = false) => {
     setPointsNotice({ message, highlight });
@@ -166,37 +150,14 @@ export default function App() {
   };
 
   useEffect(() => {
-    let isMounted = true;
-
-    restoreSavedUserSession().then((restored) => {
-      if (isMounted && restored) {
-        setAuthState(restored);
-      }
+    const unsubscribe = subscribeToAuthState((nextAuthState) => {
+      setAuthState(nextAuthState);
     });
-
-    return () => {
-      isMounted = false;
-      if (headerBadgeTimerRef.current) clearTimeout(headerBadgeTimerRef.current);
-    };
+    return unsubscribe;
   }, []);
 
-  const handleOpenAuthModal = (revealAdmin = false) => {
-    setAuthRevealAdmin(Boolean(revealAdmin && authState.role === 'guest'));
+  const handleOpenAuthModal = () => {
     setIsAuthModalOpen(true);
-  };
-
-  const handleHeaderStudioTap = () => {
-    if (authState.role !== 'guest') return;
-    if (headerBadgeTimerRef.current) clearTimeout(headerBadgeTimerRef.current);
-    headerBadgeTapCountRef.current += 1;
-    if (headerBadgeTapCountRef.current >= 5) {
-      headerBadgeTapCountRef.current = 0;
-      handleOpenAuthModal(true);
-    } else {
-      headerBadgeTimerRef.current = setTimeout(() => {
-        headerBadgeTapCountRef.current = 0;
-      }, 2500);
-    }
   };
 
   const handleSignOut = async () => {
@@ -211,6 +172,10 @@ export default function App() {
     awardedRoundIdsRef.current.add(key);
 
     const res = await awardPlayerPoints(authState, 1);
+    if (res.requiresEmailVerification) {
+      showPointsNotice('Verify your email in your Profile to start earning cloud points!', false);
+      return;
+    }
     if (res.awarded) {
       setAuthState((prev) => ({ ...prev, points: res.newPoints }));
       showPointsNotice(
@@ -374,13 +339,13 @@ export default function App() {
           </button>
           <button
             type="button"
-            onClick={() => handleOpenAuthModal(false)}
+            onClick={handleOpenAuthModal}
             title={
               authState.role === 'admin'
-                ? 'Administrator Vault Active'
+                ? 'Studio Administrator Active (Protected Firestore Role)'
                 : authState.role === 'player'
                   ? `${authState.displayName} (${authState.points}/${getMaxPoints()} pts)`
-                  : 'Sign in with a username to earn points & unlock more Premium games'
+                  : 'Sign in with Google or Email to earn points & unlock Premium games'
             }
             className={`min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg border shadow-xs text-xs font-bold transition-all duration-150 cursor-pointer ${
               authState.role === 'admin'
@@ -397,7 +362,16 @@ export default function App() {
               </>
             ) : authState.role === 'player' ? (
               <>
-                <SvgEmoji name="user" size={14} />
+                {authState.photoURL ? (
+                  <img
+                    src={authState.photoURL}
+                    alt=""
+                    referrerPolicy="no-referrer"
+                    className="w-5 h-5 rounded-full object-cover border border-gsc-accent/40 shrink-0"
+                  />
+                ) : (
+                  <SvgEmoji name="user" size={14} />
+                )}
                 <span className="hidden md:inline max-w-[96px] truncate">{authState.displayName}</span>
                 <span className="font-mono gsc-tabular text-gsc-gold-text">{authState.points} pts</span>
               </>
@@ -408,10 +382,7 @@ export default function App() {
               </>
             )}
           </button>
-          <div
-            onClick={handleHeaderStudioTap}
-            className="bg-gsc-inset border border-gsc-border-subtle rounded-lg px-3 py-1 text-xs ml-1 select-none"
-          >
+          <div className="bg-gsc-inset border border-gsc-border-subtle rounded-lg px-3 py-1 text-xs ml-1 select-none">
             <span className="text-gsc-text-muted">by </span>
             <span className="font-bold text-gsc-text-secondary">YonIA Enterprise</span>
           </div>
@@ -447,7 +418,7 @@ export default function App() {
                 <Settings
                   onNavigate={handleNavigate}
                   authState={authState}
-                  onOpenAuthModal={() => handleOpenAuthModal(false)}
+                  onOpenAuthModal={handleOpenAuthModal}
                   onRoundCreated={handleRoundCreated}
                 />
               )}
@@ -565,14 +536,13 @@ export default function App() {
         </div>
       )}
 
-      {/* MODAL DE AUTENTICACION (USERNAME / GUEST / HIDDEN ADMIN VAULT) */}
+      {/* MODAL DE AUTENTICACION (FIREBASE GOOGLE / EMAIL & PROTECTED FIRESTORE ADMIN) */}
       {isAuthModalOpen && (
         <Suspense fallback={null}>
           <AuthModal
             isOpen={isAuthModalOpen}
             onClose={() => setIsAuthModalOpen(false)}
             authState={authState}
-            initialRevealAdmin={authRevealAdmin}
             onPlayerLoginSuccess={(playerAuth) => {
               setAuthState(playerAuth);
               showPointsNotice(
@@ -584,7 +554,10 @@ export default function App() {
             }}
             onAdminLoginSuccess={(adminAuth) => {
               setAuthState(adminAuth);
-              showPointsNotice('Studio Admin Vault unlocked — all Basic & Premium games available.', true);
+              showPointsNotice('Studio Admin role verified — all Basic & Premium games unlocked.', true);
+            }}
+            onProfileRefresh={(refreshedAuth) => {
+              setAuthState(refreshedAuth);
             }}
             onSignOut={handleSignOut}
           />
