@@ -1,100 +1,98 @@
 ================================================================================
               GAME SHOW CENTER OFFLINE - MANUAL DEL PROGRAMADOR
-      GUÃA TÃ‰CNICA DE ARQUITECTURA, EXTENSIÃ“N, IA LOCAL (RAG) Y MINIJUEGOS
-                               YONIA ENTERPRISE
+      GUÍA TÉCNICA DE DESARROLLO DE PLUGINS, ARQUITECTURA MODULAR E IA LOCAL
+                                YONIA ENTERPRISE
 ================================================================================
 
-FECHA: Septiembre 2026
-VERSIÃ“N DEL ENTORNO: 1.0.0 Standalone Runtime & Developer SDK (Release Oficial)
-TECNOLOGÃA CORE: Java 21+ / JavaFX 22 / Jackson JSON / Dynamic ClassLoader / Local AI (GGUF / RAG / Vision)
+FECHA: Noviembre 2026
+VERSIÓN DE LA PLATAFORMA: 1.2.0 Standalone Desktop (Release Oficial)
+DESTINATARIOS: Desarrolladores de minijuegos, integradores y administradores técnicos
+ENTORNO DE EJECUCIÓN: GameShowCenter.exe (Windows 10 / 11 64-bit con JRE embebido)
+TECNOLOGÍA CORE: Java 17/21 / JavaFX 22 / Jackson / In-Memory Plugin ClassLoader / Local AI (GGUF + RAG)
 
 
 --------------------------------------------------------------------------------
-1. INTRODUCCIÃ“N Y DESARROLLO SIN NECESIDAD DEL EJECUTABLE (.EXE)
+1. INTRODUCCIÓN: DESARROLLO MODULAR CON EL EJECUTABLE COMPILADO
 --------------------------------------------------------------------------------
-En Game Show Center, los programadores de nuevas unidades y minijuegos NO necesitan
-poseer ni compilar el archivo ejecutable de producciÃ³n (`GameShowCenter.exe`).
+Game Show Center está concebido bajo una arquitectura de micro-kernel desacoplada.
+Tanto los usuarios finales como los programadores de extensiones reciben la distribución
+compilada y autónoma de la aplicación:
 
-El sistema estÃ¡ diseÃ±ado con una arquitectura modular desacoplada que permite dos
-flujos de trabajo completos de desarrollo:
+    release\GameShowCenter\
+    ├── GameShowCenter.exe        # Ejecutable nativo principal
+    ├── runtime\                  # Entorno Java Runtime (JRE 21) embebido
+    ├── app\                      # Binarios del core protegidos
+    ├── assets\                   # Recursos multimedia globales
+    ├── games\                    # Directorio de minijuegos instalados
+    └── megacores\                # Directorio para depositar paquetes MegaCore (.zip)
 
-A. Flujo de Desarrollo Directo con Maven (Recomendado para programadores del proyecto):
-   - Si tienes acceso al cÃ³digo fuente o plantilla del proyecto:
-     1. Abre una terminal en la carpeta `template-offline/`.
-     2. Ejecuta el comando de desarrollo:
-        * En Windows:   `.\mvnw.cmd javafx:run`
-        * En Linux/Mac: `./mvnw javafx:run`
-     3. La aplicaciÃ³n completa se compilarÃ¡ y ejecutarÃ¡ en caliente, escaneando
-        automÃ¡ticamente cualquier carpeta de juego dentro de `games/` o
-        `template-offline/games/`.
-   - ActivaciÃ³n de Licencia para Pruebas de Desarrollo:
-     Para pruebas locales, genera un archivo de licencia `.lic` mediante el generador
-     administrativo `Generate-License.bat` o `LicenseEncryptorTool` en el entorno de test.
+NO se requiere acceso al código fuente en bruto del core ni recompilar el ejecutable.
+Los programadores desarrollan minijuegos independientes en sus propios entornos de
+trabajo (IntelliJ IDEA, Eclipse, VS Code o NetBeans) y los integran en caliente
+como plugins ejecutables (`game.jar`) dentro de la plataforma.
 
-B. Flujo de Desarrollo Modular Externo (Plugin AutÃ³nomo):
-   - Si eres un desarrollador externo creando un minijuego independiente para distribuir
-     a usuarios finales:
-     1. Solo necesitas Java 17+ o 21+ y las dependencias estÃ¡ndar de JavaFX y Jackson
-        (disponibles en Maven Central).
-     2. Desarrollas tu clase visual (Stage) y tu editor opcional (SetupEditor) en tu
-        propio IDE (IntelliJ IDEA, Eclipse, VS Code, NetBeans).
-     3. Compilas tu cÃ³digo y generas un archivo `.jar` (ej. `mi-juego.jar`) o copias
-        los archivos `.class` a una subcarpeta `classes/`.
-     4. Al entregar tu juego, el usuario final solo coloca tu carpeta en `games/` y el
-        motor de `GamePluginClassLoader` cargarÃ¡ tu cÃ³digo de forma automÃ¡tica.
+Flujo de Trabajo del Desarrollador:
+1. Creas un proyecto Java estándar (Maven o Gradle) con dependencias a JavaFX y Jackson.
+2. Implementas la vista del minijuego (`Region`) y opcionalmente el editor (`IGameSetupEditor`).
+3. Compilas tu código y generas el archivo `game.jar`.
+4. Creas los archivos descriptores `description.json` y `setup.json`.
+5. Colocas la carpeta resultante en `games/<NombreDeTuJuego>/` del ejecutable o la
+   empaquetas dentro de un archivo `.zip` (MegaCore).
+6. Al iniciar `GameShowCenter.exe`, el motor `GamePluginClassLoader` detecta tu juego,
+   valida las restricciones de seguridad y lo ejecuta directamente en la Arena.
 
 
 --------------------------------------------------------------------------------
-2. ESTRUCTURA DE ARCHIVOS DE UN MINIJUEGO
+2. ESTRUCTURA COMPLETA DE UN MINIJUEGO MODULAR
 --------------------------------------------------------------------------------
-Para que el motor de Game Show Center reconozca y ejecute un nuevo minijuego, se
-debe crear una subcarpeta dentro de `games/`:
+Para que el motor de Game Show Center reconozca, cargue y ejecute un minijuego, debe
+existir una carpeta dedicada dentro del directorio `games/`:
 
 Ruta: `games/<Nombre_Del_Juego>/`
 
-Dentro de dicha carpeta, se definen los siguientes archivos:
+Dentro de dicha carpeta, se organizan los siguientes componentes:
 
-1. `description.json` (Obligatorio):
-   Manifiesto que define el nombre, autor, clases Java a instanciar, compatibilidad de
-   modos de juego (1vs1, team, FREE_FOR_ALL) e instrucciones en varios idiomas.
+1. `game.jar` (Obligatorio para la lógica del juego):
+   Archivo JAR ejecutable que contiene el bytecode compilado de tu minijuego:
+   - Clase principal del escenario (`*FxStage.class` y sus clases internas `$*.class`).
+   - Clase editora de ajustes (`*SetupEditor.class` y sus clases internas `$*.class`).
+   - Modelos de datos o utilidades propias del juego.
 
-2. `setup.json` (Obligatorio o Altamente Recomendado):
-   Estructura de datos inicial del juego (banco de preguntas, respuestas, tiempos,
-   palabras, ponderaciones o parÃ¡metros numÃ©ricos).
+2. `description.json` (Obligatorio):
+   Manifiesto descriptivo con metadatos, nombres completos de clases (FQN), versión
+   semántica, compatibilidad de modos de juego (1vs1, team, FREE_FOR_ALL) y reglas
+   multilenguaje (Español, Inglés, Francés, Portugués).
 
-3. CÃ³digo Java Compilado del Juego (Elige UNA de las modalidades):
-   - Modalidad A (Recomendada para Plugins): Archivo `.jar` (ej. `game.jar` o `mi-juego.jar`)
-     colocado directamente en la carpeta del juego. `GamePluginClassLoader` lo aÃ±ade
-     automÃ¡ticamente a su ClassPath aislado.
-   - Modalidad B (Desarrollo RÃ¡pido): Subcarpeta `classes/` conteniendo la estructura
-     de paquetes compilada (ej: `classes/com/miempresa/juego/MiStage.class`).
-   - Modalidad C (CÃ³digo en el Core): Clase compilada dentro del proyecto base
-     (al usar `.\mvnw.cmd javafx:run`).
+3. `setup.json` (Obligatorio o Altamente Recomendado):
+   Estructura de datos inicial del juego (preguntas, respuestas, tiempos, palabras,
+   ponderaciones o parámetros numéricos). Si el usuario edita estos datos desde la
+   interfaz, el sistema preservará sus cambios sin alterarlos.
 
-4. `ai_prompt.json` (Opcional - IntegraciÃ³n con Inteligencia Artificial Local):
-   Define las plantillas de prompts y el esquema de generaciÃ³n de contenido automÃ¡tico
-   mediante el modelo local de IA y la base documental RAG (ver SecciÃ³n 6).
+4. `ai_prompt.json` (Opcional - Inteligencia Artificial Local y RAG):
+   Define las plantillas de prompts y el esquema de generación de contenido automático
+   mediante el motor de IA local y los documentos PDF cargados por el usuario.
 
-5. Archivos de Reglas Multilenguaje (Opcionales):
-   `instructions.json` o archivos planos (`instructions_es.txt`, `instructions_en.txt`, etc.).
+5. Subcarpeta `images/` (Opcional):
+   Almacena imágenes o fotografías locales utilizadas por el minijuego (ej. Snap Solve,
+   GeoLocation, Guess Character).
 
-6. Subcarpeta `images/` (Opcional - Juegos multimedia):
-   Almacena imÃ¡genes locales precargadas o generadas/descargadas por el asistente de IA
-   (ej. Snap Solve, GeoLocation, Guess Character).
+6. Recursos Multimedia Globales (`assets/games/<directorio>/`):
+   Si tu juego requiere fuentes de audio, efectos de sonido o elementos gráficos
+   compartidos, se ubican en la carpeta `assets/games/` de la instalación.
 
 
 --------------------------------------------------------------------------------
-3. ESPECIFICACIÃ“N DEL ARCHIVO `description.json`
+3. ESPECIFICACIÓN DEL MANIFIESTO `description.json`
 --------------------------------------------------------------------------------
-Ejemplo completo y vÃ¡lido de `description.json`:
+Ejemplo canónico y válido de `description.json`:
 ```json
 {
-  "index": 12,
   "name": "Super Math Challenge",
-  "author": "Facultad de Ingenieria",
+  "version": "1.0.0",
+  "author": "Laboratorio de Innovacion Educativa",
   "description": "Resuelve calculos mentales rapidos antes de que se agote el tiempo.",
-  "stageClass": "com.universidad.games.MathChallengeStage",
-  "editorClass": "com.universidad.games.MathChallengeSetupEditor",
+  "stageClass": "com.gameshowcenter.offline.games.views.MathChallengeFxStage",
+  "editorClass": "com.gameshowcenter.offline.games.editors.MathChallengeSetupEditor",
   "available": ["1vs1", "team", "FREE_FOR_ALL"],
   "instructions": [
     "Aparecera una operacion matematica en la pantalla central.",
@@ -145,438 +143,244 @@ Ejemplo completo y vÃ¡lido de `description.json`:
 }
 ```
 
-Propiedades clave:
-- `stageClass` (string - FQN): Clase JavaFX principal del juego.
-- `editorClass` (string - FQN, opcional): Clase editora que implementa `IGameSetupEditor`.
+Campos Clave:
+- `name` (string): Nombre oficial del minijuego.
+- `version` (string): Versión semántica (ej. "1.0.0", "1.1.0", "2.0.0").
+- `stageClass` (string - FQN): Clase visual principal que se cargará desde `game.jar`.
+- `editorClass` (string - FQN): Clase opcional que implementa `IGameSetupEditor`.
 - `available` (array): Modos de competencia soportados (`"1vs1"`, `"team"`, `"FREE_FOR_ALL"`).
+- `instructions` (array o string): Reglas mostradas en el botón "📖 Instrucciones".
+- `translations` (object): Soporte simultáneo en `es`, `en`, `fr` y `pt`.
 
 
 --------------------------------------------------------------------------------
-4. REQUERIMIENTOS DE CÃ“DIGO JAVA (CONTRATOS E INTERFACES)
+4. CONTRATOS E INTERFACES DE CÓDIGO JAVA (API DE PLUGINS)
 --------------------------------------------------------------------------------
 
-A. Contrato de la Vista Principal (`stageClass`):
-   1. Debe heredar de `javafx.scene.layout.Region` (por ejemplo: `VBox`, `StackPane`,
-      `BorderPane` o `Pane`).
-   2. Debe ser pÃºblica (`public class`) y proveer al menos uno de los siguientes
-      constructores pÃºblicos:
+A. Dependencias para tu Entorno de Desarrollo (Maven / Gradle):
+   Para compilar tu `game.jar`, solo requieres agregar en tu proyecto personal:
+   - Java 17 o 21.
+   - `org.openjfx:javafx-controls:21.0.2` (o superior).
+   - `com.fasterxml.jackson.core:jackson-databind:2.17.0` (o superior).
 
-      Constructor A (Recomendado con callback de ganador - 3 argumentos):
+B. Contrato de la Vista Principal (`stageClass`):
+   1. Debe heredar de `javafx.scene.layout.Region` (StackPane, VBox, BorderPane, etc.).
+   2. Debe ser pública (`public class`).
+   3. Debe proporcionar al menos uno de los siguientes constructores públicos:
+
+      Constructor A (Recomendado con callback de ganador - 3 parámetros):
       ```java
-      public MiJuegoStage(
+      public MiJuegoFxStage(
           List<com.gameshowcenter.offline.model.Competitor> profiles,
           com.fasterxml.jackson.databind.JsonNode setupData,
           java.util.function.Consumer<com.gameshowcenter.offline.model.Competitor> winnerListener
       )
       ```
 
-      Constructor B (Simplificado - 2 argumentos):
+      Constructor B (Simplificado - 2 parámetros):
       ```java
-      public MiJuegoStage(
+      public MiJuegoFxStage(
           List<com.gameshowcenter.offline.model.Competitor> profiles,
           com.fasterxml.jackson.databind.JsonNode setupData
       )
       ```
 
-   3. Objetos disponibles en los parÃ¡metros:
-      - `profiles`: Lista de participantes activos (`Competitor`). MÃ©todos:
-        * `getId()`: Identificador interno ("Player #1", "Team #1", etc.).
-        * `getName()`: Nombre asignado por el usuario en los ajustes.
-        * `getAvatarPath()`: Ruta al archivo de imagen seleccionado por el usuario.
-      - `setupData`: Estructura JSON cargada desde `setup.json`.
-      - `winnerListener`: Consumidor opcional. Invocar `winnerListener.accept(competidor)`
-        si el juego finaliza con un ganador decretado de forma autÃ³noma.
+   4. Propiedades y Métodos del Competidor (`Competitor`):
+      - `getId()`: Identificador único ("Player #1", "Team #1", etc.).
+      - `getName()`: Nombre asignado por el usuario.
+      - `getScore()`: Puntaje numérico actual del competidor (positivo, negativo o cero).
+      - `setScore(int score)`: Actualiza el puntaje del competidor.
+      - `getAvatarPath()`: Ruta al archivo de avatar seleccionado.
+      - `isTeam()`: Booleano que indica si es un equipo o un jugador individual.
 
-   4. Buenas PrÃ¡cticas de Ciclo de Vida y Eventos (Evitar Fugas):
-      - Si tu escenario registra listeners de teclado o filtros globales en la ventana
-        (`Scene.addEventFilter(KeyEvent.KEY_PRESSED, ...)`), debes vincular su
-        desregistro a la propiedad de escena o removerlos cuando el nodo sea retirado:
-        ```java
-        sceneProperty().addListener((obs, oldScene, newScene) -> {
-            if (oldScene != null && myKeyFilter != null) {
-                oldScene.removeEventFilter(KeyEvent.KEY_PRESSED, myKeyFilter);
-            }
-        });
-        ```
+   5. Prevención de Fugas de Memoria en JavaFX:
+      Si tu escenario registra listeners de teclado o filtros globales en la ventana
+      (`Scene.addEventFilter(KeyEvent.KEY_PRESSED, ...)`), debes vincular su retiro
+      a la propiedad de cambio de escena:
+      ```java
+      sceneProperty().addListener((obs, oldScene, newScene) -> {
+          if (oldScene != null && myKeyFilter != null) {
+              oldScene.removeEventFilter(KeyEvent.KEY_PRESSED, myKeyFilter);
+          }
+      });
+      ```
 
-B. Contrato del Editor de Ajustes (`editorClass`):
-   Si tu juego ofrece personalizaciÃ³n visual en el botÃ³n "Ajustes" (Setup), debe
-   implementar la interfaz:
+C. Contrato del Editor de Ajustes (`editorClass`):
+   Si tu juego ofrece configuración visual cuando el usuario presiona "Ajustes",
+   tu clase debe implementar la interfaz:
    `com.gameshowcenter.offline.games.IGameSetupEditor`
 
-   CÃ³digo exacto de la interfaz:
    ```java
    package com.gameshowcenter.offline.games;
 
    import com.fasterxml.jackson.databind.JsonNode;
    import com.gameshowcenter.offline.model.Competitor;
-   import com.gameshowcenter.offline.themes.Palette;
    import javafx.scene.Node;
    import java.util.List;
 
    public interface IGameSetupEditor {
-       // Construye el panel visual que se muestra dentro de la ventana modal de ajustes
-       Node createEditorPanel(JsonNode currentSetup, List<Competitor> profiles, Palette palette);
+       // Construye el panel visual dentro de la ventana modal de ajustes
+       Node createEditorPanel(JsonNode currentSetup, List<Competitor> profiles, Object palette);
 
-       // Valida los datos antes de iniciar la partida. Por defecto lee si battleRoyale esta
-       // activo en setupData y lo reenvia a la sobrecarga con bandera
-       default String validateSetupData(JsonNode setupData, List<Competitor> profiles) {
-           boolean br = setupData != null && (
-               (setupData.has("battleRoyale") && setupData.get("battleRoyale").asBoolean(false)) ||
-               (setupData.has("battle_royale") && setupData.get("battle_royale").asBoolean(false))
-           );
-           return validateSetupData(setupData, profiles, br);
-       }
-
-       // Sobrecarga de validacion que contempla el modo Battle Royale
+       // Valida los datos antes de iniciar la partida considerando Battle Royale
        default String validateSetupData(JsonNode setupData, List<Competitor> profiles, boolean battleRoyale) {
-           return null;
+           return null; // Retorna null si es valido, o mensaje de error en String
        }
 
-       // Valida la configuracion activa en el panel editor
-       default String validateSetup(List<Competitor> profiles) {
-           return validateSetupData(getUpdatedSetup(), profiles);
-       }
-
-       default String validateSetup(List<Competitor> profiles, boolean battleRoyale) {
-           return validateSetupData(getUpdatedSetup(), profiles, battleRoyale);
-       }
-
-       // Retorna el JsonNode con los datos actualizados tras la ediciÃ³n del usuario
-       // Debe incluir la bandera booleana: root.put("battleRoyale", isBattleRoyaleSelected);
+       // Retorna el JsonNode actualizado tras la edición del usuario
        JsonNode getUpdatedSetup();
    }
    ```
 
-   Reglas de ImplementaciÃ³n de Battle Royale en Minijuegos:
-   1. Si `battleRoyale` es TRUE:
-      - No aplicar la restricciÃ³n estricta de `items >= jugadores * rondas`.
-      - Validar Ãºnicamente que exista al menos 1 elemento (`items.size() >= 1`).
-      - Validar de manera rigurosa que todos los elementos configurados funcionen:
-        archivos de imagen existentes en disco y reproducibilidad de pistas de audio.
-      - En el `Stage` de ejecuciÃ³n, calcular el total de rondas del juego en funciÃ³n
-        del tamaÃ±o del banco (`totalMatchRounds = items.size()`), asegurando que todos
-        los elementos aparezcan en la arena antes de finalizar la partida.
-   2. Si `battleRoyale` es FALSE:
-      - Mantener las reglas clÃ¡sicas de validaciÃ³n por rondas y jugadores.
+D. Reglas de Validación para Battle Royale (`battleRoyale == true`):
+   - No forzar la regla tradicional de `elementos >= jugadores * rondas`.
+   - Validar únicamente que el banco contenga al menos 1 elemento (`items.size() >= 1`).
+   - Comprobar que los recursos multimedia existan físicamente en el disco.
+   - En la Arena, ejecutar tantas rondas como elementos existan en el banco.
 
 
 --------------------------------------------------------------------------------
-5. ESTÃNDARES VISUALES, GLIFOS Y AJUSTES GLOBALES
+5. SEGURIDAD Y CARGA DINÁMICA: `GamePluginClassLoader`
 --------------------------------------------------------------------------------
+El motor `GamePluginClassLoader` implementa aislamiento y protección de clase empresarial
+(SOC 2 CC6.8 / ISO 27001:2022 A.8.19):
 
-A. Compatibilidad de Glifos en Windows (PrevenciÃ³n de Cajas VacÃ­as `[]`):
-   Debido a limitaciones del renderizador tipogrÃ¡fico DirectWrite en Windows 10/11
-   con fuentes del sistema no especializadas en emojis multicolores, todos los
-   componentes grÃ¡ficos del sistema deben utilizar glifos Unicode estÃ¡ndar y seguros:
-   - NavegaciÃ³n / Flechas: `â†`, `â–º`, `â—„` (evitar `ðŸ ”` U+1F814).
-   - Manijas de arrastre: `â‹®â‹®` (evitar braille grip `â ¿`).
-   - Pantalla completa: `ðŸ–¥ï¸` (evitar `â›¶` U+26F6).
-   - Monedas y fichas: `ðŸŸ¡` (evitar `ðŸª™` U+1FA99).
-   - Banderas de idioma: Icono universal `ðŸŒ` en selectores desplegables.
-   - Limpieza / Restablecer: `âœ¨` (evitar escoba `ðŸ§¹`).
-   - Bloques y cuadrÃ­culas: `â–¦` (evitar ladrillo `ðŸ§±`).
-   - Ajustes Globales: `âš™ï¸`.
+1. Cero Bloqueo de Archivos en Windows (Zero File Locks):
+   Al detectar un `game.jar`, el cargador lee todos los bytes a memoria (`byte[]`) y cierra
+   inmediatamente el archivo. Esto permite actualizar, reemplazar o eliminar paquetes
+   sin recibir el clásico error de Windows `Archivo en uso por otro proceso`.
 
-B. Arquitectura de Ajustes Globales (`ThemeCustomizerDialog`):
-   El botÃ³n superior `âš™ï¸` ("Ajustes Globales") unifica la configuraciÃ³n del sistema:
-   1. PestaÃ±a de Paletas de Color: PersonalizaciÃ³n en vivo de fondos, acentos y fuentes.
-   2. PestaÃ±a de Base de Conocimiento RAG: GestiÃ³n de documentos PDF de referencia
-      para alimentar los modelos locales de Inteligencia Artificial.
+2. Carga Child-First de Clases:
+   Si el juego provee una versión actualizada de sus clases en su propio `game.jar`,
+   el `InMemoryPluginClassLoader` prioriza el bytecode del plugin sobre cualquier clase
+   residente en el runtime base.
 
-
---------------------------------------------------------------------------------
-6. ARQUITECTURA DE IA LOCAL (GGUF) Y MÃ“DULO RAG (DOCUMENTOS PDF)
---------------------------------------------------------------------------------
-Game Show Center cuenta con un subsistema de generaciÃ³n de contenidos asistido por IA
-completamente offline. Funciona mediante un motor de inferencia local en Python
-(`ai_worker.py`) que ejecuta modelos cuantizados GGUF (por ejemplo: `Qwen2.5-0.5B-Instruct-Q4_K_M.gguf`
-o modelos compatibles en la carpeta `models/`).
-
-A. MÃ³dulo RAG (Retrieval-Augmented Generation) con Documentos PDF:
-   El sistema permite enriquecer el contexto del modelo con documentos reales del usuario:
-   - ConfiguraciÃ³n centralizada: Administrada por `RagDocumentsConfigManager.java`.
-   - Almacenamiento: Las rutas de hasta 10 documentos PDF se guardan en `preferences.json`
-     bajo la clave `"rag_documents"`.
-   - ExtracciÃ³n de texto (`extract_rag_context` en `ai_worker.py`):
-     * Utiliza la librerÃ­a `pypdf` para parsear los PDFs en milisegundos.
-     * Inyecta los extractos mÃ¡s relevantes como contexto de conocimiento en el
-       `system_prompt` de la IA.
-     * Inyecta contexto temÃ¡tico en el Juez Visual Multimodal (`_do_verify_image_with_vision`)
-       para validar la pertinencia de imÃ¡genes descargadas o generadas con base en el
-       contenido de los libros o manuales cargados.
-
-B. Modos de GeneraciÃ³n: Agregar (Append) vs Sobreescribir con Anti-Duplicados:
-   - Al invocar la IA desde la interfaz Java (`SettingsFxView.java`), el sistema analiza
-     el contenido actual del juego (preguntas, palabras, lugares, etc.).
-   - Modo "Agregar (Conserva actuales)":
-     * La interfaz muestra un panel destacado con badges/chips de los elementos existentes:
-       `ðŸ“‹ Elementos actuales (la IA evitarÃ¡ duplicados o similares): [X items]`.
-     * `AIService.java` envÃ­a la lista `existing_items` a la configuraciÃ³n de ejecuciÃ³n.
-     * `ai_worker.py` inyecta una directiva estricta en el prompt:
-       `CRITICAL ANTI-DUPLICATION RULE: You must NEVER repeat or generate similar items to: [...]`.
-     * El worker filtra activamente los resultados mediante sets de deduplicaciÃ³n en memoria
-       (`seen_locs`, `seen_words_set`, `seen_existing_q`, etc.), garantizando que sÃ³lo
-       se agreguen elementos novedosos.
-
-C. Tipos de GeneraciÃ³n Soportados en `ai_prompt.json`:
-   1. `generation_type`:
-      - `"qa_list"`: Preguntas con opciones, respuesta correcta y explicaciÃ³n (Trivia Quiz, Topic Takedown).
-      - `"word_list"`: Palabras clave en mayÃºsculas con pista descriptiva (Hangman).
-      - `"hierarchical_categories"`: CategorÃ­as temÃ¡ticas con subelementos asociados.
-      - `"single_image_entities"`: Entidades con tÃ©rmino de bÃºsqueda visual (Snap Solve).
-      - `"multi_image_entities"`: Entidades con mÃºltiples referencias visuales (GeoLocation, Guess Character).
-
-   2. ParÃ¡metros dinÃ¡micos en `user_prompt_template`:
-      - `{prompt}`: InstrucciÃ³n o tema solicitado.
-      - `{count}`: Cantidad total de elementos requeridos.
-      - `{cand_count}`: Opciones o distractores por elemento.
-      - `{lang}`: Idioma de destino (`es`, `en`, `fr`, `pt`).
-
-D. Ejemplo de `ai_prompt.json` con Soporte RAG:
-```json
-{
-  "generation_type": "qa_list",
-  "system_prompt": "You are an expert game show question writer. Respond ONLY with a valid JSON array of objects. When reference document context is provided, prioritize formulating factual questions based strictly on that material.",
-  "user_prompt_template": "Generate {count} questions about '{prompt}' in {lang}. Each item must have 'question', 'options' (array of 4 strings), 'correct_answer', and 'explanation'.",
-  "default_count": 10,
-  "fallback_pool": "setup.json"
-}
-```
-
-E. EjecuciÃ³n Manual y Pruebas del Worker:
-   ```bash
-   python ai_worker.py --game "Trivia Quiz" --prompt "Historia Universal" --count 5 --lang es
-   ```
-
-F. Resiliencia y Fallback:
-   Si el equipo no cumple los requisitos de hardware (CPU/RAM/GPU) o Python no estÃ¡
-   presente, el sistema activa un fallback transparente cargando los datos base de
-   `setup.json`, asegurando que la partida nunca falle.
+3. Sandbox de Namespaces y Protección contra RCE:
+   Solo se autorizan paquetes de minijuegos con los prefijos:
+   - `com.gameshowcenter.offline.games.`
+   - `com.gameshowcenter.plugins.`
+   Cualquier intento de instanciar clases de sistema no autorizadas (`java.lang.ProcessBuilder`,
+   `java.lang.Runtime`, `org.apache.commons.io.*`, etc.) es bloqueado y registrado como
+   alerta de seguridad.
 
 
 --------------------------------------------------------------------------------
-7. INTERNACIONALIZACIÃ“N (i18n)
+6. ARQUITECTURA DE PAQUETES MEGACORE (.ZIP)
 --------------------------------------------------------------------------------
-Game Show Center soporta 4 idiomas oficiales: EspaÃ±ol (`es`), InglÃ©s (`en`),
-FrancÃ©s (`fr`) y PortuguÃ©s (`pt`).
+Los minijuegos se agrupan y distribuyen mediante paquetes modulares denominados MegaCores.
 
-Los textos dinÃ¡micos de los editores y validadores de minijuegos deben recurrir a
-la clase `com.gameshowcenter.offline.i18n.I18n`:
-```java
-String msg = I18n.get("game.editor.validation.pool_insufficient", count, minRequired);
-```
-Las cadenas maestras se definen en `src/main/resources/i18n/messages_*.properties`.
-
-
---------------------------------------------------------------------------------
-8. GUÃA PASO A PASO PARA COMPILAR Y PROBAR TU JUEGO
---------------------------------------------------------------------------------
-1. Crea la carpeta `games/MiNuevoJuego/`.
-2. AÃ±ade `description.json` con metadatos y la clase visual (`stageClass`).
-3. AÃ±ade `setup.json` con el contenido predeterminado.
-4. (Opcional) AÃ±ade `ai_prompt.json` si tu juego utilizarÃ¡ la IA local / RAG.
-5. Coloca el cÃ³digo compilado:
-   - Desarrollo interno: aÃ±ade tus clases a `src/main/java/` y corre `.\mvnw.cmd javafx:run`.
-   - Desarrollo externo: compila y copia `MiNuevoJuego.jar` a la carpeta del juego.
-6. En la pantalla de Ajustes:
-   - Verifica la apariciÃ³n de la tarjeta en el catÃ¡logo.
-   - Pulsa "Ajustes" para comprobar la interfaz de tu editor (`IGameSetupEditor`).
-   - Si usas IA, prueba los modos "Agregar" y "Sobreescribir" y corrobora la deduplicaciÃ³n.
-7. En la Arena:
-   - Verifica la interacciÃ³n con el marcador, teclado y botÃ³n de instrucciones.
-
-
---------------------------------------------------------------------------------
-9. ARQUITECTURA DE LA CÃSCARA STANDALONE (BUILD & PACKAGING)
---------------------------------------------------------------------------------
-La CÃ¡scara Standalone es el entorno ejecutable base que no incluye minijuegos pesados
-por defecto, permitiendo descargas ligeras (~20 MB) y distribuciÃ³n modular.
-
-A. Script de CompilaciÃ³n de la CÃ¡scara (`build-cascara.ps1`):
-   - Flujo de EjecuciÃ³n:
-     1. Invoca `mvnw.cmd package -DskipTests` para generar el Uber-JAR sombreado
-        (`template-offline-1.0.0-standalone.jar`).
-     2. Prepara la carpeta de distribuciÃ³n limpia `release\GameShowCenter-Cascara\`.
-     3. Copia el Uber-JAR, la carpeta de recursos `assets/`, los scripts de IA en `scripts/`
-        y las configuraciones `custom_themes.json`.
-     4. Crea las carpetas vacÃ­as requeridas: `games\` y `megacores\`.
-     5. Incluye el lanzador `Lanzar-GameShowCenter.bat` y las herramientas de licencia
-        (`generate-license.bat`, `generate-license.ps1`).
-     6. Comprime el paquete portable `release\GameShowCenter-Cascara-v1.0.zip`.
-     7. Detecta el compilador de Inno Setup (`ISCC.exe`) y compila automÃ¡ticamente
-        el instalador `release\GameShowCenter-Cascara-Setup.exe`.
-
-B. Script de Inno Setup (`installer-cascara.iss`):
-   - Configura el instalador de Windows para crear accesos directos, directorios de trabajo
-     y asociar el comando `javaw -jar template-offline-1.0.0-standalone.jar`.
-
-
---------------------------------------------------------------------------------
-10. SISTEMA DE EMPAQUETADO E INDUCCIÃ“N DE MEGACORES
---------------------------------------------------------------------------------
-Los minijuegos se distribuyen en paquetes modulares llamados MegaCores.
-
-A. Manifiesto del Paquete (`megacore.json`):
-   Cada paquete MegaCore contiene en su raÃ­z un archivo `megacore.json` con metadatos:
+A. Manifiesto `megacore.json`:
+   Debe estar ubicado en la raíz del archivo ZIP:
    ```json
    {
      "megacoreNumber": 1,
      "title": "MegaCore 1",
      "description": "Paquete oficial de minijuegos MegaCore 1 para Game Show Center",
-     "version": "1.0.0",
-     "games": ["TimeLine", "Hangman", "TicTacToe", "Trivia Quiz", "Zero Margin"]
+     "version": "1.2.0",
+     "games": ["TimeLine", "Hangman", "TicTacToe", "Trivia Quiz", "Zero Margin"],
+     "activityVersions": {
+       "TimeLine": "1.0.0",
+       "Hangman": "1.0.0",
+       "TicTacToe": "1.0.0",
+       "Trivia Quiz": "1.0.0",
+       "Zero Margin": "1.0.0"
+     }
    }
    ```
 
-B. Empaquetador Automatizado (`package-megacores.ps1`):
-   - Escanea el directorio origen de juegos (`games/`).
-   - Empaqueta MegaCore 1:
-     * Minijuegos: TimeLine, Hangman, TicTacToe, Trivia Quiz, Zero Margin.
-     * Genera `release\megacores\MegaCore-1.zip` y `megacores\MegaCore-1.zip`.
-   - Empaqueta MegaCore 2:
-     * Minijuegos: GeoLocation, Guess Character, Rapid Rhythm, Snap Solve, Topic Takedown.
-     * Genera `release\megacores\MegaCore-2.zip` y `megacores\MegaCore-2.zip`.
+B. Estructura Interna del Archivo ZIP:
+   ```text
+   MegaCore-1.zip
+   ├── megacore.json
+   ├── Hangman/
+   │   ├── game.jar               # Código compilado del minijuego
+   │   ├── description.json       # Metadatos del juego
+   │   ├── setup.json             # Preguntas / palabras base
+   │   └── ai_prompt.json         # Plantilla de IA
+   ├── TicTacToe/
+   │   ├── game.jar
+   │   ├── description.json
+   │   └── setup.json
+   └── assets/
+       └── games/
+           ├── hangman/           # Recursos multimedia asociados
+           └── tictactoe/
+   ```
 
-C. Servicio de InducciÃ³n (`MegaCoreManagerService.java`):
-   - FunciÃ³n `autoScanAndInstallPacks(File megacoresDir, File gamesDir)`:
-     Invocada al inicio de la aplicaciÃ³n en `MainApp.java`. Escanea cualquier archivo
-     `.zip` o `.megacore` dentro de `megacores/`, descomprime los contenidos en `games/`
-     y mitiga ataques Zip Slip (`!targetPath.startsWith(gamesPath)`).
-   - FunciÃ³n `installPackage(File packageFile, File gamesDir)`:
-     Descomprime paquetes dinÃ¡micamente y deduce el nÃºmero de MegaCore mediante el
-     manifiesto `megacore.json` o analizando los nombres de las carpetas internas.
-   - FunciÃ³n `getCatalogStatus(File gamesDir)`:
-     Retorna el estado de instalaciÃ³n de MegaCore 1 y MegaCore 2 (`isFullyInstalled()`,
-     `getInstalledCount()`, `getTotalCount()`).
-
-D. Vista Interactiva (`MegaCoreManagerDialog.java`):
-   - Accesible desde el botón `📦 MegaCores` en la barra superior (`MainApp.createHeader`).
-   - Presenta tarjetas con badges verdes/naranjas/grises de estado.
-   - Permite seleccionar paquetes `.zip` mediante `FileChooser` y actualizar
-     inmediatamente el catálogo en caliente a través de un callback `onPacksUpdated`.
-
-
---------------------------------------------------------------------------------
-11. SUBSISTEMA CRIPTOGRÁFICO DE LICENCIAMIENTO ANUAL V2 Y V3
---------------------------------------------------------------------------------
-El sistema de seguridad implementa un licenciamiento anual offline con vinculación estricta
-por hardware y auto-bloqueo.
-
-A. Componentes del Subsistema (`com.gameshowcenter.offline.security`):
-   - `HardwareIdUtil.java`: Genera una huella SHA-256 única y estable del equipo host
-     basada en procesador, BIOS, motherboard y adaptadores de red.
-   - `LicensePayload.java`: Estructura DTO serializada con Jackson con campos:
-     * `format`: `"GSC-OFFLINE-LICENSE-V2"` / `"GSC-OFFLINE-LICENSE-V3"`.
-     * `licenseId`: UUID corto identificador (ej: `LIC-D1A9F420`).
-     * `createdAt`: Timestamp UTC de creación.
-     * `maxActivationDays`: Ventana de gracia para activar (por defecto 3 días).
-     * `annualValidityDays`: Duración de la suscripción (365 días).
-     * `status`: `"UNBOUND"` (virgen) o `"BOUND"` (vinculado a una máquina).
-     * `boundHwid`: HardwareID del equipo donde se activó.
-     * `activatedAt` / `expiresAt`: Fechas límite calculadas.
-     * `signature`: Firma criptográfica asimétrica Ed25519 (V3) o SHA-256 (V2).
-   - `LicenseEncryptorTool.java` / `generate-license.ps1`:
-     Herramientas administrativas segregadas en `License_Generator/` (excluidas del control
-     de versiones) para emitir licencias con cabecera mágica binaria `GSC2` / `GSC3`,
-     vector IV aleatorio y cifrado AES-256-CBC.
-   - `LicenseManager.java`:
-     * `verifyCurrentInstallation()`: Evalúa las licencias en `license.lic` y
-       `%USERPROFILE%\.gsc_offline\license.lic`.
-     * `activateWithFile(File licenseFile)`: Si la licencia es `UNBOUND` y está dentro
-       de los 3 días de tolerancia, la vincula al HWID actual, fija `expiresAt = now + 365 días`,
-       SOBREESCRIBE el archivo original en disco (para evitar que se entregue a otro usuario)
-       y guarda una copia persistente.
-     * Si la licencia ya fue activada en otra máquina, arroja `StatusCategory.HARDWARE_CONFLICT`.
-     * Si pasaron más de 3 días antes de activarla, arroja `StatusCategory.ACTIVATION_WINDOW_EXPIRED`.
-     * Si expiró el ciclo anual, arroja `StatusCategory.ANNUAL_EXPIRED`.
+C. Sistema Anti-Downgrade y Fusión de Ajustes de Usuario:
+   Al instalar un MegaCore mediante el botón `📦 MegaCores`:
+   1. Se comparan las versiones semánticas de cada actividad.
+   2. Si la versión entrante es mayor (v2.0.0 > v1.0.0), se actualiza el código `game.jar`
+      y se realiza un merge inteligente de `setup.json`, conservando las preguntas y
+      personalizaciones creadas por el usuario.
+   3. Si la versión entrante es menor, el sistema rechaza el downgrade preservando la
+      versión más reciente que ya estaba instalada.
+   4. Protección Anti-Zip Bomb: Descompresión limitada a 500 MB y máximo 2,000 entradas.
 
 
 --------------------------------------------------------------------------------
-12. ARQUITECTURA DE LA PLATAFORMA WEB ONLINE, ADSTERRA Y CANARIO ADBLOCKER
+7. NUEVO CICLO DE VIDA EN LA VERSIÓN 1.2: PAUSA, REANUDAR Y PUNTAJES
 --------------------------------------------------------------------------------
-La versión Web/Cloud (`frontend-react/` y `backend-java/`) proporciona la experiencia
-interactiva online, centro de descargas y vitrina publicitaria:
+La versión 1.2 incorpora un sistema integral para pausar e interrumpir partidas sin
+perder el progreso de los participantes:
 
-A. Componente `AdsterraBanner.jsx` (Sandboxing y Aislamiento):
-   - Ejecuta las directivas `atOptions` de Adsterra dentro de un `iframe` aislado (`srcDoc`),
-     evitando colisiones con el objeto global `window` de la SPA en React.
-   - Tamaños soportados: Skyscraper 160x600 (marcos laterales) y rectángulos 300x250.
+1. Puntajes Numéricos Iniciales (Positivos y Negativos):
+   - En la pantalla de Ajustes, cada competidor cuenta con un control numérico de puntuación.
+   - El valor por defecto es 0, pero el anfitrión puede asignar puntuaciones positivas
+     (ej. +50) o negativas (ej. -20) como hándicap o arrastre de eventos previos.
 
-B. Detección Proactiva de Bloqueadores de Anuncios (Canary Fetch + PostMessage):
-   - Petición Canario en segundo plano: Al montar el componente, ejecuta:
-     `fetch(canaryUrl, { method: 'HEAD', mode: 'no-cors' })`
-     donde `canaryUrl` apunta al script de red de Adsterra (`topcreativeformat.com`).
-     Si el navegador o una extensión (uBlock Origin, AdBlock Plus, Brave Shields) bloquea
-     la petición arrojando `ERR_BLOCKED_BY_CLIENT`, se captura inmediatamente conmutando
-     el estado a `adBlocked = true`.
-   - Manejador de Error en Iframe: El script inyectado en el iframe posee el atributo
-     `onerror="window.parent.postMessage({ type: 'ADSTERRA_BLOCKED' }, '*')"` para
-     detectar fallas de carga secundaria o bloqueos de red perimetrales.
+2. Opción de Interrupción en la Arena:
+   - En la barra inferior de la Arena se encuentra el botón "Interrumpir" (en color rojo destacado).
+   - Al pulsar "Interrumpir", el sistema suspende la partida de inmediato y redirige al anfitrión
+     a la pantalla de Ajustes.
+   - Los puntajes de los competidores en Ajustes NO se reinician a 0; conservan exactamente
+     el puntaje acumulado que llevaban en la partida interrumpida.
+   - El anfitrión puede agregar o quitar juegos, modificar configuraciones y reanudar la partida.
 
-C. Vitrina de la Plantilla Game Show Center y Contacto YonIA Enterprise:
-   - Cuando se detecta un bloqueador de anuncios, el espacio publicitario se transforma
-     de forma instantánea en la vitrina comercial de la plantilla:
-     * Banner Izquierdo: Presentación de la plantilla Game Show Center (online y offline,
-       10+ minijuegos, dinámicas multi-equipo para escuelas y eventos).
-     * Banner Derecho: Minijuegos a medida, IA local con RAG y licencias de sitio escolar.
-     * Ambos banners exhiben prominentemente el correo oficial de YonIA Enterprise:
-       `yoniadevs@gmail.com` con selector visual y botón interactivo `mailto:`.
+3. Finalización de Torneo (Restablecimiento a Cero):
+   - Si la partida concluye normalmente y se pulsa el botón "Finalizar Torneo" para ir al podio,
+     el sistema restablece automáticamente los puntajes de todos los competidores a 0
+     para iniciar limpios el siguiente torneo.
 
-D. Soporte para Modo Incógnito y Política de Seguridad de Contenido (CSP):
-   - Evaluación de Consentimiento: `consent !== 'rejected'` permite que usuarios en
-     ventanas de navegación privada o primera visita reciban anuncios sin quedar bloqueados.
-   - Directivas CSP en `SecurityConfig.java` e `index.html`: Se habilitó `https:` en
-     `connect-src`, `frame-src` y `script-src` para autorizar a Adsterra y sus subdominios
-     analíticos (`protrafficinspector.com`, etc.).
-
-E. Manejo de Avatares e Internacionalización:
-   - Sanitización de perfiles en `frontend-react/` para admitir WebP, PNG y SVG Data URIs
-     sin corrupción visual de imágenes ni desbordamiento de memoria.
-   - Internacionalización completa: Toda la versión online está desplegada al 100% en inglés.
-   - Segregación de Almacenamiento: Las configuraciones de actividades se guardan en
-     `localStorage`/estado de sesión en lugar de cookies masivas, previniendo cabeceras
-     saturadas (Error 431) y cumpliendo estrictamente con GDPR e ISO 27701.
+4. Guardar y Cargar Partidas con Puntuación:
+   - Al usar "Guardar Partida", el archivo JSON incluye el campo `scores` con los puntajes
+     actuales de cada jugador.
+   - Al "Cargar Partida", se restauran de forma transparente las puntuaciones guardadas.
 
 
 --------------------------------------------------------------------------------
-13. SUBSISTEMA CRIPTOGRÁFICO ASIMÉTRICO ED25519 (V3) Y CI/CD DEVSECOPS
+8. INTEGRACIÓN CON INTELIGENCIA ARTIFICIAL LOCAL (GGUF Y RAG CON PDFs)
 --------------------------------------------------------------------------------
-A. Validación Asimétrica con Curvas de Edwards (Ed25519 / RFC 8032):
-   - El cliente `template-offline` solo posee la Llave Pública X.509 codificada en Base64.
-   - La Llave Privada PKCS#8 reside únicamente en la carpeta confidencial `License_Generator/`.
-   - Esto hace matemáticamente imposible que un atacante emita licencias legítimas aunque
-     descompile o modifique el binario cliente.
+El motor de IA local opera 100% desconectado mediante inferencia en Python (`ai_worker.py`)
+con modelos cuantizados GGUF (ej. `Qwen2.5-0.5B-Instruct-Q4_K_M.gguf`).
 
-B. Endpoints Seguros de Descargas (`DownloadController.java`):
-   - Descargas autorizadas mediante tokens HMAC-SHA256 efímeros (15 minutos de vigencia)
-     con protección anti-replay basada en identificador único JTI y filtro de tasa límite
-     (`RateLimitingFilter.java`).
+A. Especificación de `ai_prompt.json`:
+   ```json
+   {
+     "generation_type": "qa_list",
+     "system_prompt": "You are an expert game show question writer. Respond ONLY with a valid JSON array of objects.",
+     "user_prompt_template": "Generate {count} questions about '{prompt}' in {lang}. Each item must have 'question', 'options' (array of 4 strings), 'correct_answer', and 'explanation'.",
+     "default_count": 10,
+     "fallback_pool": "setup.json"
+   }
+   ```
 
-C. Trazabilidad Forense y Pipeline DevSecOps:
-   - Logging estructurado con `incidentId` (UUID) en Logback y rotación GZIP a 30 días.
-   - Pipeline de CI en GitHub Actions con 4 fases: Gitleaks (escaneo de secretos),
-     Backend Tests (17 pruebas), Desktop Tests (10 pruebas), Frontend SAST con Oxlint.
-   - Generación automática de SBOMs en formato CycloneDX v1.5 y Dependabot en 4 ecosistemas.
-   - Script de firma digital Authenticode RFC 3161 (`template-offline/build-cascara.ps1`).
+B. Módulo RAG con Documentos PDF:
+   - El usuario puede cargar hasta 10 archivos PDF en Ajustes Globales (⚙️).
+   - Al generar contenido, el worker extrae contexto documental relevante de los PDFs
+     y lo inyecta en el prompt del modelo para crear preguntas basadas estrictamente
+     en el material escolar o corporativo cargado.
+   - Modo Anti-Duplicados: El worker recibe la lista de elementos existentes (`existing_items`)
+     e impide activamente la repetición de preguntas o palabras previas.
 
 
 --------------------------------------------------------------------------------
-14. MARCO LEGAL, ACUERDO DE LICENCIA (EULA) Y CONTACTO COMERCIAL
+9. CONTACTO TÉCNICO Y SOPORTE COMERCIAL
 --------------------------------------------------------------------------------
-El proyecto cuenta con un contrato legal formal de términos y licencias disponible en:
-`docs/USER_LICENSE_AND_AGREEMENT.md`
+Para asistencia técnica sobre la API de plugins, solicitud de licencias anuales de desarrollo
+o cotizaciones de minijuegos a medida para instituciones:
 
-Aspectos legales clave:
-1. Licenciamiento por Puesto Físico (Single-Seat HWID) y Licencias Educativas de Sitio.
-2. Cumplimiento con leyes de privacidad educativa: FERPA, COPPA, GDPR, CCPA/CPRA e ISO 27701.
-3. Procesamiento de IA y documentos escolares 100% en local (Zero Cloud Telemetry).
-4. Prohibición estricta de ingeniería inversa, falsificación o evasión de licencias.
-5. Canal oficial de atención, cotizaciones institucionales y soporte técnico:
-
-   YONIA ENTERPRISE
-   Correo Oficial: yoniadevs@gmail.com
-   Repositorio: https://github.com/yurian37/Game-Show-Center
+    YONIA ENTERPRISE
+    Correo Oficial: yoniadevs@gmail.com
+    Licenciamiento: Single-Seat HWID / Site Licenses Educativas
 ================================================================================
-
-

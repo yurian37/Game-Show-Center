@@ -234,11 +234,28 @@ export default function OnGameHost({ selectedGames = [], gameMode = '1vs1', init
           return { valid: false, message: `Rapid Rhythm: Track #${i + 1} ("${t.name || 'Untitled'}") is missing a mandatory Answer.` };
         }
       }
-    } else if (name === 'Guess Character') {
-      const reqMedia = numPlayers * (data.roundsPerPlayer || 4);
+    } else if (name === 'Guess Character' || name === 'Guess_Character') {
+      const reqMedia = numPlayers * (data.roundsPerPlayer || 3);
       const pool = data.mediaPool || [];
       if (pool.length < reqMedia) {
-        return { valid: false, message: `${name}: At least ${reqMedia} media files required in pool, but only ${pool.length} provided.` };
+        return { valid: false, message: `Guess Character: At least ${reqMedia} images with text are required in pool, but only ${pool.length} provided.` };
+      }
+      const seenTexts = new Set();
+      for (let i = 0; i < pool.length; i++) {
+        const entry = pool[i];
+        const img = typeof entry === 'string' ? entry : (entry?.image || '');
+        const txt = typeof entry === 'string' ? '' : (entry?.text || entry?.answer || '').trim();
+        if (!img.trim()) {
+          return { valid: false, message: `Guess Character: Entry #${i + 1} is missing an image.` };
+        }
+        if (!txt) {
+          return { valid: false, message: `Guess Character: Image #${i + 1} is missing its identifying text.` };
+        }
+        const key = txt.toLowerCase();
+        if (seenTexts.has(key)) {
+          return { valid: false, message: `Guess Character: Duplicate text "${txt}" found. Two images cannot have the same identifying text.` };
+        }
+        seenTexts.add(key);
       }
     } else if (name === 'Snap Solve' || name === 'Snap_Solve' || name === 'Snap Solve (IA)') {
       const rpp = data.roundsPerPlayer || 2;

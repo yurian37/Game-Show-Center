@@ -34,6 +34,7 @@ YonIA Enterprise grants Licensee a personal, non-exclusive, non-transferable, re
 1. **Evaluation / Public Web Tier:** Access to the Online Platform for demonstration, evaluation, and casual gameplay. Subject to third-party programmatic advertising (Adsterra / display networks) or template promotional showcases.
 2. **Annual Single-Seat Desktop License:** Installation and execution of the Standalone Desktop Software on one (1) physical computer bound strictly to that computer's Hardware ID (HWID) for 365 days from activation.
 3. **Institutional / Multi-Seat Educational Site License:** Installation across a mutually agreed number of designated computers within a single school, campus, or educational organization.
+4. **Plugin & Minigame Authoring:** Creation of modular minigame extension packages (`game.jar`, `description.json`, `setup.json`) utilizing the publicly documented Plugin API and ClassLoader interfaces solely for execution within the Standalone Desktop Software (`GameShowCenter.exe`).
 
 ### 2.2 Prohibited Conduct and Strict License Restrictions
 Under no circumstances shall the Licensee, directly or indirectly:

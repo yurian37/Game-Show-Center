@@ -16,18 +16,18 @@ import soundManager from '../../../../services/soundManager';
 const DIGIT_IMGS = [digit0, digit1, digit2, digit3, digit4, digit5, digit6, digit7, digit8, digit9];
 
 const DEFAULT_CHARACTERS = [
-  "https://images.unsplash.com/photo-1607604276583-eef5d076aa5f?auto=format&fit=crop&w=1000&q=80",
-  "https://images.unsplash.com/photo-1563089145-599997674d42?auto=format&fit=crop&w=1000&q=80",
-  "https://images.unsplash.com/photo-1608889175123-8ee362201f81?auto=format&fit=crop&w=1000&q=80",
-  "https://images.unsplash.com/photo-1579783902614-a3fb3927b675?auto=format&fit=crop&w=1000&q=80",
-  "https://images.unsplash.com/photo-1569003339405-ea396a5a8a90?auto=format&fit=crop&w=1000&q=80",
-  "https://images.unsplash.com/photo-1534447677768-be436bb09401?auto=format&fit=crop&w=1000&q=80",
-  "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1000&q=80",
-  "https://images.unsplash.com/photo-1578632767115-351597cf2477?auto=format&fit=crop&w=1000&q=80",
-  "https://images.unsplash.com/photo-1563245372-f21724e3856d?auto=format&fit=crop&w=1000&q=80",
-  "https://images.unsplash.com/photo-1589254065878-42c9da997008?auto=format&fit=crop&w=1000&q=80",
-  "https://images.unsplash.com/photo-1618336753974-aae8e04506aa?auto=format&fit=crop&w=1000&q=80",
-  "https://images.unsplash.com/photo-1535223289827-42f1e9919769?auto=format&fit=crop&w=1000&q=80"
+  { image: "https://images.unsplash.com/photo-1607604276583-eef5d076aa5f?auto=format&fit=crop&w=1000&q=80", text: "Manga Hero" },
+  { image: "https://images.unsplash.com/photo-1563089145-599997674d42?auto=format&fit=crop&w=1000&q=80", text: "Neon Cyber" },
+  { image: "https://images.unsplash.com/photo-1608889175123-8ee362201f81?auto=format&fit=crop&w=1000&q=80", text: "Toy Hero" },
+  { image: "https://images.unsplash.com/photo-1579783902614-a3fb3927b675?auto=format&fit=crop&w=1000&q=80", text: "Classic Portrait" },
+  { image: "https://images.unsplash.com/photo-1569003339405-ea396a5a8a90?auto=format&fit=crop&w=1000&q=80", text: "Comic Legend" },
+  { image: "https://images.unsplash.com/photo-1534447677768-be436bb09401?auto=format&fit=crop&w=1000&q=80", text: "Star Voyager" },
+  { image: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1000&q=80", text: "Dark Castle" },
+  { image: "https://images.unsplash.com/photo-1578632767115-351597cf2477?auto=format&fit=crop&w=1000&q=80", text: "Anime Warrior" },
+  { image: "https://images.unsplash.com/photo-1563245372-f21724e3856d?auto=format&fit=crop&w=1000&q=80", text: "Festival Mask" },
+  { image: "https://images.unsplash.com/photo-1589254065878-42c9da997008?auto=format&fit=crop&w=1000&q=80", text: "Retro Robot" },
+  { image: "https://images.unsplash.com/photo-1618336753974-aae8e04506aa?auto=format&fit=crop&w=1000&q=80", text: "Pixel Fighter" },
+  { image: "https://images.unsplash.com/photo-1535223289827-42f1e9919769?auto=format&fit=crop&w=1000&q=80", text: "VR Explorer" }
 ];
 
 export default function GuessCharacterPlay({ profiles = [], setupData = {}, onSelectWinner }) {
@@ -38,11 +38,21 @@ export default function GuessCharacterPlay({ profiles = [], setupData = {}, onSe
   const enableTimer = setupData?.enable_timer !== false && setupData?.enableTimer !== false;
   const timerInitialDuration = setupData?.timer_seconds || setupData?.timerSeconds || 30;
 
-  // Normalized Character Pool
+  // Normalized Character Pool ({ image, text })
   const initialPool = useMemo(() => {
     const rawPool = setupData?.media_pool || setupData?.mediaPool;
     if (Array.isArray(rawPool) && rawPool.length > 0) {
-      const valid = rawPool.filter(img => typeof img === 'string' && img.trim().length > 0);
+      const valid = rawPool
+        .map((entry, idx) => {
+          if (typeof entry === 'string') {
+            return { image: entry.trim(), text: `Character #${idx + 1}` };
+          }
+          return {
+            image: (entry?.image || entry?.url || '').trim(),
+            text: (entry?.text || entry?.answer || entry?.name || '').trim()
+          };
+        })
+        .filter((item) => item.image.length > 0);
       if (valid.length > 0) return valid;
     }
     return DEFAULT_CHARACTERS;
@@ -50,8 +60,9 @@ export default function GuessCharacterPlay({ profiles = [], setupData = {}, onSe
 
   // Session State
   const [workingPool, setWorkingPool] = useState([]);
-  const [currentImage, setCurrentImage] = useState('');
+  const [currentCharacter, setCurrentCharacter] = useState({ image: '', text: '' });
   const [isRoundActive, setIsRoundActive] = useState(false); // Rule 1: Hidden before starting turn
+  const [isAnswerRevealed, setIsAnswerRevealed] = useState(false); // Hidden until Reveal Answer or timer hits 0
   const [roundNumber, setRoundNumber] = useState(1);
   const [isMatchFinished, setIsMatchFinished] = useState(false);
   const [imageLoaded, setImageLoaded] = useState(false);
@@ -72,8 +83,9 @@ export default function GuessCharacterPlay({ profiles = [], setupData = {}, onSe
     pool.splice(randomIndex, 1); // Rule: Non-repeating within game session
 
     setWorkingPool(pool);
-    setCurrentImage(chosen);
+    setCurrentCharacter(chosen);
     setIsRoundActive(false);
+    setIsAnswerRevealed(false);
     setRoundNumber(1);
     setIsMatchFinished(false);
     setImageLoaded(false);
@@ -89,8 +101,9 @@ export default function GuessCharacterPlay({ profiles = [], setupData = {}, onSe
           if (prev <= 1) {
             clearInterval(timerIntervalRef.current);
             setIsTimerRunning(false);
+            setIsAnswerRevealed(true); // Auto-reveal answer when countdown timer expires
             soundManager.playDynamicSfx('guessthecharacter', 'time_over', 0.9);
-            return 0; // Rule 3: Timer stops at 0, image remains on screen
+            return 0;
           }
           return prev - 1;
         });
@@ -107,6 +120,7 @@ export default function GuessCharacterPlay({ profiles = [], setupData = {}, onSe
   // Rule 2: Start Turn
   const handleStartTurn = () => {
     setIsRoundActive(true);
+    setIsAnswerRevealed(false);
     setImageLoaded(false);
     setTimeRemaining(timerInitialDuration);
     soundManager.playDynamicSfx('guessthecharacter', 'start_game', 0.85);
@@ -115,12 +129,20 @@ export default function GuessCharacterPlay({ profiles = [], setupData = {}, onSe
     }
   };
 
+  // Manual Reveal Answer
+  const handleRevealAnswer = () => {
+    setIsAnswerRevealed(true);
+    setIsTimerRunning(false);
+    soundManager.playDynamicSfx('guessthecharacter', 'bullseye', 0.85);
+  };
+
   // Rule 4: Next Image (Manual advance)
   const handleNextImage = () => {
     if (roundNumber >= totalMatchRounds) {
       // Rule 5: Match finished
       setIsMatchFinished(true);
       setIsRoundActive(false);
+      setIsAnswerRevealed(false);
       setIsTimerRunning(false);
       soundManager.playDynamicSfx('guessthecharacter', 'round_end', 0.9);
       return;
@@ -139,7 +161,8 @@ export default function GuessCharacterPlay({ profiles = [], setupData = {}, onSe
     pool.splice(randomIndex, 1); // Exclude from pool
 
     setWorkingPool(pool);
-    setCurrentImage(chosen);
+    setCurrentCharacter(chosen);
+    setIsAnswerRevealed(false);
     setImageLoaded(false);
     setRoundNumber((prev) => prev + 1);
     soundManager.playDynamicSfx('guessthecharacter', 'next_image', 0.8);
@@ -290,7 +313,7 @@ export default function GuessCharacterPlay({ profiles = [], setupData = {}, onSe
 
             {/* CHARACTER IMAGE */}
             <img
-              src={currentImage}
+              src={currentCharacter.image}
               alt={`Character ${roundNumber}`}
               onLoad={() => setImageLoaded(true)}
               onError={(e) => {
@@ -311,14 +334,57 @@ export default function GuessCharacterPlay({ profiles = [], setupData = {}, onSe
             </div>
           </div>
 
-          {/* ACTION BUTTON (RULE 4: NEXT IMAGE MANUAL ADVANCE) */}
-          <div className="w-full max-w-[680px]">
+          {/* ANSWER REVEAL BANNER (Hidden until Reveal Answer is pressed or timer hits 0) */}
+          <div className={`w-full max-w-[680px] rounded-2xl border-2 px-6 py-3.5 transition-all duration-300 ${
+            isAnswerRevealed
+              ? 'bg-emerald-500/15 border-emerald-500/60 shadow-[0_0_20px_rgba(16,185,129,0.25)]'
+              : 'bg-gsc-elevated border-gsc-border-subtle'
+          }`}>
+            {isAnswerRevealed ? (
+              <div className="flex flex-col items-center gap-0.5 animate-fadeIn">
+                <span className="text-[10px] font-black text-emerald-400 uppercase tracking-widest flex items-center gap-1">
+                  <SvgEmoji name="eye" /> Answer Revealed
+                </span>
+                <span className="text-xl md:text-2xl font-black text-gsc-text-primary tracking-tight">
+                  {currentCharacter.text || '—'}
+                </span>
+              </div>
+            ) : (
+              <div className="flex items-center justify-center gap-2 text-xs font-bold text-gsc-text-secondary">
+                <SvgEmoji name="eye-off" />
+                <span>Answer Hidden — Press &quot;Reveal Answer&quot; or wait for the timer to expire</span>
+              </div>
+            )}
+          </div>
+
+          {/* ACTION BUTTONS: REVEAL ANSWER + NEXT IMAGE */}
+          <div className="w-full max-w-[680px] grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={handleRevealAnswer}
+              disabled={isAnswerRevealed}
+              className={`py-4 px-6 text-sm uppercase tracking-wider font-black rounded-xl transition-all ${
+                isAnswerRevealed
+                  ? 'gsc-btn-secondary opacity-50 cursor-not-allowed'
+                  : 'gsc-btn-gold'
+              }`}
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <SvgEmoji name={isAnswerRevealed ? 'check' : 'eye'} />
+                {isAnswerRevealed ? 'Answer Revealed' : 'Reveal Answer'}
+              </span>
+            </button>
+
             <button
               type="button"
               onClick={handleNextImage}
-              className="gsc-btn-primary w-full py-4 px-8 text-sm uppercase tracking-wider"
+              className="gsc-btn-primary py-4 px-6 text-sm uppercase tracking-wider"
             >
-              <span className="inline-flex items-center gap-1.5">{roundNumber >= totalMatchRounds ? <><SvgEmoji name="flag" /> Finish Match</> : <>Next Image <SvgEmoji name="arrow-right" /></>}</span>
+              <span className="inline-flex items-center gap-1.5">
+                {roundNumber >= totalMatchRounds
+                  ? <><SvgEmoji name="flag" /> Finish Match</>
+                  : <>Next Image <SvgEmoji name="arrow-right" /></>}
+              </span>
             </button>
           </div>
 

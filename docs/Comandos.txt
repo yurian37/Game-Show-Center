@@ -1,89 +1,68 @@
 ================================================================================
-             GAME SHOW CENTER - HOJA DE COMANDOS OFICIAL (CHEATSHEET)
-                  COMANDOS DE DESARROLLO, BUILD, LICENCIA Y DISTRIBUCIÓN
-                                YONIA ENTERPRISE 2026
+              GAME SHOW CENTER - HOJA DE COMANDOS OFICIAL (CHEATSHEET)
+           COMANDOS DE BUILD, RELEASE, LICENCIAMIENTO Y DISTRIBUCIÓN
+                                 YONIA ENTERPRISE 2026
 ================================================================================
+NOTA DE DISTRIBUCIÓN:
+Esta hoja contiene los comandos administrativos para compilar los instaladores,
+el ejecutable (.exe) y los MegaCores que se entregan a usuarios y programadores externos.
+Los usuarios y programadores externos reciben el ejecutable final y NO requieren ejecutar
+estos comandos ni tener acceso al código fuente en bruto.
 
 --------------------------------------------------------------------------------
-1. DESKTOP OFFLINE ENGINE (template-offline/)
+1. COMPILACIÓN Y EMPAQUETADO DEL EJECUTABLE OFFLINE (template-offline/)
 --------------------------------------------------------------------------------
-# Entrar al directorio
+# Entrar al subproyecto offline
 cd template-offline
 
-# Ejecución en caliente para desarrollo (Hot Reload con JavaFX)
-.\mvnw.cmd javafx:run
-
-# Compilación de Uber-JAR Standalone (Empaqueta dependencias en target/)
-.\mvnw.cmd package -DskipTests
-
-# Empaquetar módulos de minijuegos MegaCore 1 y MegaCore 2
+# 1.1 Empaquetar módulos de minijuegos MegaCore 1 y MegaCore 2 con su código (game.jar):
 .\package-megacores.ps1
 
-# Generar y ensamblar la CÁSCARA limpia (sin minijuegos) + ZIP + Instalador
-.\build-cascara.ps1 -AppVersion "1.0.0" -ReleaseTag "v1.0"
+# 1.2 Generar la distribución oficial y el instalador .EXE (v1.2.0):
+.\build-cascara.ps1 -AppVersion "1.2.0" -ReleaseTag "v1.2"
+# Genera:
+#  - release\GameShowCenter\ (Carpeta portable con GameShowCenter.exe y JRE embebido)
+#  - release\GameShowCenter-v1.2.zip (Paquete portable)
+#  - release\GameShowCenter-Setup.exe (Instalador autónomo de Windows)
 
-# Generar el ejecutable nativo completo (.exe con jpackage)
-.\build-exe.ps1 -AppVersion "1.0.0" -ReleaseTag "v1.0"
-# (o doble clic sobre build-exe.bat)
-
-# Generación de Licencia Anual Encriptada (.lic):
+# 1.3 Generación de Licencia Anual Encriptada (.lic):
 # - Modo rápido (Batch):
 .\generate-license.bat
 
 # - Modo personalizado (PowerShell con ventana de 3 días y 365 de vigencia):
 .\generate-license.ps1 -OutFile "license.lic" -GraceDays 3 -ValidityDays 365
 
-# Inspeccionar metadatos, estado y HWID de un archivo de licencia:
+# - Inspeccionar metadatos, estado y HWID de un archivo de licencia:
 .\generate-license.ps1 -Inspect "license.lic"
 
-# Lanzar la aplicación compilada (Cáscara o completa):
-.\Lanzar-GameShowCenter.bat
-# o directamente:
-javaw -jar target\template-offline-1.0.0-standalone.jar
-
-# Probar worker de IA Local (RAG y generación de trivias offline):
-python scripts\ai_worker.py --game "Trivia Quiz" --prompt "Historia Universal" --count 5 --lang es
+# 1.4 Ejecución directa del producto distribuido:
+.\release\GameShowCenter\GameShowCenter.exe
+# o mediante el lanzador:
+.\release\GameShowCenter\Lanzar-GameShowCenter.bat
 
 --------------------------------------------------------------------------------
 2. PORTAL WEB & HOST ONLINE (frontend-react/)
 --------------------------------------------------------------------------------
-# Entrar al directorio
 cd frontend-react
-
-# Instalar dependencias
 npm install
-
-# Servidor de desarrollo local (Vite + React)
-npm run dev
-
-# Compilar para producción (HTML, CSS y JS optimizados en dist/)
-npm run build
-
-# Previsualizar bundle de producción localmente
-npm run preview
+npm run dev        # Servidor local de desarrollo (Vite)
+npm run build      # Compilar bundle de producción en dist/
+npm run preview    # Previsualizar bundle de producción
 
 --------------------------------------------------------------------------------
 3. BACKEND CLOUD & REST API (backend-java/)
 --------------------------------------------------------------------------------
-# Entrar al directorio
 cd backend-java
-
-# Ejecutar servidor de backend Spring Boot
-.\mvnw.cmd spring-boot:run
-
-# Compilar y empaquetar JAR de producción
-.\mvnw.cmd clean package -DskipTests
+.\mvnw.cmd spring-boot:run              # Servidor Spring Boot local
+.\mvnw.cmd clean package -DskipTests    # Compilar JAR de producción
 
 --------------------------------------------------------------------------------
-4. LICENCIAMIENTO Y CONSTANTES DE OPERACIÓN
+4. CONSTANTES DE DISTRIBUCIÓN Y RUTAS CLAVE
 --------------------------------------------------------------------------------
-- Formato de Licencia:
-  Archivo encriptado GSC2 (.lic) con vinculación a HardwareID.
-- Emisión de Licencia Comercial:
-  Carpeta privada License_Generator/ mediante Generate-License.bat
-- Ubicación de persistencia de licencia en el sistema operativo:
-  %USERPROFILE%\.gsc_offline\license.lic
-- Carpetas de inducción de juegos en la Cáscara:
-  megacores\  -> depositar MegaCore-1.zip y MegaCore-2.zip (auto-instalación al inicio)
-  games\      -> carpetas directas de minijuegos con description.json
+- Binario distribuido: GameShowCenter.exe (64 bits, jpackage con JRE 21 embebido).
+- Licencia Comercial (.lic): AES-256 / Ed25519 vinculada al HardwareID del equipo host.
+- Almacenamiento persistente de licencia: %USERPROFILE%\.gsc_offline\license.lic
+- Inducción de minijuegos en la distribución:
+  * megacores\  -> depositar MegaCore-1.zip y MegaCore-2.zip (descompresión total de game.jar, json y assets)
+  * games\      -> carpetas de minijuegos individuales con su game.jar, description.json y setup.json
 ================================================================================

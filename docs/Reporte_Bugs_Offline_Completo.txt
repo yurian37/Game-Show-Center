@@ -1,0 +1,1089 @@
+================================================================================
+  GAME SHOW CENTER - PROGRAMA OFFLINE (template-offline v1.3.0)
+  REPORTE EXHAUSTIVO DE BUGS FUNCIONALES, ESTÉTICOS, I18N Y EMPAQUETADO
+================================================================================
+Fecha de auditoría: 2026-12-16
+Módulo auditado:    template-offline (Java 21 / JavaFX 21.0.2 / Maven 1.3.0)
+Cobertura total:
+  - Núcleo y ciclo de vida (Launcher, MainApp, Home, Settings, ProductionDeck,
+    Arena, Winner, LicenseActivation, Modelos y Utilidades).
+  - Seguridad, Licenciamiento Ed25519/HWID y Migración v1.3.
+  - Sistema de Temas, ThemeCustomizerDialog, styles.css, accesibilidad fontScale,
+    SvgEmoji (102 SVGs) y contraste en Modo Claro ("21. Studio Light") y Oscuro.
+  - Los 13 Juegos completos (13 SetupEditors + 13 FxStages + Registries/Drivers).
+  - Arena, Chance/MiniCores (Ruleta + 4 plugins de MiniCore-1.zip), FX 3D,
+    Motor de IA/RAG (AIService + ai_worker.py) y Motor de Audio.
+  - Internacionalización (EN, ES, FR, PT) en Core, Juegos y MiniCores.
+  - Gestores de MegaCores, MiniCores, Modelos LLM, ClassLoaders, Build,
+    Pruebas (Maven/Suites Java) e Instaladores Inno Setup.
+
+--------------------------------------------------------------------------------
+RESUMEN EJECUTIVO DE RESULTADOS
+--------------------------------------------------------------------------------
+Pruebas ejecutadas:
+  1. `mvnw test` -> FALSO POSITIVO: reporta BUILD SUCCESS ejecutando 0 pruebas
+     (las clases en src/test usan main() sin JUnit).
+  2. Ejecución directa de las 6 suites Java existentes:
+     - MatchPauseResumeVerificationTest:      7 PASSED, 0 FAILED
+     - MegaCoreAndLicenseVerificationTest:   15 PASSED, 0 FAILED
+     - MiniCoreVerificationTest:              PASSED
+     - UpgradeAutoDetectionV13Test:           PASSED
+     - RequirementVerification:               PASSED
+     - SvgTest:                               PASSED (solo valida lectura básica)
+  3. Auditoría automatizada estática de código/recursos:
+     - 49 archivos Java contienen colores hex/RGBA/white/black hardcodeados.
+     - 300 apariciones inline de tamaños de fuente extremos (<=11px o >=64px).
+     - 6 claves I18n invocadas en Java que NO existen en ningún .properties.
+     - 3 íconos SvgEmoji invocados en UI cuyo archivo .svg NO existe en disco.
+     - 64 claves duplicadas en messages_pt.properties (+ duplicados en 9 juegos).
+     - 4 archivos i18n vacíos (0 claves) en games/TimeLine/i18n/.
+  4. Inspección línea por línea de TODOS los módulos, pantallas, diálogos,
+     editores, escenarios de juego, servicios, scripts e instaladores.
+
+Conteo consolidado de bugs únicos verificados (sin duplicados):
+  - BUGS ESTÉTICOS / UI / TEMAS / TIPOGRAFÍA / CONTRASTE:  31 bugs
+      (Críticos: 9 | Altos: 13 | Medios: 8 | Bajos: 1)
+  - BUGS FUNCIONALES DE NÚCLEO, SEGURIDAD Y MIGRACIÓN:     24 bugs
+      (Críticos: 5 | Altos: 10 | Medios: 7 | Bajos: 2)
+  - BUGS FUNCIONALES DE ARENA, MINICORES, IA/RAG Y AUDIO:  23 bugs
+      (Críticos: 7 | Altos: 8 | Medios: 7 | Bajos: 1)
+  - BUGS FUNCIONALES DE LOS 13 JUEGOS Y REGISTROS:         45 bugs
+      (Críticos: 11 | Altos: 18 | Medios: 15 | Bajos: 1)
+  - BUGS DE INTERNACIONALIZACIÓN (I18N):                    7 grupos de bugs
+      (Altos: 4 | Medios: 3)
+  - BUGS DE PLUGINS, CLASSLOADERS, BUILD E INSTALADORES:   19 bugs
+      (Críticos: 2 | Altos: 8 | Medios: 7 | Bajos: 2)
+  ------------------------------------------------------------------------------
+  TOTAL CONSOLIDADO: ~149 defectos verificados con archivo y línea exacta.
+
+
+================================================================================
+SECCIÓN A: BUGS ESTÉTICOS, TEMAS, COLORES, TIPOGRAFÍA Y DISEÑO (UI/UX)
+================================================================================
+
+--- A.1 SISTEMA DE TEMAS, CSS Y COLORES QUE NO CAMBIAN ---
+
+[EST-01] [CRÍTICO] `styles.css` está 100% hardcodeado en Modo Oscuro (cero variables de tema)
+  Archivo: src/main/resources/styles/styles.css:6-380
+  Detalle: `.root` fija `-fx-base: #0d111c; -fx-background-color: #0d111c; -fx-text-fill: #f8fafc;`
+  y `ThemeManager` nunca actualiza variables CSS al cambiar de tema. Como resultado,
+  al pasar a "21. Studio Light" o a un tema personalizado, las siguientes clases NO
+  cambian de color:
+    - `.btn-primary` (líneas 109-124): gradiente fijo `#4f46e5 -> #7c3aed` (ignora el acento).
+    - `.btn-secondary` (líneas 126-141): fondo oscuro `#1e293b` y texto `#cbd5e1`.
+    - `.text-field-custom` (líneas 210-223): fondo oscuro `#111625` y texto `#f1f5f9`.
+    - `.podium-gold`, `.podium-silver`, `.podium-bronze` (líneas 260-283): gradientes oscuros fijos.
+    - `.tab-pane .tab`, `.tab:selected`, `.tab-content-area` (líneas 298-341): tonos `#141929/#1e253b`.
+    - `.score-badge`, `.btn-sound`, `.pill-tab`, `.scroll-bar:vertical .track` (167-257, 360).
+    - `.app-header`, `.app-footer`, `.sponsor-aside`, `.sponsor-card`, `.panel-card` (14-106):
+      bordes hardcodeados `rgba(255,255,255,0.08..0.1)` que se vuelven INVISIBLES sobre blanco.
+
+[EST-02] [CRÍTICO] Imagen de fondo personalizada nunca se muestra (borrada por CSS inline)
+  Archivos: MainApp.java:243-263; ThemeCustomizerDialog.java:232-241
+  Detalle: `MainApp.applyRootBackground()` aplica la imagen con `root.setBackground(...)` (250)
+  y justo después ejecuta `root.setStyle("-fx-background-color: " + bgHex + ";")` (263).
+  En JavaFX, el CSS inline `-fx-background-color` sobrescribe toda la propiedad `background`
+  en el siguiente ciclo de render, borrando inmediatamente la imagen elegida por el usuario.
+
+[EST-03] [CRÍTICO] En Modo Claro ("21. Studio Light") los botones estándar se vuelven blanco sobre blanco y los ComboBox muestran texto blanco invisible
+  Archivos: ThemeManager.java:96, 461-464, 479-485; MainApp.java:331-341;
+            SettingsFxView.java:278-282, 300-306; styles.css:6-11
+  Detalle:
+    - `ThemeManager.getButtonHex()` hace `brighten(bgCard, 0.12)` incluso en Modo Claro.
+      En "21. Studio Light" (`bgMainBox=#ffffff`, `bgCard=#f1f5f9`), el resultado se satura a
+      `#FFFFFF` puro: botones blancos sobre fondo blanco.
+    - En `langCombo` (MainApp:339), `teamCombo` y `ffaCombo` (SettingsFxView:278,300),
+      aplicar `-fx-text-fill` al `ComboBox` NO cambia su celda interna `.list-cell`, que hereda
+      texto blanco de `.root { -fx-base: #0d111c; }` sobre fondo `#FFFFFF` -> selector en blanco.
+    - Además, `teamCombo` y `ffaCombo` ni siquiera se re-estilizan en `refreshStyles()`.
+
+[EST-04] [CRÍTICO] `ThemeCustomizerDialog` es 100% oscuro fijo y en Modo Claro TODOS sus íconos SVG se vuelven negros sobre fondo azul marino (invisibles)
+  Archivos: ThemeCustomizerDialog.java:47-59, 152, 204-205, 231, 294, 385, 488-981;
+            SvgEmoji.java:348-356
+  Detalle: El diálogo hardcodea `#0b0e17`, `#141929`, `#0f172a`, `#1e293b` ignorando el tema.
+  Al activar Modo Claro, `SvgEmoji.updateContrastColors()` cambia el color global de todos
+  los íconos activos a `#0f172a` (casi negro), volviendo invisibles los +25 íconos SVG del
+  propio diálogo de personalización sobre sus paneles oscuros.
+
+[EST-05] [CRÍTICO] Nombre del campeón INVISIBLE en la pantalla de Ganador en Modo Claro
+  Archivos: WinnerStageFxView.java:64, 117, 124; styles.css:260-267
+  Detalle: `winnerSpotlightCard` aplica `.podium-gold` (fondo oscuro `#2a2012 -> #171d30`),
+  pero `winnerName` toma `ThemeManager.getTextOnCardPrimaryHex()` (`#0f172a` en Modo Claro).
+  Resultado: texto negro sobre fondo oscuro (~1.1:1 contraste). `winnerScoreLabel` pinta
+  índigo oscuro `#4f46e5` sobre `#171d30`.
+
+[EST-06] [CRÍTICO] En `ArenaStageFxView`, `updateLeaderBadges()` destruye el borde/resaltado del jugador seleccionado
+  Archivos: ArenaStageFxView.java:352-353, 849-850, 860-878, 975-982; styles.css:226-251
+  Detalle: `updateSelectionStyles()` agrega la clase `.score-badge-selected` (borde cian 3px +
+  glow), pero inmediatamente después `updateLeaderBadges()` sobrescribe `card.setStyle(...)`
+  en TODAS las tarjetas, anulando la clase CSS y borrando el borde de selección. Además
+  cambia el fondo de `scoreCard` a `getCardHex()`, igualándolo al de su contenedor padre
+  `competitorsBenchBox` con borde `rgba(255,255,255,0.1)` invisible en Modo Claro.
+
+[EST-07] [CRÍTICO] Textos completamente INVISIBLES (blanco sobre blanco/claro) en Modo Claro en múltiples pantallas clave
+  Archivos y líneas verificadas:
+    - SettingsFxView.java:1951-2101, 2239-2346 (Asistente IA Pasos 1 y 2): fondo `#FFFFFF`,
+      pero `s2Title` (`#ffffff`, contraste 1.0:1), `modeLabel`/`countLabel`/`promptLabel`
+      (`#e2e8f0`, 1.25:1), botones `Cancel`/`Back` (`#e2e8f0` sobre `rgba(255,255,255,0.08)`).
+    - SettingsFxView.java:810, 1909: error de validación (`#cbd5e1` sobre `#f1f5f9`) y botón
+      Cancelar del modal de Setup (`#cbd5e1` sobre `#FFFFFF`).
+    - HomeFxView.java:164-166: `noGamesBanner` usa `#f1f5f9` (contraste ~1.1:1) y `#fbbf24`.
+    - ProductionDeckFxView.java:49, 52, 63, 104, 114: `titleLabel` `#f8fafc` sobre `#f1f5f9`.
+    - MysteryBoxesMiniCorePlugin.java:111, 115: caja abierta usa `#f8fafc` sobre verde muy pálido
+      (1.15:1, invisible); caja cerrada usa `#fbbf24` sobre `#FFFFFF` (1.67:1).
+    - DiceMiniCorePlugin.java:202-235: cuerpo del dado usa `#FFFFFF` con puntos/números
+      hardcodeados `#fbbf24` / `#a5b4fc` (amarillo/lila pálido sobre blanco, 1.67:1).
+    - RouletteFxStage.java:102-105, 429 & FlipCoinFxStage.java:67, 235, 238: banner de ganador
+      usa `getCardHex()` (`#f1f5f9`) con nombre del ganador en `#ffffff` (invisible).
+    - SnapSolveFxStage.java:202-212, 565-578: título de espera (`white`) y descripción final
+      (`#e2e8f0`) sobre `getCardHex()` (`#f1f5f9`) -> totalmente invisibles.
+    - TopicTakedownFxStage.java:214, 221, 371, 418: título del tablero y `questionPromptLabel`
+      (el texto de la pregunta!) hardcodeados en `white` sobre `#f1f5f9` -> invisibles.
+    - ZeroMarginFxStage.java:510: `hiddenLabel` en `#fcd34d` sobre `#FFFFFF` -> invisible.
+    - GeoLocationFxStage.java:390, GuessCharacterFxStage.java:368, RapidRhythmFxStage.java:404:
+      `finDesc` en `#cbd5e1` sobre `#f1f5f9` -> invisible.
+    - TicTacToeFxStage.java:308: texto de empate `#e2e8f0` sobre tarjeta clara.
+    - SnapSolveSetupEditor.java:156-168, RouletteSetupEditor.java:50, FlipCoinSetupEditor.java:40:
+      CheckBox y nombres de competidores hardcodeados en `#e2e8f0` / `#f8fafc`.
+
+[EST-08] [CRÍTICO] `ColorPicker` en `ThemeCustomizerDialog` corrompe selección de paletas y botón Reset
+  Archivos: ThemeCustomizerDialog.java:93-129, 191-202, 462-478; preferences.json:13-15
+  Detalle: Al seleccionar una paleta o pulsar Reset se ponen los `custom_*` en `null` y luego
+  se llama `syncPickersWithCurrentTheme.run()`. Los 4 listeners de `ColorPicker` no tienen
+  bandera `isSyncing`, por lo que se disparan de inmediato, vuelven a escribir `custom_main_box`,
+  `custom_card` y `custom_accent` como overrides personalizados en `preferences.json`, borran
+  la imagen de fondo y disparan hasta 5 refrescos completos seguidos. (Evidencia viva: el
+  archivo `preferences.json` actual ya tiene guardados esos overrides residuales.)
+
+[EST-09] [CRÍTICO] Badge de orden de juego (`#1`, `#2`) se superpone y bloquea el botón "Options" y títulos
+  Archivo: SettingsFxView.java:1724-1736
+  Detalle: `jointBadge` se agrega al `StackPane` en `Pos.CENTER_RIGHT` (columna izquierda) o
+  `Pos.CENTER_LEFT` (columna derecha) sin margen, sin padding extra y con `mouseTransparent=false`.
+  En juegos de la columna izquierda tapa y bloquea los clics sobre el botón "Options"; en la
+  derecha tapa el nombre del juego.
+
+[EST-10] [ALTO] `ThemeManager.updateDynamicTextColors()` destruye permanentemente los colores de texto propios de las paletas 1 a 20
+  Archivo: ThemeManager.java:68-96, 199-202, 422-440, 575-581
+  Detalle: Paletas como Cyberpunk Neon (`#00ffff`/`#ff007f`), Emerald Luxury (`#ecfdf5`/`#6ee7b7`)
+  o Mocha Coffee (`#fffbeb`/`#fde68a`) definen colores de texto temáticos, pero
+  `updateDynamicTextColors()` muta in-place `currentPalette.textPrimary/textSecondary` a
+  `#f8fafc`/`#94a3b8` genéricos en cuanto se seleccionan.
+
+[EST-11] [ALTO] Bajo contraste severo en Modo Claro y Paletas 17–20 (Neon/Ácido) en Header, Arena, MiniCores y Diálogos
+  Archivos:
+    - MainApp.java:370, 380, 417: `miniCoresBtn` `#fbbf24` sobre `#FFFFFF` (1.67:1); `sfxToggleBtn`
+      muteado `#f87171` sobre rosa claro.
+    - ArenaStageFxView.java:118, 244, 296, 304, 325, 864: `chanceArenaBtn` `#fbbf24` sobre `#FFFFFF`,
+      `interruptMatchBtn` `#fca5a5` sobre rojo translúcido sobre `#f1f5f9` (1.5:1), indicador
+      `#38bdf8` (2.0:1).
+    - SettingsFxView.java:201, 208, 222, 252, 490, 736, 1509, 1531, 1823: `exportSetupBtn` `#38bdf8`
+      (2.15:1), `loadMegaCoreBtn` `#10b981` (2.54:1, y no se refresca en `refreshStyles()`),
+      botones `quickAddBox` quedan atascados con el tema anterior al cambiar de tema, texto `#ffffff`
+      fijo sobre botones de acento claro (Paletas 11, 18, 19, 20).
+    - HomeFxView.java:134-146: botones MegaCore/LLM usan `palette.textPrimary` sobre `bgCard` y no
+      se actualizan en `updateViewStyles()`.
+    - ThemeManager.java:88-91: Paletas 18 ("Fire & Ice" `#ff3366`), 19 ("Electric Tangerine"
+      `#ff6600`) y 20 ("Toxic Matrix" `#ff007f`) emparejan gris `#94a3b8` con tarjetas neón
+      (contraste 1.4:1–1.8:1).
+    - CoinFlip/Magic8Ball/MysteryBoxes/ChanceLauncherDialog y MegaCore/MiniCore/LLM Dialogs:
+      decenas de badges pastel (`#fbbf24`, `#d8b4fe`, `#a5b4fc`, `#34d399`, `#fca5a5`) y bordes
+      `rgba(255,255,255,0.06..0.20)` ilegibles en Modo Claro.
+
+[EST-12] [ALTO] Widgets FX 3D (`PuzzleCore3DFx` y `TrophyPodium3DFx`), `TimeLineFxStage` y `LicenseActivationFxView` ignoran por completo `ThemeManager`
+  Archivos: PuzzleCore3DFx.java:67-70; TrophyPodium3DFx.java:31-34; TimeLineFxStage.java:124-523;
+            LicenseActivationFxView.java:36-185
+  Detalle: Hardcodean fondos oscuros (`#0b1120`, `#131726`, `#1e293b`) y texto blanco. En Modo
+  Claro aparecen como bloques negros/marino incrustados dentro de pantallas claras.
+
+[EST-13] [ALTO] Todos los controles nativos JavaFX sin estilo en `styles.css` + 16 `Alert` nativos blanco brillante en Modo Oscuro + Diálogos sin `styles.css`
+  Archivos: styles.css:1-380; MegaCoreManagerDialog.java:416; MiniCoreManagerDialog.java:342;
+            LLMModelManagerDialog.java:200-205, 272; SettingsFxView.java (múltiples `new Alert`);
+            TimeLineSetupEditor.java; ChanceLauncherDialog.java:283
+  Detalle:
+    - `styles.css` carece de reglas para `ComboBox`, `ListView`, `TextField`, `TextArea`, `CheckBox`,
+      `Tooltip`, `Dialog`/`Alert`, `Spinner`, `DatePicker`, `ColorPicker`, `Slider`, `ProgressBar` y
+      `ScrollBar` horizontal (aparece gris clásico de Modena).
+    - `MegaCoreManagerDialog`, `MiniCoreManagerDialog` y `LLMModelManagerDialog` nunca agregan
+      `/styles/styles.css` a su `Scene`.
+    - Los 16 `new Alert(...)` aparecen como ventanas blancas nativas sin tema, sin ícono y sin escala.
+
+[EST-14] [ALTO] `String.format` con argumentos de color de tema sin ningún `%s` (colores de tema ignorados)
+  Archivos: GeoLocationFxStage.java:168-170, 292-294, 347-349;
+            GuessCharacterFxStage.java:148-150, 298-300;
+            RapidRhythmFxStage.java:153-155; SnapSolveFxStage.java:132-134
+  Detalle: Pasan `ThemeManager.getAccentHex()` / `getCardHex()` / `getButtonHex()` a `String.format`
+  sobre cadenas con colores fijos (`#4f46e5`, `#090c14`) y cero placeholders `%s`, por lo que los
+  colores dinámicos del tema se descartan silenciosamente.
+
+[EST-15] [ALTO] 8 de 13 SetupEditors ignoran completamente su parámetro `ThemeManager.Palette palette`
+  Archivos: FlipCoinSetupEditor, GenericGameSetupEditor, RouletteSetupEditor, HangmanSetupEditor,
+            GeoLocationSetupEditor, GuessCharacterSetupEditor, RapidRhythmSetupEditor,
+            SnapSolveSetupEditor (y parcialmente TriviaQuiz, TimeLine, TopicTakedown)
+  Detalle: Hardcodean fondos `#090c14`, `#0f121d`, `#0f172a`, `#1a2238` y textos claros, rompiendo
+  el contraste y la coherencia visual al usar Modo Claro o temas personalizados.
+
+--- A.2 TIPOGRAFÍA, ESCALA DE FUENTE (`fontScale`), RECORTES Y OVERFLOW ---
+
+[EST-16] [ALTO] `ThemeManager.scaleNode()` daña etiquetas/badges, sobrescribe fuentes CSS a `12px` y no reduce alturas al bajar de `1.0`
+  Archivo: ThemeManager.java:59, 673-718, 723-805
+  Detalle:
+    - Líneas 674-678 fuerzan `OverrunStyle.CLIP`, `ellipsisString("")` y `setWrapText(true)` en
+      TODOS los `Label` del grafo, rompiendo badges de una línea, tarjetas del marcador y celdas.
+    - Líneas 679-718 agrandan `minHeight`/`prefHeight` cuando `scale > 1.0`, pero solo restauran
+      cuando `Math.abs(scale - 1.0) < 0.01`: cambiar de `130%` directo a `75%` o `90%` deja las
+      alturas infladas permanentemente.
+    - Líneas 753-769 leen `labeled.getFont().getSize()` (12.0 por defecto antes del layout CSS) y
+      escriben `-fx-font-size: 12px;` inline, pisando los tamaños definidos en `styles.css`
+      (`.app-logo-text` 26px, `.score-badge-value` 28px, `.btn-primary` 14px).
+    - `FONT_SIZE_PATTERN` (59) ignora unidades `em` y convierte `pt` a `px` (739).
+
+[EST-17] [ALTO] `MegaCoreManagerDialog` y `MiniCoreManagerDialog` ignoran el `fontScale` global y recortan el botón Cerrar tras instalar un paquete
+  Archivos: MegaCoreManagerDialog.java:44, 49-50, 114-115, 240-243, 416-419;
+            MiniCoreManagerDialog.java:46, 53-54, 121-122, 218-221, 342-345
+  Detalle:
+    - Ninguno llama a `ThemeManager.applyTextScale(...)` (sí lo hacen `LLMModelManagerDialog` y
+      `ThemeCustomizerDialog`), quedando con fuente diminuta si la accesibilidad está en 130-160%.
+    - Ambos usan `setResizable(false)` y nunca llaman `dialog.sizeToScene()` cuando `resultCard`
+      pasa a `managed=true` tras instalar un ZIP, empujando la lista y el botón Cerrar fuera de
+      la ventana.
+
+[EST-18] [ALTO] `LicenseActivationFxView` carece de `ScrollPane` y se recorta fuera de pantalla en 1280×720 / 1366×768
+  Archivo: LicenseActivationFxView.java:21, 36-185
+  Detalle: Extiende `VBox` sin `ScrollPane`. Con alerta de estado + panel desplegable de clave
+  manual + header/footer llega a ~750–900px de alto, dejando el botón de activación manual
+  fuera de pantalla e inaccesible en laptops 720p/768p o con `fontScale > 1.0`.
+
+[EST-19] [ALTO] Desbordamiento y recorte brusco (sin puntos suspensivos) en Header, Arena (8 jugadores FFA + barra central) y Settings en 1280×720
+  Archivos: MainApp.java:128, 300-451; ArenaStageFxView.java:123, 148-214, 222-350;
+            SettingsFxView.java:432-503, 682-683, 768-769, 1150-1151, 1461-1476, 1941
+  Detalle:
+    - Header (`MainApp`): 12 controles en una sola `HBox(12)` sin wrap con `minWidth=720px`; en
+      ES/FR o `fontScale >= 1.15`, las etiquetas se cortan a mitad de palabra (`OverrunStyle.CLIP`).
+    - Arena marcador FFA: `setFitToWidth(profiles.size() <= 8)` aprieta 8 tarjetas (`122px` mín)
+      en una fila; al forzar `wrapText(true)` con `prefHeight(124)` fijo, nombres largos se cortan
+      verticalmente y `leaderBadge` se encabalga arriba a la derecha.
+    - Arena barra media (`middleDeckSplit`): presets + 3 botones de control en una sola `HBox` sin
+      wrap con `CLIP` -> en ES/FR/PT o con 6+ presets los textos de botones se cortan bruscamente.
+    - Settings: modales de alerta/validación tienen `setMaxSize(350,350)`/`(360,360)` fijos sin
+      `ScrollPane` (recortan errores largos o el botón OK); `addPresetRow` y `puzzleDeckBox`
+      desbordan en anchos estrechos; el diálogo de IA carece de `ScrollPane`.
+
+[EST-20] [ALTO] Desbordamiento de texto e imágenes en MiniCores y Juegos
+  Archivos:
+    - ChanceLauncherDialog.java:58-59, 113-141, 211, 218-220: tarjetas fijas `270×96`,
+      `descLbl.setMaxHeight(34)` y grid sin `ScrollPane` -> recorta con `fontScale >= 1.2` o 8+
+      MiniCores.
+    - CoinFlipMiniCorePlugin.java:80-98 & FlipCoinFxStage.java:96-123: texto `20px` o `VBox`
+      de >208px desborda fuera del círculo fijo (`166×166` / `200×200`).
+    - Magic8BallMiniCorePlugin.java:125-136: texto `maxWidth(88)` colocado dentro de un triángulo
+      cuya mitad superior mide solo 10–45px -> los retos de 3–5 palabras sobresalen de los bordes.
+    - HangmanFxStage.java:134, 348: `wordTilesContainer` es `HBox(10)` con cuadros fijos `44×52`;
+      palabras/frases de >18 caracteres se salen de la pantalla en 1280×720.
+    - ZeroMarginSetupEditor.java:106: `timesGridPanel = new HBox(10)` sin `FlowPane`/`ScrollPane`;
+      agregar 6+ tiempos objetivos se desborda fuera del modal.
+    - RouletteFxStage.java:322-334: radio fijo `130` y fuente fija `11px` -> con 14+ competidores
+      los nombres de las porciones se montan unos sobre otros.
+
+[EST-21] [MEDIO] 300 fuentes inline sub-accesibles (`9px`–`11px`) y tipografía inconsistente en `px`
+  Archivos: styles.css:63, 87; MainApp.java:340-473; SettingsFxView.java:1544, 1679, 1685;
+            HomeFxView.java:226, 258; GeoLocationSetupEditor.java:271-580;
+            GuessCharacterSetupEditor.java:100-292; ThemeCustomizerDialog.java:606-1033;
+            MegaCore/MiniCore/LLM ManagerDialogs
+  Detalle: Se usan tamaños de `9px` y `10px` (debajo del mínimo legible de escritorio de 12px) en
+  badges, hints, botones de eliminar, descripciones de tarjetas de Home y subtítulos, siempre en
+  `px` en lugar de escala relativa `em`.
+
+[EST-22] [MEDIO] Deformación de imágenes (`preserveRatio(false)`) y recorte de esquinas redondeadas ausente
+  Archivos: WinnerStageFxView.java:101; GeoLocationFxStage.java:305; GuessCharacterFxStage.java:310;
+            SnapSolveFxStage.java:280-291, 343, 437
+  Detalle: Las fotos de ganador (WinnerStage) y las imágenes de GeoLocation, Guess Character y
+  Snap Solve usan `setPreserveRatio(false)`, estirando y aplastando fotos verticales/cuadradas
+  al rectángulo `680×380`. En Snap Solve además falta un `Rectangle` clip redondeado, por lo que
+  la imagen y el `GaussianBlur(42.0)` sangran fuera del borde `border-radius: 20px`.
+
+--- A.3 ÍCONOS SVG, EMOJIS Y DETALLES VISUALES ---
+
+[EST-23] [CRÍTICO] `SvgEmoji.extractFirstEmoji()` falla con TODOS los emojis modernos (plano suplementario) + generador de `<circle>` corrupto
+  Archivo: src/main/java/com/gameshowcenter/offline/util/SvgEmoji.java:50-52, 228-235, 524-525
+  Detalle:
+    - `EMOJI_REGEX` mete los rangos surrogate dentro de una clase `[\\uD83C-\\uDBFF\\uDC00-\\uDFFF...]`,
+      capturando solo 1 unidad UTF-16 (high surrogate solitario `\uD83C`) en vez del par completo.
+      Cualquier llamada a `configureLabeled`/`createButton`/`createTextLabel` con emojis como
+      🏆, 🎯, 🔥, 🇪🇸 no encuentra clave en `EMOJI_TO_NAME` y dibuja un punto fallback.
+    - En `parseShapeTags()` (524-525), `String.format` tiene 8 especificadores `%.2f` pero pasa 10
+      argumentos (inserta un `0.0` extra), generando un arco roto `a 0.00,r 0 1,0 r,0 Z` para
+      cualquier SVG con `<circle>`. Además `RECT_PATTERN`, `POLYGON_PATTERN` y `POLYLINE_PATTERN`
+      (46-48) están compilados pero nunca implementados (riesgo latente si se añaden SVGs nuevos).
+
+[EST-24] [ALTO] 3 íconos SVG usados activamente en la UI NO existen en `assets/emojis/` (renderizan un punto gris/blanco)
+  Archivos:
+    - `"package"` -> MainApp.java:407 (botón MegaCores del header!), MegaCoreManagerDialog.java:58,
+      MiniCoreManagerDialog.java:84, ChanceLauncherDialog.java:161.
+    - `"controller"` -> MegaCoreManagerDialog.java:154, 272 (debería ser `"gamepad"`).
+    - `"list"` -> SettingsFxView.java:2106, 2248 (botón/título del Paso 2 de IA).
+  Detalle: No existen `package.svg`, `controller.svg` ni `list.svg` ni alias en `ICON_ALIASES`,
+  por lo que `SvgEmoji.loadSvgPaths()` cae al círculo fallback de 6px (línea 434).
+
+[EST-25] [ALTO] `SvgEmoji.updateContrastColors()` pinta íconos oscuros sobre botones/paneles oscuros en Modo Claro
+  Archivos: SvgEmoji.java:348-360; SettingsFxView.java:451, 1821, 1830, 2106, 2352;
+            WinnerStageFxView.java:208; LicenseActivationFxView.java:50, 98
+  Detalle: Todos los íconos sin color explícito adoptan `getTextPrimaryHex()` (`#0f172a` en Modo
+  Claro), incluso cuando viven dentro de botones de acento oscuro (`#4f46e5`, gradiente IA
+  `#8b5cf6 -> #ec4899`) o la tarjeta oscura `#1e293b` de `LicenseActivationFxView`.
+
+[EST-26] [MEDIO] Clases CSS inexistentes (`.btn-small`, `.btn-accent-amber`) y propiedad inválida `-fx-letter-spacing`
+  Archivos: styles.css:66; ThemeCustomizerDialog.java:537; TopicTakedownSetupEditor.java:363, 380;
+            TopicTakedownFxStage.java:402, 452
+  Detalle: Java agrega `.btn-small` y `.btn-accent-amber` que no existen en `styles.css`.
+  `-fx-letter-spacing` no existe en JavaFX CSS y se ignora silenciosamente.
+
+[EST-27] [MEDIO] Desbordamientos y fallos visuales en `ThemeCustomizerDialog`, `WinnerStageFxView`, `ZeroMarginFxStage` y `ProductionDeckFxView`
+  Archivos:
+    - ThemeCustomizerDialog.java:40, 138-213, 371, 618: `presetChips` (`HBox`) desborda a 680px;
+      `fixedGrid` (2×330px) supera `minWidth(680)`; cuadrícula de paletas sin `ColumnConstraints`
+      ni indicador de tema activo; borrar tema cierra y reabre el diálogo (parpadeo).
+    - MegaCoreManagerDialog.java:90 & MiniCoreManagerDialog.java:98: `statusNoticeLabel` sin
+      `setWrapText(true)` trunca mensajes largos de error.
+    - WinnerStageFxView.java:43, 56, 86, 159, 167: `avatarsBox` es `HBox` (empates de 6+ jugadores
+      se salen de la tarjeta); subtítulo usa contraste de MainBox sobre Card; empates en tabla
+      muestran `#2, #3` en vez de `#2, #2`.
+    - ZeroMarginFxStage.java:386, 401: al cambiar estado del botón Start/Stop, `setStyle(...)`
+      omite `-fx-background-radius: 12px; -fx-cursor: hand;` volviéndolo rectangular sin mano.
+    - SettingsFxView.java:3264-3268: hover del botón eliminar chip cambia `-fx-text-fill` sobre
+      un botón con solo gráfico `SvgEmoji` (efecto hover nunca ocurre).
+    - HomeFxView.java:246 + styles.css:77-80: tarjetas informativas no clicables muestran cursor
+      de mano (`-fx-cursor: hand`) engañando al usuario.
+    - ProductionDeckFxView.java:115-121: `nameL(160px)` y `scoreL(70px)` recortan nombres largos y
+      `scoreBtnBox` no hace wrap.
+
+[EST-28] [MEDIO] Pares de superficie/texto inconsistentes en overlays de Arena y `CinematicGameTransitionFx`
+  Archivos: CinematicGameTransitionFx.java:45-99; ArenaStageFxView.java:545-566, 1007-1015
+  Detalle: `CinematicGameTransitionFx` usa fondo `getAppBgHex()` con texto de `MainBox` y badges
+  `#fbbf24`/`#818cf8`; overlays de interrupción y ruleta usan fondo `MainBox` con texto de `Card`
+  y `maxWidth(380)` que no escala con `fontScale`.
+
+[EST-29] [MEDIO] Mezcla de emojis Unicode crudos (`📦`, `🧠`, `📥`, `⏳`, `✅`, `❌`) en vez de `SvgEmoji`
+  Archivos: HomeFxView.java:133, 143; SettingsFxView.java:219; LicenseActivationFxView.java:190+;
+            ArenaStageFxView.java:718; MegaCoreManagerDialog / MiniCoreManagerDialog / LLMModelManagerDialog
+  Detalle: Renderizan inconsistentes (monocromáticos o cuadritos/tofu) según la fuente de Windows.
+
+[EST-30] [MEDIO] `ChanceLauncherDialog` concatena sufijos alfa (`"22"`, `"66"`, `"1e"`) sobre `accentHex` sin validar formato 6 dígitos
+  Archivo: ChanceLauncherDialog.java:232, 250
+  Detalle: Si un plugin define un color con 3 u 8 dígitos o sin `#`, genera CSS inválido.
+
+[EST-31] [BAJO] `AvatarGenerator` produce iniciales con signos de puntuación y fija fuente solo de Windows
+  Archivo: AvatarGenerator.java:76-82, 166
+  Detalle: `cleanToken()` solo quita `#` al inicio: `"Player (1)"` genera iniciales `"P("`.
+  Además fija la fuente `"Segoe UI"`.
+
+
+================================================================================
+SECCIÓN B: BUGS FUNCIONALES DE NÚCLEO, SEGURIDAD, LICENCIAS Y MIGRACIÓN
+================================================================================
+
+[CORE-01] [CRÍTICO] Activación manual por clave (`GSCKEY-...`) se rompe permanentemente al reiniciar
+  Archivo: security/LicenseManager.java:124-129, 220-234
+  Detalle: `activateProduct()` guarda `license.lic` con `format = FORMAT_VERSION_V3` pero con
+  `issuerSignature == null`. En la siguiente validación (`MainApp.createFooter()` o al reiniciar),
+  `evaluateLicenseFile()` exige firma Ed25519 para V3 y rechaza con `SIGNATURE_VERIFICATION_FAILED`,
+  bloqueando de nuevo al usuario.
+
+[CORE-02] [CRÍTICO] Firma de enlace de hardware (`boundSignature`) y firma V2 nunca se verifican; `expiresAt <= 0` equivale a licencia eterna
+  Archivos: security/LicenseManager.java:123-129, 153, 172-196, 329-347;
+            security/LicensePayload.java:52-57, 106-113
+  Detalle: Los archivos V3 son JSON en texto plano (`GSC3` + JSON). `issuerSignature` solo cubre
+  campos de emisión; `boundSignature` se escribe pero JAMÁS se verifica al cargar. `isAnnualExpired()`
+  devuelve `false` si `expiresAt <= 0`. Editar `boundHwid` o `expiresAt: 0` en el Bloc de Notas
+  bypasea completamente el bloqueo por hardware y el vencimiento anual.
+
+[CORE-03] [CRÍTICO] Congelamiento permanente de la interfaz si ocurre excepción no controlada en 5 flujos asíncronos de Settings/IA
+  Archivo: views/SettingsFxView.java:1601-1652, 1851-1905, 2158-2198, 2213-2225, 2380-2420
+  Detalle: Cinco cadenas `CompletableFuture` montan un overlay modal bloqueante (`Event::consume`)
+  sin ningún `.exceptionally(...)`. Ante cualquier excepción en un editor, Jackson o IA, el
+  overlay jamás se retira y el usuario debe forzar el cierre de la aplicación.
+
+[CORE-04] [CRÍTICO] `UserDataMigrationService` sobrescribe el `setup.json` personalizado del usuario al actualizar versión de actividad
+  Archivo: service/UserDataMigrationService.java:373-378, 434-439, 651, 710-714
+  Detalle: Cuando `srcVer > dstVer`, llama `copyDirectoryMerge(src, dest, true)`. En línea 710 la
+  protección de `setup.json` exige `&& !overwriteExisting`, por lo que cae en línea 712 y
+  sobrescribe el `setup.json` personalizado del usuario antes de comparar fechas de modificación.
+
+[CORE-05] [CRÍTICO] Guardado de `preferences.json`, `custom_themes.json` y `last_match_setup.json` falla silenciosamente en carpetas de solo lectura (`Program Files`) + Reset Setup resucita al reiniciar
+  Archivos: ThemeManager.java:61-62, 140-180, 348-371; LLMModelManagerService.java:27, 424-439;
+            ImageSourcesConfigManager.java:42, 98-128; RagDocumentsConfigManager.java:22, 58-77;
+            I18n.java:49, 92-100; FileChooserHelper.java:16, 25, 56-64;
+            SettingsFxView.java:2873-2918, 3353-3401
+  Detalle:
+    - Todas estas clases escriben directamente en `new File("preferences.json")` relativo al CWD
+      en lugar de `UserDataMigrationService.resolvePreferencesFile(true)`. En `Program Files`
+      ocurre `AccessDeniedException`, se traga en `catch (Exception ignored)`, y jamás se replica
+      a la bóveda `%USERPROFILE%\.gsc_offline`. Además escrituras concurrentes pueden pisar claves.
+    - `SettingsFxView.handleResetSetup()` (2910-2915) borra el `last_match_setup.json` local pero
+      NO borra la copia en la bóveda, por lo que al reiniciar el sistema v1.3 resucita la partida.
+
+[CORE-06] [ALTO] Fuga permanente de memoria y reconstrucciones duplicadas: `SettingsFxView.cleanup()` nunca se llama
+  Archivos: SettingsFxView.java:169, 3153-3155; MainApp.java:275-297, 480-568
+  Detalle: Cada visita a Settings registra un listener en `I18n.LISTENERS` que jamás se remueve.
+  Al cambiar de idioma se ejecutan refrescos duplicados en la instancia actual más todas las
+  instancias fugadas anteriores.
+
+[CORE-07] [ALTO] `WinnerStageFxView` fuga el `AnimationTimer` 60 FPS de `TrophyPodium3DFx` y vuelve a sonar la fanfarria al cambiar tema/idioma
+  Archivos: WinnerStageFxView.java:46-50, 211, 219; MainApp.java:285-287, 544-568;
+            TrophyPodium3DFx.java:236-272; PuzzleCore3DFx.java:360-386
+  Detalle: Ni `TrophyPodium3DFx` ni `PuzzleCore3DFx` detienen su `AnimationTimer` al desprenderse
+  de la escena (`sceneProperty`). Cambiar idioma/tema en Winner recrea la vista sin liberar la
+  anterior, acumulando timers 60 FPS en segundo plano y repitiendo `champion_fanfare`.
+
+[CORE-08] [ALTO] Congelamiento de hasta 9 segundos del hilo UI al abrir "Options" sin Internet + `HardwareIdUtil` bloqueante sin timeout
+  Archivos: SettingsFxView.java:1832-1837; AIService.java:184-209; HardwareIdUtil.java:24-36, 57-74
+  Detalle:
+    - Al abrir Options en modo offline, `hasInternetConnection()` se ejecuta síncronamente DOS veces
+      en el hilo JavaFX (3 sockets × 1.5s × 2 = hasta 9 segundos congelado).
+    - `HardwareIdUtil.getCommandOutput()` ejecuta `powershell.exe`/`wmic` síncronamente sin timeout
+      y sin drenar `stderr` (riesgo de deadlock en pantalla de activación).
+
+[CORE-09] [ALTO] Cambiar cantidad de Equipos o Jugadores FFA borra todos los nombres, fotos y puntajes ingresados
+  Archivo: SettingsFxView.java:283-289, 307-313, 1297-1448
+  Detalle: `teamCombo` y `ffaCombo` limpian `competitorRows` y recrean los inputs en blanco en
+  lugar de preservar los participantes ya editados.
+
+[CORE-10] [ALTO] `isGameSupportedByAI()` ignora `GameDescriptor.getFolderPath()` y la bóveda `games/`
+  Archivo: SettingsFxView.java:1931-1939
+  Detalle: Solo busca `games/<name>/ai_prompt.json` relativo al CWD; en instalaciones en
+  `Program Files` donde los juegos viven en `%USERPROFILE%\.gsc_offline\games\`, el botón de IA
+  desaparece por completo.
+
+[CORE-11] [ALTO] Controles del Header activos sin licencia y durante partida en vivo + `LicenseActivationFxView` no refresca tema/idioma + footer no actualiza tras activar
+  Archivo: MainApp.java:55-69, 148, 163-167, 203-205, 275-290, 405-429, 480-486
+  Detalle:
+    - Sin licencia activa, el header sigue permitiendo abrir ThemeCustomizer, MegaCores, MiniCores y LLM.
+    - `refreshTheme()` no contempla `LicenseActivationFxView`.
+    - `onLicenseActivated()` va a Home sin reconstruir el footer (la info de licencia no aparece hasta reiniciar).
+    - En Arena, `setHeaderControlsLocked(true)` bloquea idioma/tema pero deja habilitados MegaCores,
+      MiniCores y LLM, permitiendo instalar/borrar paquetes en medio de una partida en vivo.
+
+[CORE-12] [ALTO] `ImageLoaderHelper.loadImageAsync()` pierde callbacks (race condition), dispara `onError` doble, fuga RAM y puede hacer `StackOverflowError`
+  Archivo: util/ImageLoaderHelper.java:40, 166-168, 194-224, 251-326
+  Detalle:
+    - Adjunta listeners a `Image` en un hilo de fondo DESPUÉS de iniciar `backgroundLoading=true`
+      sin verificar `progress >= 1.0`: imágenes locales rápidas terminan antes y nunca llaman
+      `onSuccess`. En error dispara `onError` dos veces.
+    - `MEMORY_CACHE` es un `ConcurrentHashMap` sin límite ni evicción (hasta 4MB por imagen sin techo).
+    - `downloadBytes()` sigue redirecciones 301/302/307/308 recursivamente sin límite de saltos ni
+      soporte a `Location` relativos y sin `conn.disconnect()`. Además si supera 20MB devuelve
+      bytes truncados corruptos en vez de `null`.
+
+[CORE-13] [ALTO] `UserDataMigrationService.pickBestLicenseFile()` ignora firma Ed25519 y `LicenseManager.locateExistingLicenseFile()` se detiene en archivos locales expirados/corruptos
+  Archivos: service/UserDataMigrationService.java:180-223; security/LicenseManager.java:400-416
+  Detalle: Una licencia V3 sin firma válida con fecha posterior puede sobrescribir una licencia
+  legítima en bóveda; y una licencia local expirada eclipsa una licencia renovada válida en bóveda.
+
+[CORE-14] [ALTO] `HardwareIdUtil` incluye `user.name`, rompiendo licencias en PCs con múltiples cuentas de Windows
+  Archivo: security/HardwareIdUtil.java:39-40
+  Detalle: Un segundo usuario en el mismo computador de aula/estudio obtiene distinto HWID y sufre
+  `HARDWARE_CONFLICT`.
+
+[CORE-15] [ALTO] `Alert` de éxito de IA se adjunta a un `Stage` propietario ya cerrado
+  Archivo: SettingsFxView.java:2182-2188, 2404-2410
+  Detalle: Llama `parentDialog.close()` antes de `succAlert.initOwner(parentDialog)`, provocando
+  que el cuadro de éxito quede detrás del nuevo modal o falle por propietario cerrado.
+
+[CORE-16] [MEDIO] Regex de filtro de temas prohibidos de IA carece de límite derecho (`\b`) y bloquea palabras cotidianas
+  Archivo: SettingsFxView.java:2124
+  Detalle: `.*\b(sexo|...|arma|...|gun|...).*` rechaza temas totalmente sanos como `"armadura"`,
+  `"armadillo"`, `"armada"`, `"armario"`, `"sextante"`, `"gundam"`.
+
+[CORE-17] [MEDIO] Importar/Exportar JSON de setup de juego traga errores sin avisar y salta validación/refresco de badges
+  Archivo: SettingsFxView.java:1789-1816, 2479-2481
+  Detalle: Los `catch` solo hacen `printStackTrace()`. Importar un JSON por juego sobrescribe
+  `setup.json` sin correr `validateSetupData()` ni actualizar badges `BR`/`SORTED`.
+
+[CORE-18] [MEDIO] `AvatarGenerator.resolveAvatarImage()` carga fotos 4K sin escalar a RAM/GPU en cada render
+  Archivo: util/AvatarGenerator.java:122-139
+  Detalle: No pasa `requestedWidth`/`requestedHeight` a `new Image(...)` (48MB por foto de 12MP
+  para mostrar un círculo de 32×32) y no resuelve rutas con `ImageLoaderHelper.resolveLocalFile()`.
+
+[CORE-19] [MEDIO] Cast inseguro `(ObjectNode) MAPPER.readTree(...)` inutiliza persistencia ante JSON vacío (0 bytes) o corrupto
+  Archivos: I18n.java:94; FileChooserHelper.java:58; UserDataMigrationService.java:613;
+            ThemeManager.java:149; ImageSourcesConfigManager.java:104; RagDocumentsConfigManager.java:64
+  Detalle: Un archivo truncado produce `null`/`ClassCastException` capturado silenciosamente,
+  impidiendo volver a guardar preferencias hasta borrar el archivo manualmente.
+
+[CORE-20] [MEDIO] `Spinner` editables no confirman el número escrito al pulsar botones directamente
+  Archivos: SettingsFxView.java:2074-2075, 2135 (IA `countSpinner`) y 10 SetupEditors
+            (FlipCoin, Roulette, Hangman, TriviaQuiz, GeoLocation, GuessCharacter, RapidRhythm,
+            SnapSolve, TopicTakedown, ZeroMargin)
+  Detalle: Tienen `setEditable(true)` sin commit en foco perdido: escribir `10` y pulsar Guardar
+  o Generar usa el valor anterior.
+
+[CORE-21] [MEDIO] Campos `battleRoyale` muertos en `SettingsFxView`, textos de modo desactualizados y fallos de null-safety en `MatchConfig`/`GameDescriptor`
+  Archivos: SettingsFxView.java:128-133, 279, 301-303, 631-635, 2490; messages_en.properties:34-35;
+            MatchConfig.java:9, 23-30, 57-96; GameDescriptor.java:106-108, 196-208
+  Detalle:
+    - `battleRoyaleCard` nunca se instancia; `buildSetupJsonObject()` siempre exporta `battleRoyale: false`.
+    - Etiquetas dicen `"3 to 6 Players"` y `"two sides"` aunque permiten 3–30 y 2–8.
+    - `MatchConfig`: `setProfiles(null)`/`setScores(null)`/IDs nulos lanzan NPE; `setProfiles()` no
+      limpia puntajes huérfanos; presets por defecto difieren de `SettingsFxView`.
+    - `GameDescriptor.isModeSupported()` acepta `"team"` pero rechaza `"teams"` (plural).
+
+[CORE-22] [MEDIO] Concurrencia y detalles de consistencia en `I18n`, `SettingsFxView` y `UserDataMigrationService`
+  Archivos: I18n.java:45, 199-200; SettingsFxView.java:1285, 1390, 2666, 3326;
+            UserDataMigrationService.java:271-313, 487; SvgEmoji.java:35-36, 402
+  Detalle:
+    - `I18n`: `currentLanguage` no es `volatile`; `reloadPluginTranslations()` limpia el mapa antes
+      de repoblarlo (ventana con claves crudas).
+    - `SettingsFxView`: `scoreInput` sin tope de dígitos (overflow de `int` se vuelve 0);
+      `applySetupJsonNode` no deduplica `scorePresets`; `loadFromMatchConfig` no valida modo.
+    - `UserDataMigrationService`: temas personalizados borrados resucitan desde instalaciones viejas
+      en `install_history.json`; `syncPackArchiveFolder()` omite paquetes actualizados con mismo nombre.
+    - `SvgEmoji:402`: `content.contains("fill=\"none\"")` global anula rellenos en SVGs mixtos.
+
+[CORE-23] [BAJO] Pequeñas fricciones UX en `LicenseActivationFxView` y cálculo de días restantes
+  Archivos: LicenseActivationFxView.java:76-82, 162, 189-197, 219-229; LicensePayload.java:59-68
+  Detalle: Enter no envía `keyInput`; `copyBtn` queda en `"Copied!"` para siempre; no usa
+  `FileChooserHelper`; el banner de éxito se destruye al instante; `getRemainingDays()` muestra
+  `"0 días restantes"` cuando faltan menos de 24 horas de una licencia aún válida.
+
+[CORE-24] [BAJO] `ProductionDeckFxView` es código muerto y `MainApp.reloadAvailableGames()` borra los juegos seleccionados en Settings
+  Archivos: ProductionDeckFxView.java:19; MainApp.java:578-589; SettingsFxView.java:3282-3289
+  Detalle: `ProductionDeckFxView` nunca se instancia. Abrir MegaCore Manager desde Settings
+  dispara `resetGameSelections()` y borra el orden/selección actual de juegos.
+
+
+================================================================================
+SECCIÓN C: BUGS FUNCIONALES DE ARENA, MINICORES (CHANCE), IA/RAG Y AUDIO
+================================================================================
+
+--- C.1 ARENA Y TRANSICIONES ---
+
+[ARENA-01] [CRÍTICO] `DefaultGameArenaDriver` tiene `onGameExited/Paused/Resumed` vacíos -> fugas de Timers, MediaPlayers y Animaciones al cambiar o salir de juego
+  Archivos: DefaultGameArenaDriver.java:14-29; IGameArenaDriver.java:24-43;
+            ArenaStageFxView.java:524-527, 584-589, 608-614
+  Detalle: `ArenaStageFxView` solo llama `onGameExited` en `switchGame` (nunca en Fin ni
+  Interrumpir partida), y `DefaultGameArenaDriver` ni siquiera almacena la vista ni sobrescribe
+  el hook. Juegos como Guess Character, Rapid Rhythm, Topic Takedown, Flip Coin y Roulette
+  siguen corriendo animaciones/timers/audio tras salir.
+
+[ARENA-02] [CRÍTICO] Cambiar de juego o Pausar/Reanudar destruye todo el progreso interno del juego y el índice actual
+  Archivos: ArenaStageFxView.java:42, 584-589, 600-642, 814-835; MainApp.java:519-542;
+            SettingsFxView.java:3291-3351
+  Detalle: `updateActiveGameDisplay()` limpia el contenedor y crea una instancia nueva del juego
+  cada vez (sin caché ni diálogo de confirmación). Interrumpir partida tampoco guarda
+  `currentGameIndex`, por lo que al reanudar siempre vuelve al Juego 0.
+
+[ARENA-03] [ALTO] Race condition en botones Prev/Next Game salta/duplica transiciones y puede ejecutarse tras salir de Arena
+  Archivo: ArenaStageFxView.java:600-642
+  Detalle: `currentGameIndex` solo cambia en el midpoint (250ms) de `cinematicTransition`. Dos
+  clics rápidos leen el mismo índice, disparan `onGameExited` dos veces y saltan al mismo juego.
+  Además `cinematicTransition` nunca se cancela al salir de Arena.
+
+[ARENA-04] [ALTO] `CinematicGameTransitionFx` usa ancho 400px en el primer cambio y deja pasar clics durante la cortina
+  Archivo: views/fx/CinematicGameTransitionFx.java:35-41, 102, 113-121
+  Detalle: Inicia con `setManaged(false)` -> en la primera transición `getWidth()` es `0.0`,
+  cayendo al mínimo `400px` en pantallas de 1280–1920px. Además `setMouseTransparent(true)` nunca
+  se desactiva durante la animación, permitiendo clics al juego de abajo.
+
+[ARENA-05] [MEDIO] Overlays duplicados y mal centrados en el viewport al hacer scroll + riesgo NPE en `profiles`
+  Archivo: ArenaStageFxView.java:95-98, 117-152, 315-390
+  Detalle: Cada apertura crea un `StackPane` nuevo (`contains()` siempre `false`), permitiendo
+  apilar múltiples overlays iguales; además se centran sobre la altura total del `ScrollPane` y
+  no sobre el área visible. Líneas 117-152 acceden a `profiles.size()` sin validar `null`.
+
+[ARENA-06] [MEDIO] Sin botón Undo/Reset de puntaje + colisión de animaciones y SFX cortado en cambio de líder
+  Archivo: ArenaStageFxView.java:252-282, 900-947, 988
+  Detalle: No existe UI para deshacer o reiniciar puntajes pese a existir `MatchConfig.resetScore()`.
+  Clics rápidos solapan `ScaleTransition`/`TranslateTransition` causando saltos; un punto que
+  cambia el líder dispara `score_up` y lo corta a los 0ms con `lead_change`.
+
+[ARENA-07] [MEDIO] Rutas de assets de Ruleta y modales de confirmación fallan si el CWD no es la carpeta de instalación
+  Archivos: ArenaStageFxView.java:449-450, 488-492; RouletteFxStage.java:121-133
+  Detalle: Usan `new File("assets/...")` relativo en vez de `ImageLoaderHelper.resolveLocalFile()`
+  o `SoundManager.playGameSfx()`.
+
+[ARENA-08] [BAJO] `navSpacer` sin agregar en `ArenaStageFxView`
+  Archivo: ArenaStageFxView.java:399-400, 408
+
+--- C.2 CHANCE Y MINICORES (PLUGINS) ---
+
+[MC-01] [ALTO] Cerrar modales de MiniCores o Ruleta con ESC/X a mitad de giro deja animaciones vivas y dispara SFX/ganador fantasma
+  Archivos: ChanceLauncherDialog.java:294-325; IMiniCorePlugin.java:9-24;
+            CoinFlipMiniCorePlugin.java:118-149; DiceMiniCorePlugin.java:144-188;
+            Magic8BallMiniCorePlugin.java:115-155; ArenaStageFxView.java:1017-1038;
+            RouletteFxStage.java:376-401
+  Detalle: `IMiniCorePlugin` carece de hook `onClose()`/`dispose()`. Cerrar con ESC en medio de
+  lanzamiento/giro deja el `Timeline`/`Transition` corriendo y ~1–3s después reproduce `"win"` o
+  selecciona ganador en la Arena a espaldas del anfitrión.
+
+[MC-02] [ALTO] Ventana transparente de MiniCores recorta controles al cambiar de modo o cantidad de cajas (falta `sizeToScene()`)
+  Archivos: ChanceLauncherDialog.java:294-325; MysteryBoxesMiniCorePlugin.java:180-202;
+            Magic8BallMiniCorePlugin.java:258-267
+  Detalle: Al pasar de 3 a 6 cajas o abrir "Edit Rewards" / "Manage Challenges", el `Stage`
+  transparente no llama `sizeToScene()` ni se recentra, cortando los botones inferiores.
+
+[MC-03] [MEDIO] Fallos de persistencia en MiniCores (escritura por tecla, idioma bloqueado, campos borrados reaparecen)
+  Archivos: MiniCoreContext.java:121-134; CoinFlipMiniCorePlugin.java:68-75;
+            Magic8BallMiniCorePlugin.java:186-217, 266; MysteryBoxesMiniCorePlugin.java:40-47, 152-185
+  Detalle:
+    - Escriben `setup.json` en disco + copia a bóveda síncronamente en el hilo UI en cada tecla.
+    - Solo abrir "Manage Challenges" (Magic8Ball) o cambiar número de cajas (MysteryBoxes) guarda
+      los textos por defecto del idioma actual en `setup.json`, bloqueando permanentemente ese
+      idioma aunque el usuario cambie luego de lengua.
+    - Vaciar un `TextField` se ignora (`!b.isBlank()`), por lo que el texto borrado reaparece.
+    - `MysteryBoxes` descarta setups válidos de 3–5 premios exigiendo `size() >= 6` (línea 40),
+      y cambiar el conteo en modo edición baraja y reproduce SFX `"flip"` oculto.
+
+[MC-04] [MEDIO] Bugs interactivos en `CoinFlipMiniCorePlugin` y `DiceMiniCorePlugin`
+  Archivos: CoinFlipMiniCorePlugin.java:60-150; DiceMiniCorePlugin.java:106-154
+  Detalle:
+    - CoinFlip: editar las caras no actualiza el texto de la moneda hasta el siguiente lanzamiento;
+      los campos siguen editables durante el giro; el asset `coin_flip/assets/coin.png` incluido
+      en `MiniCore-1.zip` jamás se carga ni se usa.
+    - Dice: texto inválido en caras personalizadas (`"abc"`) se traga en silencio dejando `"abc"`
+      en pantalla mientras lanza las caras viejas; sin commit al perder foco; sin resaltado del
+      preset/cantidad activa; botones no se deshabilitan visualmente durante la tirada.
+
+--- C.3 MOTOR DE IA LOCAL Y RAG ---
+
+[IA-01] [CRÍTICO] Los timeouts de seguridad de 60s y 90s en `AIService` son CÓDIGO MUERTO (puede colgarse indefinidamente)
+  Archivo: service/AIService.java:424-437, 658-688
+  Detalle: Ambos métodos bloquean leyendo `while ((line = reader.readLine()) != null)` hasta EOF
+  ANTES de llamar a `process.waitFor(60/90, TimeUnit.SECONDS)`. Si Python o `llama_cpp` se cuelga
+  sin cerrar stdout, el timeout jamás se ejecuta.
+
+[IA-02] [CRÍTICO] Fuga de procesos `python` / `llama_cpp` al cerrar la app, en `identifyEntitiesAsync` y en llamadas concurrentes
+  Archivos: AIService.java:28-29, 406, 480-487, 564, 639; MainApp.java:131-134, 591-598
+  Detalle:
+    - `MainApp` llama `System.exit(0)` en `setOnCloseRequest`, saltándose `Application.stop()`
+      donde estaba `AIService.forceKillActiveProcesses()`, dejando `llama_cpp` huérfano en RAM.
+    - `identifyEntitiesAsync` no registra `cancel_file`, usa `destroyForcibly()` en lugar de
+      `forceKillProcessTree()` (deja hijos vivos) y no limpia `activeAiProcess = null`.
+    - Llamadas concurrentes sobrescriben el único `activeAiProcess` global sin matar el anterior.
+
+[IA-03] [CRÍTICO] Extracción JSON rota en `generateGameSetupAsync` falla si cualquier log contiene `{`
+  Archivo: service/AIService.java:703-710
+  Detalle: Usa `outputStr.indexOf("{")` (la PRIMERA llave) en vez de `lastIndexOf("{\"status\":")`
+  como hace `identifyEntitiesAsync` (446). Cualquier mensaje de librería con `{` provoca
+  `JsonParseException` y descarta una generación exitosa.
+
+[IA-04] [ALTO] `AIService.generateGameSetupAsync` usa directorio de trabajo nulo (`getParentFile().getParentFile()`) y falla fuera del CWD del repo
+  Archivo: service/AIService.java:345-354, 544-553, 626-634
+  Detalle: Línea 631 falla con `null` cuando `scriptFile` es relativo; tampoco busca en
+  `MegaCoreManagerService.getAppBaseDir()` ni prueba `py`/`python3` (hardcodea `"python"`).
+
+[IA-05] [ALTO] `AIService.isAIAvailable()` bloquea el uso de IA local 100% offline
+  Archivo: service/AIService.java:184-218
+  Detalle: Exige conexión a Internet incluso para juegos puramente de texto (Trivia, Hangman,
+  Topic Takedown, TimeLine) o juegos con carpeta local de imágenes cuando el usuario desactivó
+  la búsqueda por internet.
+
+[IA-06] [MEDIO] `purgeOrphanImages` ignora la bóveda/MegaCores y `mergeSetup` pierde configuraciones
+  Archivo: service/AIService.java:495-524, 868-875, 917, 958-962, 1071-1103
+  Detalle:
+    - `purgeOrphanImages` solo escanea `games/` relativo (deja imágenes `ai_*.jpg` huérfanas en
+      la bóveda).
+    - `mergeSetup` en Hangman ignora `word_pool`; en modo sobrescribir borra `selected_filters`,
+      `enableTimer`/`timerSeconds` y `images_per_round`.
+    - `extractThemeFromPrompt` usa regex exclusivamente en español.
+
+[IA-07] [MEDIO] Validación y enrutamiento defectuoso en RAG y Fuentes de Imágenes
+  Archivos: RagDocumentsConfigManager.java:47, 83-98; ImageSourcesConfigManager.java:152-222;
+            scripts/ai_worker.py:276-338, 1024-1088
+  Detalle:
+    - RAG solo admite `.pdf` (sin `.docx`/`.txt`), no verifica si el archivo sigue existiendo
+      (rutas muertas consumen el cupo de 10), comparación duplicados case-sensitive en Windows;
+      en `ai_worker.py` la falta de `pypdf` falla silenciosamente y corta en 3500 caracteres totales.
+    - `addSchoolUrl` acepta strings inválidos sin validar URI; `getActiveSourcesForWorker()` envía
+      `schoolUrls` incluso con `internetSearchEnabled == false`; `ai_worker.py` desvía URLs
+      escolares que contengan `"nasa"`, `"wikipedia"`, `"wikimedia"`, `"openverse"` o `"freerange"`
+      hacia esas APIs en lugar de hacer scraping de la URL escolar.
+
+--- C.4 MOTOR DE AUDIO Y ASSETS ---
+
+[AUD-01] [CRÍTICO] El botón Mute global es COMPLETAMENTE IGNORADO por `MediaPlayer` (`RapidRhythm`, `TopicTakedown`)
+  Archivo: sound/SoundManager.java:220-260
+  Detalle: `playMedia()` y `setActiveMediaPlayer()` nunca revisan `if (muted)`. Además no existe
+  control de volumen ni persistencia de `muted` en `preferences.json`.
+
+[AUD-02] [CRÍTICO] `SoundManager` nunca llama `activeMediaPlayer.dispose()` (fuga nativa de GStreamer)
+  Archivo: sound/SoundManager.java:159-164, 183-188, 230-234
+  Detalle: Solo invoca `.stop()` y pierde la referencia, acumulando pipelines nativos de audio.
+
+[AUD-03] [ALTO] `SoundManager.playClip(File)` crea `AudioClip` sin caché ni mute; `playGameSfx` escanea disco en el hilo UI
+  Archivos: sound/SoundManager.java:90-123, 178, 205-213, 280; MiniCoreContext.java:163-182
+  Detalle:
+    - Cada SFX de MiniCore instancia un `new AudioClip` nuevo sin caché y sin revisar `muted`.
+    - `playGameSfx` recorre directorios en disco síncronamente en el hilo FX y usa `contains()`
+      laxo que puede cruzar carpetas de juegos.
+    - `playClip(AudioClip)` (178) verifica `activeClip != clip`, permitiendo solapar el mismo SFX.
+    - `shutdown()` (280) usa `Platform.runLater` durante el cierre, dejando audios sin detener.
+
+[AUD-04] [MEDIO] Clase muerta duplicada `FxSoundManager` y carpetas de assets duplicadas/inconsistentes
+  Archivos: service/FxSoundManager.java:1-32; assets/games/*
+  Detalle:
+    - `FxSoundManager` es un stub no referenciado.
+    - `assets/games/` duplica carpetas en 8 juegos (`geolocation`/`geo_location`, `snap`/`snapsolve`/
+      `snap_solve`, `zeromargin` [8 archivos] vs `zero_margin` [4 archivos], etc.), y
+      `assets/games/roulette/` contiene `coin.png` y `flip.mp3` en vez de assets de ruleta.
+
+
+================================================================================
+SECCIÓN D: BUGS FUNCIONALES POR CADA UNO DE LOS 13 JUEGOS Y REGISTROS
+================================================================================
+
+--- D.0 REGISTROS (`GameEditorRegistry`, `GameStageRegistry`) ---
+[JUE-00A] [ALTO] `FlipCoin` y `Roulette` omitidos en los bloques estáticos de ambos registros; `Tic_Tac_Toe` omitido en `GameEditorRegistry`
+  Archivos: GameEditorRegistry.java:13-37; GameStageRegistry.java:25-60
+  Detalle: `getDriver("FlipCoin")` y `getDriver("Roulette")` devuelven `null`. Código muerto en
+  `GameStageRegistry.java:117-122`.
+
+--- D.1 FLIP COIN (`FlipCoinSetupEditor`, `FlipCoinFxStage`) ---
+[JUE-01A] [ALTO] Ángulos finales Y de 140°–220° muestran el texto de la moneda AL REVÉS (efecto espejo)
+  Archivo: FlipCoinFxStage.java:29, 145-154 (`Rotate.Y_AXIS` voltea el texto horizontalmente).
+[JUE-01B] [ALTO] Fuga de `RotateTransition` (3s) al cambiar de juego en pleno giro -> dispara audio y ganador en el juego siguiente
+  Archivo: FlipCoinFxStage.java:150-177
+[JUE-01C] [MEDIO] Mutación in-place + cast inseguro `(ObjectNode)` en editor; pesos indexados por nombre (colisionan nombres repetidos); reutiliza claves i18n de Ruleta
+  Archivos: FlipCoinSetupEditor.java:26-27, 43-47; FlipCoinFxStage.java:134, 161, 190, 217
+
+--- D.2 GENERIC GAME (`GenericGameSetupEditor`, `GenericGameFxStage`) ---
+[JUE-02A] [MEDIO] Textos fallback en inglés hardcodeados sin `I18n` y contraste `textPrimary` de MainBox aplicado sobre Card
+  Archivos: GenericGameFxStage.java:26-32; GenericGameSetupEditor.java:25
+
+--- D.3 ROULETTE (`RouletteSetupEditor`, `RouletteFxStage`) ---
+[JUE-03A] [CRÍTICO] Los pesos (`weights`) configurados en `RouletteSetupEditor` son 100% IGNORADOS por `RouletteFxStage`
+  Archivos: RouletteSetupEditor.java:108-111; RouletteFxStage.java:77, 293, 298, 348, 404-408
+  Detalle: `RouletteFxStage` guarda `setupData` pero nunca lo lee; dibuja sectores iguales (`1.0`)
+  y `calculateWeightedWinner()` elige al azar uniforme (`random.nextInt(...)`).
+[JUE-03B] [ALTO] Fuga de `RotateTransition` (3.5s) al cerrar overlay/cambiar juego -> suena victoria y selecciona ganador después de cerrar
+  Archivo: RouletteFxStage.java:376-401
+[JUE-03C] [MEDIO] Cast inseguro `(ObjectNode)` y pesos por nombre en editor; con `< 2` perfiles el botón Girar queda habilitado pero no hace nada; textos hardcodeados en español (`150, 167, 193`); `winnerBanner` oculto sin `setManaged(false)`
+  Archivos: RouletteSetupEditor.java:31-32, 53-99; RouletteFxStage.java:106-114, 150-193, 354
+
+--- D.4 HANGMAN (`HangmanSetupEditor`, `HangmanFxStage`) ---
+[JUE-04A] [CRÍTICO] Palabras compuestas / frases con espacios son IRRESOLUBLES adivinando letra por letra
+  Archivo: HangmanFxStage.java:344-368, 419, 460-466
+  Detalle: `letterInput.getText().trim()` elimina el espacio y retorna, pero el espacio se pinta
+  como `"_"` oculto y es requerido en `guessedLetters` para declarar victoria. Igual ocurre con
+  guiones o apóstrofos.
+[JUE-04B] [ALTO] Vocales acentuadas (`Á, É, Í, Ó, Ú, Ü`) penalizan al jugador como letra incorrecta
+  Archivo: HangmanFxStage.java:289, 419, 442, 476, 480
+  Detalle: No normaliza acentos (`Normalizer.Form.NFD`). Escribir `'E'` en `"MÉXICO"` quita vida;
+  escribir `"MEXICO"` como palabra completa hace perder TODAS las vidas al instante.
+[JUE-04C] [ALTO] Validación de duplicados en editor es código muerto y el contador en vivo ignora Battle Royale
+  Archivo: HangmanSetupEditor.java:161-175, 201-203, 248-275
+  Detalle: `getUpdatedSetup()` deduplica con `LinkedHashSet` antes de llamar `validateSetupData()`.
+  El contador exige `compCount * rounds` aun con Battle Royale activo.
+[JUE-04D] [MEDIO] Desajuste de default `roundsPerPlayer` (editor `3` vs stage `1`); tecla Enter no enlazada en inputs; `endBanner`/`inputControlsBox` sin `setManaged(...)`; textos en inglés hardcodeados
+  Archivos: HangmanSetupEditor.java:88, 114, 254; HangmanFxStage.java:82, 182, 211, 231, 298-499
+
+--- D.5 TIC TAC TOE (`TicTacToeSetupEditor`, `TicTacToeFxStage`) ---
+[JUE-05A] [CRÍTICO] El temporizador por turno (`turnTimer` / `turn_time`) configurado en el editor es 100% IGNORADO en el juego
+  Archivos: TicTacToeSetupEditor.java:50-77, 89-91; TicTacToeFxStage.java (nunca leído ni implementado)
+[JUE-05B] [ALTO] Asume siempre solo 2 participantes (`profiles.get(0)` y `profiles.get(1)`)
+  Archivo: TicTacToeFxStage.java:183-184, 252-253, 286-287
+  Detalle: Competidores 3..N en torneos no pueden jugar ni ser declarados ganadores.
+[JUE-05C] [MEDIO] Resaltado de línea ganadora borra el estilo/tamaño de fuente `32px` del texto fallback X/O; valores `"red"/"blue"/"random"` y etiquetas sin i18n
+  Archivos: TicTacToeFxStage.java:181-191, 216-217, 239-241, 292-294; TicTacToeSetupEditor.java:41, 69, 74
+
+--- D.6 TRIVIA QUIZ (`TriviaQuizSetupEditor`, `TriviaQuizFxStage`) ---
+[JUE-06A] [ALTO] Desajuste de clave JSON resetea `rounds_per_player` a `3` cada vez que se reabre el editor
+  Archivo: TriviaQuizSetupEditor.java:91 (lee `"roundsPerPlayer"`) vs `:254` (escribe `"rounds_per_player"`).
+[JUE-06B] [ALTO] Preguntas con respuesta vacía pasan la validación y luego se descartan silenciosamente al jugar
+  Archivos: TriviaQuizSetupEditor.java:225-237, 260; TriviaQuizFxStage.java:254
+  Detalle: Si todas tenían respuesta vacía, el juego cae silenciosamente a `DEFAULT_QUESTIONS`.
+[JUE-06C] [MEDIO] Textos mezclados en español e inglés hardcodeados sin `I18n`
+  Archivos: TriviaQuizFxStage.java:36-48, 287-318; TriviaQuizSetupEditor.java:129-152, 241
+
+--- D.7 GEOLOCATION (`GeoLocationSetupEditor`, `GeoLocationFxStage`) ---
+[JUE-07A] [CRÍTICO] El ajuste `images_per_round` es 100% IGNORADO en `GeoLocationFxStage`
+  Archivos: GeoLocationSetupEditor.java:173-183, 605; GeoLocationFxStage.java (muestra siempre todas las imágenes).
+[JUE-07B] [CRÍTICO] Cuando falla la carga de una miniatura en el editor, el callback `onError` BORRA el botón Eliminar (`X`)
+  Archivo: GeoLocationSetupEditor.java:437-444, 468
+  Detalle: `thumbPane.getChildren().setAll(errLbl)` borra `delImgBtn`, impidiendo eliminar la URL rota.
+[JUE-07C] [ALTO] Clave i18n faltante `game.editor.add_location`; `validateSetupData` usa parámetro `battleRoyale` en vez de `isBr`; validación de red bloqueante en hilo FX
+  Archivo: GeoLocationSetupEditor.java:173, 201, 237, 658, 694, 723
+[JUE-07D] [ALTO] Race condition en carga asíncrona de imágenes (imagen lenta sobrescribe la siguiente) + distorsión `preserveRatio(false)`
+  Archivo: GeoLocationFxStage.java:305, 477-488
+
+--- D.8 GUESS CHARACTER (`GuessCharacterSetupEditor`, `GuessCharacterFxStage`) ---
+[JUE-08A] [CRÍTICO] Desajuste de clave JSON (`timer_duration_seconds` vs `timer_seconds`) resetea el temporizador a 30s al reabrir el editor
+  Archivos: GuessCharacterSetupEditor.java:71-72 (lee `timer_duration_seconds`) vs `:311` (escribe `timer_seconds`);
+            GuessCharacterFxStage.java:110-111 (solo lee `timer_seconds`).
+[JUE-08B] [CRÍTICO] Fuga de `countdownTimeline` (`INDEFINITE`) al cambiar/salir de juego -> suena `"time_over"` durante otro juego
+  Archivo: GuessCharacterFxStage.java:65, 487-510 (sin listener de desacoplamiento ni `dispose()`).
+[JUE-08C] [CRÍTICO] Callback `onError` de miniatura rota BORRA el botón Eliminar (`X`) en el editor
+  Archivo: GuessCharacterSetupEditor.java:263-270, 287 (`thumbCard.getChildren().setAll(err)`).
+[JUE-08D] [ALTO] Race condition en `loadImageAsync` + distorsión `preserveRatio(false)` + validación URL bloqueante en hilo UI
+  Archivos: GuessCharacterFxStage.java:310, 512-523; GuessCharacterSetupEditor.java:400
+
+--- D.9 RAPID RHYTHM (`RapidRhythmSetupEditor`, `RapidRhythmFxStage`) ---
+[JUE-09A] [CRÍTICO] Fuga de `MediaPlayer` + `equalizerAnimation` al salir del juego Y fuga de `previewPlayer` al cerrar el editor
+  Archivos: RapidRhythmFxStage.java:73, 97, 429, 571; RapidRhythmSetupEditor.java:42, 357-388
+  Detalle: El audio de previsualización sigue sonando tras cerrar Settings y `detectAudioDuration`
+  lanza hilos no gestionados con `MediaPlayer` que fugan si la URL se cuelga.
+[JUE-09B] [ALTO] `equalizerAnimation` NUNCA se detiene al pausar ni al terminar la pista
+  Archivo: RapidRhythmFxStage.java:500-511 (el `else` omite `equalizerAnimation.stop()`).
+[JUE-09C] [ALTO] Permite seleccionar archivos `.ogg` no soportados por JavaFX `Media` y falla sin mostrar error en la Arena
+  Archivos: RapidRhythmSetupEditor.java:155; RapidRhythmFxStage.java:474-476
+[JUE-09D] [MEDIO] Doble `.play()` en preview (`410-411`); eliminar pista no renumera `#1, #2, #3` (`279-284`); guardar antes de terminar `detectAudioDuration` deja `endTime=30` en pistas cortas (`159, 366-379`)
+
+--- D.10 SNAP SOLVE (`SnapSolveSetupEditor`, `SnapSolveFxStage`) ---
+[JUE-10A] [CRÍTICO] Callback `onError` de miniatura rota BORRA el botón Eliminar (`X`) en el editor
+  Archivo: SnapSolveSetupEditor.java:274-281, 299 (`tile.getChildren().setAll(errLbl)`).
+[JUE-10B] [CRÍTICO] Eliminar una miniatura llama `updatePoolCountLabel(null)` corrompiendo el mínimo requerido
+  Archivo: SnapSolveSetupEditor.java:245-247, 296
+  Detalle: Al recibir `null` asume 1 competidor; además el contador no reacciona a cambios de
+  `roundsSpinner` ni de `battleRoyaleCheckBox`.
+[JUE-10C] [ALTO] `rawBaseImage` obsoleta se muestra si el host pulsa "Reveal" mientras carga la siguiente imagen + race condition de carga
+  Archivo: SnapSolveFxStage.java:325-350 (`startActiveTurn` no limpia `this.rawBaseImage = null`).
+[JUE-10D] [ALTO] Filtros de píxeles CPU (`680×380` con `atan2`/`sin`/`cos`) bloquean el hilo JavaFX + `preserveRatio(false)` + sin clip redondeado
+  Archivo: SnapSolveFxStage.java:280-291, 343, 437, 464-551
+
+--- D.11 TIMELINE (`TimeLineSetupEditor`, `TimeLineFxStage`) ---
+[JUE-11A] [CRÍTICO] Años inválidos/no numéricos se corrompen silenciosamente a Año `0`, saltándose la validación
+  Archivo: TimeLineSetupEditor.java:169-172, 188-190, 225-227
+  Detalle: `getUpdatedSetup()` captura `NumberFormatException` y guarda `year = 0`; luego
+  `validateSetup()` valida ese `0` como entero válido. Un error de tipeo como `"1969 "` o `"abc"`
+  se guarda en silencio como Año `0` (renderizado `"0 d.C."`).
+[JUE-11B] [ALTO] IDs de eventos duplicados tras borrar+agregar animan tarjetas erróneas; borrar bloquea debajo de 3 aun en Battle Royale
+  Archivos: TimeLineSetupEditor.java:119, 144; TimeLineFxStage.java:381
+[JUE-11C] [ALTO] Ignora `battle_royale` (snake_case), declara siempre ganador a `profiles.get(0)` sin mirar puntajes, y rota `currentPlayerIndex` sin mostrar de quién es el turno
+  Archivo: TimeLineFxStage.java:46, 88, 502, 546-548
+[JUE-11D] [MEDIO] Scroll horizontal con rueda del ratón usa divisor constante `300.0` (errático según cantidad de eventos)
+  Archivo: TimeLineFxStage.java:231
+
+--- D.12 TOPIC TAKEDOWN (`TopicTakedownSetupEditor`, `TopicTakedownFxStage`) ---
+[JUE-12A] [CRÍTICO] `activeMediaPlayer` se salta `SoundManager` y SIGUE SONANDO sobre el siguiente juego/ganador al cambiar o salir
+  Archivo: TopicTakedownFxStage.java:94, 533, 684, 690
+  Detalle: Llama `activeMediaPlayer.play()` directo sin registrarlo en `SoundManager` ni tener
+  `dispose()` / listener de desacoplamiento -> `SoundManager.stopAll()` no lo detiene nunca.
+[JUE-12B] [ALTO] Fuga exponencial de listeners/hilos en el editor al cambiar spinners de categorías/preguntas
+  Archivo: TopicTakedownSetupEditor.java:225, 241, 268, 359, 475
+  Detalle: `rebuildCategoriesUI()` añade nuevos `textProperty()` listeners sobre los mismos
+  `TextField` reutilizados sin quitar los previos -> tras 5 cambios, cada tecla dispara 6 hilos
+  `detectAudioDuration` simultáneos.
+[JUE-12C] [ALTO] `validateSetupData()` omite validar preguntas vacías, respuestas vacías, categorías y rangos de audio; ignora `battle_royale`
+  Archivos: TopicTakedownSetupEditor.java:112, 746-827; TopicTakedownFxStage.java (ignora `battleRoyale`).
+[JUE-12D] [ALTO] Clave i18n `common.loading` inexistente (`684`); permite `.ogg` no soportado (`383`); race condition y doble `.play()` en preview (`620-635`); falta `setOnError` y guarda de dispose en `onReady` del stage (`533-578`)
+
+--- D.13 ZERO MARGIN (`ZeroMarginSetupEditor`, `ZeroMarginFxStage`) ---
+[JUE-13A] [CRÍTICO] `timerState` nunca pasa a `"match_completed"` -> pulsar Enter al terminar corrompe resultados y redispara ganador
+  Archivo: ZeroMarginFxStage.java:65, 99-106, 461-501
+[JUE-13B] [CRÍTICO] El cronómetro se detiene con el `elapsedSeconds` obsoleto del frame anterior en lugar de `System.nanoTime()` en vivo
+  Archivo: ZeroMarginFxStage.java:329, 398, 404
+  Detalle: Introduce ~16ms+ de error (o `0.00s` antes del primer tick) en un juego de precisión
+  de centésimas de segundo.
+[JUE-13C] [ALTO] `EventFilter` global de teclado en `Scene` roba la tecla `ENTER` cuando hay modales abiertos en Arena (Ruleta, Reglas, Fin/Interrumpir)
+  Archivo: ZeroMarginFxStage.java:95-108, 242
+  Detalle: Pulsar Enter en un modal de confirmación arranca o detiene el cronómetro oculto debajo.
+[JUE-13D] [MEDIO] Ignora `battle_royale` (snake_case); formato `SS:CC` muestra `125:42` en vez de `MM:SS:CC` para >=60s; reconstruye 5 nodos `ImageView`/`Label` 60 veces/segundo (churn de GC)
+  Archivos: ZeroMarginFxStage.java:279, 505-562; ZeroMarginSetupEditor.java:41, 214, 222
+
+
+================================================================================
+SECCIÓN E: BUGS DE INTERNACIONALIZACIÓN (I18N: EN / ES / FR / PT)
+================================================================================
+
+[I18N-01] [ALTO] 6 claves `I18n` invocadas en Java NO EXISTEN en ningún archivo `.properties` (muestran texto crudo tipo `common.loading`)
+  Ubicaciones verificadas:
+    1. `"arena.roulette.desc"`                   -> ArenaStageFxView.java:1014
+    2. `"common.btn.delete"`                     -> SettingsFxView.java:2301
+    3. `"common.loading"`                        -> TopicTakedownSetupEditor.java:684, SettingsFxView.java:2205
+    4. `"game.editor.add_location"`              -> GeoLocationSetupEditor.java:201
+    5. `"settings.games.setup_error_prefix"`     -> SettingsFxView.java:806 (además pierde el nombre del juego!)
+    6. `"settings.players.avatar_chooser_title"` -> SettingsFxView.java:1362
+
+[I18N-02] [ALTO] Mal uso de `I18n.get(key, "texto fallback")` lanza `UnknownFormatConversionException` en `%`
+  Archivos: ThemeCustomizerDialog.java:325-391, 566-593; ArenaStageFxView.java:1014;
+            HangmanSetupEditor.java:114; HangmanFxStage.java:376, 383; I18n.java:230-275
+  Detalle: El 2do parámetro de `I18n.get(String, Object...)` es para `String.format`, NO un valor
+  por defecto. Claves que contienen `"%"` (`"Default (100%)"`, `"75% (Compact)"`) lanzan
+  `UnknownFormatConversionException` en cada invocación.
+
+[I18N-03] [ALTO] `games/TimeLine/i18n/messages_{en,es,fr,pt}.properties` están 100% VACÍOS (0 claves) y `TimeLineFxStage` ni importa `I18n`
+  Archivos: games/TimeLine/i18n/messages_*.properties; TimeLineFxStage.java; TimeLineSetupEditor.java
+
+[I18N-04] [ALTO] Diálogos, vistas y servicios enteros con textos hardcodeados en español/inglés que rompen EN, FR y PT
+  Archivos:
+    - MegaCoreManagerDialog.java: 100% hardcodeado en español (nunca usa `I18n`).
+    - MiniCoreManagerDialog.java:45, 48: título en español y booleano binario `isEs` (ignora FR y PT).
+    - LicenseActivationFxView.java (15+ strings) & LicenseManager.java (11 mensajes en español + 1 inglés, ignorando claves existentes `license.conflict`/`license.window_expired`/`license.annual_expired`).
+    - AIService.java (todos los mensajes de error en español) & ImageSourcesConfigManager.java:29-35.
+    - MainApp.java:469 (texto de licencia en footer solo en español), HomeFxView.java:133-167
+      (`"Paquetes MegaCore"` y `noGamesBanner` en español).
+    - ArenaStageFxView.java:718, 728 (solo ES/EN), 792 & 1029 (usa `arena.confirm.cancel` =
+      "Cancelar" como botón de Cerrar en Reglas y Ruleta).
+    - ChanceLauncherDialog.java:37-46, 283 (usa mapa local `trHost` y alerta en inglés).
+    - Todos los 13 juegos tienen múltiples etiquetas, mensajes de Battle Royale o validaciones sin `I18n`.
+
+[I18N-05] [MEDIO] Claves duplicadas con traducciones conflictivas en `messages_es.properties` y `messages_pt.properties` (core y 9 juegos)
+  Archivos:
+    - Core `messages_es.properties`: 2 duplicadas conflictivas (`settings.ai.sources.fatal_header`
+      509 vs 511; `settings.ai.sources.fatal_desc` 510 vs 512).
+    - Core `messages_pt.properties`: 64 claves duplicadas (6 con traducciones distintas entre líneas
+      434–441 y 507–514).
+    - Juegos `messages_pt.properties`: claves duplicadas en GeoLocation (2), Guess Character (6),
+      Hangman (1), Rapid Rhythm (12), Snap Solve (7), TicTacToe (2), Topic Takedown (10),
+      Trivia Quiz (3), Zero Margin (2).
+
+[I18N-06] [MEDIO] `GameDescriptor.getName(String lang)` ignora el parámetro `lang`
+  Archivo: model/GameDescriptor.java:106-108 (devuelve siempre `getEnglishName()`).
+
+[I18N-07] [MEDIO] `MiniCoreManagerService.InstalledMiniCore.getLocalizedName/Description(boolean)` ignora el parámetro y relee 4 archivos de disco en cada llamada
+  Archivo: service/MiniCoreManagerService.java:83-107 (8 lecturas de disco por ítem en cada refresco).
+
+
+================================================================================
+SECCIÓN F: BUGS DE PLUGINS, CLASSLOADERS, BUILD, PRUEBAS E INSTALADORES
+================================================================================
+
+[PKG-01] [CRÍTICO] `LLMModelManagerService.importModelZip()` carece de toda protección anti-Zip-Bomb, espacio en disco y validación de `outFile`
+  Archivo: service/LLMModelManagerService.java:226-350
+  Detalle: A diferencia de MegaCore/MiniCore, no limita entradas, bytes descomprimidos, ratio de
+  compresión ni `getUsableSpace()` antes de extraer archivos `.gguf` de varios GB, ni valida
+  `.startsWith(modelDirPath)` en `outFile` (línea 329).
+
+[PKG-02] [CRÍTICO] `build-exe.ps1` usa versión incorrecta (`1.1.0`) sin limpiar licencias/preferencias + `installer-setup.iss` otorga `users-full` en `{app}` (LPE Windows)
+  Archivos: build-exe.ps1:2-3, 27, 88, 121-138; installer-setup.iss:28-29, 40-48, 58-60;
+            installer-cascara.iss:28-29, 40-48, 58-60
+  Detalle:
+    - `build-exe.ps1` fija `$AppVersion = "1.1.0"` (vs `pom.xml` `1.3.0`) y NO elimina `*.lic`,
+      `preferences.json` ni `last_match_setup.json` del bundle (riesgo de distribuir licencias o
+      datos privados).
+    - `installer-setup.iss:40` aplica `Permissions: users-full` a toda la raíz `{app}` (incluyendo
+      `GameShowCenter.exe`, `app\*.jar` y `runtime\`) mientras permite instalación elevada para
+      todos los usuarios (`PrivilegesRequiredOverridesAllowed=dialog`), creando una vulnerabilidad
+      de escalada local de privilegios (LPE) en `Program Files` y advertencias de ACL en modo `lowest`.
+
+[PKG-03] [ALTO] `MegaCoreManagerService` vulnerable a OOM/Zip-Bomb en PASS 1 y `megacore.json`, ratio evadible con data descriptors y Zip-Slip silencioso
+  Archivo: service/MegaCoreManagerService.java:452-456, 527-576, 769, 837-859, 918-921
+  Detalle: `inspectPackageActivityVersions` lee ZIPs sin límite antes de validar; entradas con
+  `getSize() == -1` evaden control de ratio; entradas Zip-Slip se omiten silenciosamente en vez
+  de rechazar el archivo malicioso.
+
+[PKG-04] [ALTO] Extracción sin directorio temporal atómico (staging) + división de archivos en 2 directorios y éxito falso en `MegaCoreManagerService`
+  Archivos: MegaCoreManagerService.java:818-1038 (esp. 987-1014, 1031-1033);
+            MiniCoreManagerService.java:431-475; LLMModelManagerService.java:317-337
+  Detalle: Un error a mitad de extracción deja instalaciones previas corrompidas. En MegaCore, un
+  `IOException` a mitad del bucle cambia `gamesPath` a la bóveda partiendo un mismo juego entre
+  dos carpetas, y traga excepciones devolviendo `InstallResult(success = true)`.
+
+[PKG-05] [ALTO] Lógica `childFirstForExisting` rota en `GamePluginClassLoader`: plugins viejos v1.0.0 sobrescriben clases arregladas del core v1.3.0
+  Archivo: service/GamePluginClassLoader.java:115-130, 181
+  Detalle: Línea 181 evalúa `isUpgradedActivityVersion || hasClassesFolder || !classBytesMap.isEmpty()`.
+  Como `!classBytesMap.isEmpty()` siempre es `true` con `game.jar`, `isUpgradedActivityVersion` es
+  código muerto y un JAR viejo eclipsa correcciones del ejecutable v1.3.0.
+
+[PKG-06] [ALTO] Auto-selección del primer modelo LLM importado es código muerto + borrado síncrono silencioso en hilo UI
+  Archivos: LLMModelManagerService.java:339-383, 398-409; LLMModelManagerDialog.java:206-210
+  Detalle:
+    - Línea 340 evalúa `if (getSelectedModel() == null)`, pero `getSelectedModel()` ya devuelve el
+      modelo recién extraído (`all.get(0)`), por lo que nunca persiste `selected_llm_model`.
+    - `deleteInstalledModel()` corre en el hilo FX congelando la app con archivos de varios GB,
+      traga `IOException` de bloqueo Windows y siempre devuelve `true` aunque el archivo siga ahí.
+
+[PKG-07] [ALTO] `mvnw test` ejecuta 0 pruebas y reporta `BUILD SUCCESS` engañoso + `pom.xml` Shade incompleto
+  Archivo: pom.xml:84-115; src/test/java/com/gameshowcenter/offline/*.java
+  Detalle:
+    - Sin dependencia JUnit en `pom.xml`, Surefire ejecuta 0 pruebas y pasa en verde siempre.
+    - `maven-shade-plugin` no excluye `module-info.class` / `META-INF/versions/*/module-info.class`
+      ni usa `ServicesResourceTransformer` (colisiones de SPI en JARs JavaFX/Jackson).
+
+[PKG-08] [ALTO] `preferences.json` en la raíz contiene rutas personales del desarrollador y lenguaje `"fr"`
+  Archivo: template-offline/preferences.json:1-16
+  Detalle: Contiene `"language": "fr"`, `"C:\\Users\\Pablo V\\OneDrive\\Documentos"`,
+  `"C:\\Users\\Pablo V\\Downloads\\archive"` y URL duplicada `"https://freerangestock.com/"`.
+
+[PKG-09] [ALTO] `package-megacores.ps1` y `build-cascara.ps1` / `installer-setup.iss` tienen fallos de empaquetado silenciosos
+  Archivos: package-megacores.ps1:138-153, 183, 242-259; build-cascara.ps1:126, 179-192, 247-255, 322;
+            installer-setup.iss:34, 54; package-minicores.ps1:29, 58
+  Detalle:
+    - `package-megacores.ps1`: solo empaca `*FxStage*`/`*SetupEditor*` (omite clases auxiliares),
+      no valida existencia/código de salida de `jar`, muta `games/<Game>/game.jar` en el repo y
+      `Get-ActivityVersionMap` omite alias `"Snap"`.
+    - `build-cascara.ps1` y `build-exe.ps1`: si `jpackage` falla, reutilizan silenciosamente un
+      `GameShowCenter.exe` viejo; `build-cascara.ps1` no crea `LLM Model/` en el ZIP portable y
+      tiene rutas de JDK/ISCC hardcodeadas.
+    - `installer-setup.iss`: sin `CloseApplications=force` antes de borrar `{app}\app\*`; idioma
+      solo español; `installer-cascara.iss` es un duplicado huérfano idéntico byte a byte.
+
+[PKG-10] [ALTO] Fuga de `GamePluginClassLoader` (nunca se llama `close()`), falta `findResource`, inicialización estática ansiosa y auto-discovery no determinista en MiniCores
+  Archivos: GamePluginClassLoader.java:58-104, 138-156, 226-289; MiniCorePluginClassLoader.java:36-123
+  Detalle: Cada recarga de juegos fuga los mapas de bytecode previos; ningún classloader implementa
+  `findResource`/`getResourceAsStream`; `Class.forName(clean, true, ...)` ejecuta bloques estáticos
+  de todas las clases durante el descubrimiento; `MiniCorePluginClassLoader` toma la primera clave
+  arbitraria de un `HashMap` sin verificar `IMiniCorePlugin.class.isAssignableFrom(...)`.
+
+[PKG-11] [MEDIO] Falta `.exceptionally(...)`, drag-and-drop concurrente, cierre no bloqueado y errores silenciados en lotes en los 3 diálogos de gestión
+  Archivos: MegaCoreManagerDialog.java:184-235, 381-398; MiniCoreManagerDialog.java:171-213, 311-328;
+            LLMModelManagerDialog.java:236-256
+  Detalle: Excepción no controlada deja botones deshabilitados y spinner girando eternamente;
+  arrastrar un segundo ZIP durante instalación se permite; si el ZIP #1 pasa y #2 falla en lote,
+  se descarta el error del #2; cerrar ventana en plena extracción no está bloqueado.
+
+[PKG-12] [MEDIO] `LLMModelManagerService.resolveModelsRootDir()` elige carpetas solo lectura y usa `.gameshowcenter` en lugar de `.gsc_offline`
+  Archivo: service/LLMModelManagerService.java:112-136, 306-336
+
+[PKG-13] [MEDIO] `GameScannerService` no ordena carpetas y trata subdirectorios vacíos como juegos jugables
+  Archivo: service/GameScannerService.java:29, 32-129
+
+[PKG-14] [MEDIO] `normalizeZipEntryName` destruye nombres de carpetas de plugins que empiecen con `"megacore"` o `"minicore"`
+  Archivos: MegaCoreManagerService.java:594-605; MiniCoreManagerService.java:544-553
+
+[PKG-15] [MEDIO] `ThemeCustomizerDialog` tiene conflicto Slider (`0.75–1.60`) vs botones `A-`/`A+` (`0.70–1.80`), deja sobrescribir/borrar paletas integradas (como `"21. Studio Light"`) y omite estado vacío tras borrar último folder/URL
+  Archivos: ThemeCustomizerDialog.java:298-312, 364, 396-419, 700-706, 782-789;
+            ThemeManager.java:219-240, 263-316
+
+[PKG-16] [BAJO] `ThemeCustomizerDialog` y `MiniCoreManagerDialog` omiten `FileChooserHelper`; borrado de LLM es case-sensitive mientras selección es case-insensitive; métodos muertos `isCore1Game`/`isCore2Game`
+  Archivos: ThemeCustomizerDialog.java:715, 928; MiniCoreManagerDialog.java:275-282;
+            LLMModelManagerService.java:355, 403; MegaCoreManagerService.java:1287-1300
+
+
+================================================================================
+SECCIÓN G: TOP 12 CORRECCIONES RECOMENDADAS POR IMPACTO (ROADMAP DE FIXES)
+================================================================================
+1.  [Estético Crítico] Migrar `styles.css` a variables CSS dinámicas (`-gsc-bg`, `-gsc-card`,
+    `-gsc-text`, `-gsc-border`, `-gsc-accent`) actualizadas por `ThemeManager`, arreglar
+    `getButtonHex()` en Modo Claro (oscurecer en vez de saturar a `#FFFFFF`), estilizar
+    `.combo-box .list-cell` y eliminar textos blancos/pastel hardcodeados en Winner, Arena,
+    Settings IA, MiniCores y los 13 juegos.
+2.  [Estético Crítico] Quitar `root.setStyle("-fx-background-color: ...")` cuando haya imagen de
+    fondo en `MainApp.applyRootBackground()`, agregar guardia `isSyncing` en `ColorPicker`s de
+    `ThemeCustomizerDialog` y corregir el overlay `jointBadge` en `SettingsFxView`.
+3.  [Estético Crítico] Arreglar `SvgEmoji` (`EMOJI_REGEX` pares surrogate, `<circle>` format args,
+    colores por contexto para íconos sobre botones oscuros) y crear/aliasar `package.svg`,
+    `controller.svg` (`gamepad`) y `list.svg`.
+4.  [Estético Alto] Arreglar `ArenaStageFxView.updateLeaderBadges()` para NO pisar
+    `.score-badge-selected`, agregar `ScrollPane` a `LicenseActivationFxView` / `ChanceLauncherDialog` /
+    diálogo IA, llamar `dialog.sizeToScene()` en MegaCore/MiniCore/MiniCore plugins y arreglar
+    `ThemeManager.scaleNode()` (respetar `wrapText=false`, CSS font-size y encogimiento `<1.0`).
+5.  [Funcional Crítico] Arreglar `LicenseManager` (activar manual con firma o formato dedicado,
+    verificar `boundSignature`, rechazar `expiresAt <= 0`, quitar `user.name` del HWID).
+6.  [Funcional Crítico] Arreglar `UserDataMigrationService` para NUNCA sobrescribir `setup.json`
+    personalizado al actualizar versión y unificar TODAS las escrituras de `preferences.json` /
+    `custom_themes.json` / `last_match_setup.json` vía `resolvePreferencesFile(true)` + sincronización.
+7.  [Funcional Crítico] Implementar `dispose()` / `onGameExited()` real en `DefaultGameArenaDriver`,
+    todos los `FxStage` (GuessCharacter, RapidRhythm, TopicTakedown, FlipCoin, Roulette),
+    `IMiniCorePlugin`, `TrophyPodium3DFx` y `PuzzleCore3DFx`; y hacer que `SoundManager` respete
+    `muted` en `MediaPlayer` y llame `.dispose()`.
+8.  [Funcional Crítico] Reparar bugs rotos en juegos: Hangman (espacios y acentos), Roulette
+    (aplicar `weights`), TicTacToe (implementar `turnTimer`), GeoLocation (`images_per_round`),
+    GuessCharacter (`timer_seconds` vs `timer_duration_seconds`), TriviaQuiz (`rounds_per_player`),
+    TimeLine (validación de año sin corromper a 0), ZeroMargin (`match_completed`, `nanoTime()`,
+    alcance de `ENTER`), y botones `X` borrados por `onError` en GeoLocation/GuessCharacter/SnapSolve.
+9.  [Funcional Crítico] Reparar `AIService`: mover lectura stdout a hilo separado para que los
+    timeouts 60s/90s funcionen, ejecutar `forceKillActiveProcesses()` antes de `System.exit(0)`,
+    usar `lastIndexOf("{\"status\":")`, permitir IA local offline y agregar `.exceptionally()` a
+    todos los `CompletableFuture` de Settings y gestores.
+10. [I18n Alto] Agregar las 6 claves faltantes, arreglar `I18n.get(key, fallback)`, completar
+    `games/TimeLine/i18n/`, limpiar duplicados en `messages_es`/`messages_pt` y migrar a `I18n`
+    los diálogos `MegaCoreManagerDialog`, `MiniCoreManagerDialog`, `LicenseActivationFxView`,
+    `LicenseManager` y `AIService`.
+11. [Seguridad/Empaquetado] Agregar anti-Zip-Bomb + validación de espacio y staging atómico en
+    `LLMModelManagerService`/`MegaCoreManagerService`/`MiniCoreManagerService`, corregir
+    `childFirstForExisting` en `GamePluginClassLoader`, quitar `Permissions: users-full` del root
+    `{app}` en `installer-setup.iss`, limpiar `preferences.json` y actualizar `build-exe.ps1` a `1.3.0`.
+12. [Calidad/Pruebas] Integrar JUnit 5 en `pom.xml` para que `mvnw test` ejecute realmente todas
+    las suites de verificación en cada build.
+================================================================================
+FIN DEL REPORTE
+================================================================================

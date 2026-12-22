@@ -8,6 +8,7 @@
     "Before each turn starts, contestants take a brief pause while the character image remains hidden.",
     "Decide which player will guess, then click 'Start Turn' to reveal the mystery character.",
     "Contestants must identify and announce the character's name before the optional countdown timer reaches zero.",
+    "The answer remains hidden during the turn and is revealed only when 'Reveal Answer' is pressed or when the countdown timer runs out.",
     "Click 'Next Image ->' at any point to record scores and advance to the next contestant's turn.",
     "The match concludes once all scheduled rounds per player have been completed."
   ],
@@ -19,6 +20,7 @@
         "Before each turn starts, contestants take a brief pause while the character image remains hidden.",
         "Decide which player will guess, then click 'Start Turn' to reveal the mystery character.",
         "Contestants must identify and announce the character's name before the optional countdown timer reaches zero.",
+        "The answer remains hidden during the turn and is revealed only when 'Reveal Answer' is pressed or when the countdown timer runs out.",
         "Click 'Next Image ->' at any point to record scores and advance to the next contestant's turn.",
         "The match concludes once all scheduled rounds per player have been completed."
       ]
@@ -30,6 +32,7 @@
         "Antes de iniciar cada turno, los jugadores hacen una pausa mientras la imagen del personaje permanece oculta.",
         "Decidan quién responderá y pulsen 'Iniciar Turno' para revelar el personaje misterioso.",
         "El participante debe decir el nombre correcto antes de que el temporizador opcional llegue a cero.",
+        "La respuesta permanece oculta durante el turno y se revela únicamente al presionar 'Revelar Respuesta' o cuando se agota el tiempo del cronómetro.",
         "Haz clic en 'Siguiente Imagen ->' para registrar el puntaje y pasar al turno del siguiente jugador.",
         "La partida concluye una vez completadas todas las rondas por jugador programadas."
       ]
@@ -41,6 +44,7 @@
         "Avant chaque tour, les participants font une pause pendant que l'image reste cachée.",
         "Désignez le joueur du tour puis cliquez sur 'Démarrer le tour' pour révéler le personnage mystère.",
         "Le joueur doit nommer le personnage avant que le compte à rebours optionnel ne soit écoulé.",
+        "La réponse reste cachée pendant le tour et n'est révélée que lorsque vous cliquez sur 'Révéler la réponse' ou lorsque le chronomètre arrive à zéro.",
         "Cliquez sur 'Image suivante ->' pour enregistrer les points et passer au tour suivant.",
         "La partie s'achève une fois toutes les manches par joueur terminées."
       ]
@@ -52,6 +56,7 @@
         "Antes de cada rodada, os participantes aguardam enquanto a imagem permanece oculta.",
         "Definam quem vai jogar e cliquem em 'Iniciar Turno' para revelar o personagem misterioso.",
         "O competidor deve acertar o nome do personagem antes que o cronômetro opcional termine.",
+        "A resposta permanece oculta durante o turno e é revelada apenas ao clicar em 'Revelar Resposta' ou quando o tempo do cronômetro se esgota.",
         "Clique em 'Próxima Imagem ->' para registrar a pontuação e avançar para o próximo jogador.",
         "A partida termina assim que todas as rodadas por participante forem disputadas."
       ]

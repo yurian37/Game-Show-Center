@@ -1,332 +1,246 @@
 ================================================================================
                 GAME SHOW CENTER OFFLINE - MANUAL DE USUARIO
-         GUÍA GENERAL DE OPERACIÓN, CONFIGURACIÓN Y CONTROL DEL SISTEMA
-                                YONIA ENTERPRISE
+         GUÍA OFICIAL DE OPERACIÓN, CONFIGURACIÓN Y CONTROL DEL SISTEMA
+                                 YONIA ENTERPRISE
 ================================================================================
 
-FECHA: Octubre 2026
-VERSIÓN DEL SOFTWARE: 1.0.0 Standalone Desktop (Release Oficial)
+FECHA: Noviembre 2026
+VERSIÓN DEL SOFTWARE: 1.2.0 Standalone Desktop (Release Oficial)
 SISTEMA OPERATIVO: Windows 10 / 11 (64-bit)
+EJECUTABLE PRINCIPAL: GameShowCenter.exe (Con Java Runtime embebido)
 
 NOTA IMPORTANTE:
-Este manual está diseñado para ser completamente amigable y accesible, incluso
-para usuarios con poca experiencia en computación. Explica de manera sencilla
-cómo activar tu licencia anual, navegar por el sistema, inducir paquetes de juegos
-MegaCore, preparar una partida, personalizar las reglas, usar la Inteligencia Artificial
-con tus propios documentos PDF y conducir el evento en vivo sin complicaciones técnicas.
+Este manual está diseñado para ser completamente amigable y accesible para todo público.
+No requieres conocimientos técnicos, comandos de terminal ni instalar Java por separado:
+Game Show Center funciona mediante un archivo ejecutable nativo (`GameShowCenter.exe`)
+listo para usar con doble clic. Aquí aprenderás a activar tu licencia anual, cargar
+paquetes de juegos MegaCore, asignar puntajes iniciales, pausar e interrumpir partidas,
+personalizar reglas y conducir eventos en vivo como un profesional.
 
 
-================================================================================
-1. ACTIVACIÓN DE LICENCIA ANUAL Y SEGURIDAD HARDWARE ID
-================================================================================
-Al iniciar Game Show Center por primera vez o si tu licencia ha caducado, el sistema
-mostrará la pantalla de seguridad "ACTIVACIÓN DE LICENCIA REQUERIDA":
+===============================================================================
+1. EJECUCIÓN DIRECTA (.EXE) Y ACTIVACIÓN DE LICENCIA ANUAL
+===============================================================================
+1.1. Cómo Iniciar la Aplicación:
+- Haz doble clic sobre el acceso directo "Game Show Center" en tu Escritorio, o sobre el
+  archivo ejecutable `GameShowCenter.exe` (también puedes usar `Lanzar-GameShowCenter.bat`).
+- La aplicación incluye su propio motor interno, por lo que arrancará de inmediato sin
+  necesidad de configurar internet, Java o software adicional.
 
-A. Tu Identificador de Hardware (HardwareID / HWID):
-   - En la parte superior de la ventana verás un recuadro oscuro con un código único
-     (por ejemplo: `HWID-A48F-B210-9E74`).
+1.2. Activación de tu Licencia Anual (.lic):
+Al abrir el programa por primera vez o si tu licencia anual ha caducado, se presentará
+la pantalla de seguridad "ACTIVACIÓN DE LICENCIA REQUERIDA":
+
+A. Tu Código de Identificación de Hardware (HardwareID / HWID):
+   - Verás en pantalla un código único (por ejemplo: `GSC-1751-317B-5712`).
    - Este código identifica de forma exclusiva a tu computadora física.
-   - Botón "📋 Copiar": Puedes hacer clic en este botón para copiar tu HWID al
-     portapapeles si tu institución, escuela o YonIA Enterprise te lo solicita.
+   - Botón "📋 Copiar": Haz clic para copiar tu HWID al portapapeles si tu institución
+     o YonIA Enterprise te lo solicita para emitirte una licencia.
 
-B. Cómo Activar tu Licencia Anual (.lic):
-   Tienes dos formas cómodas de activar tu producto:
-   1. Arrastrar y Soltar (Drag & Drop):
-      Arrastra tu archivo `license.lic` directamente desde el Explorador de Windows
-      hacia el recuadro azul punteado en pantalla.
-   2. Buscar Archivo:
-      Haz clic en el botón azul "📂 Seleccionar Archivo de Licencia (.lic)", selecciona
-      tu archivo de licencia y pulsa "Abrir".
+B. Cómo Cargar tu Archivo de Licencia:
+   - Arrastrar y Soltar (Drag & Drop): Arrastra el archivo `license.lic` directamente
+     hacia el recuadro azul punteado en pantalla.
+   - Selector de Archivo: Haz clic en el botón azul "📂 Seleccionar Archivo de Licencia (.lic)",
+     elige tu archivo y pulsa "Abrir".
 
-C. Funcionamiento del Candado de Seguridad y Anualidad:
-   - Ventana de Tolerancia (3 días): Las licencias nuevas se emiten con un plazo
-     máximo de 3 días para ser activadas en tu equipo por primera vez.
-   - Vinculación Automática (365 días): Al cargar tu archivo válido, el sistema lo
-     vincula a tu HardwareID y comienza su vigencia anual de 365 días continuos.
+C. Reglas de Protección y Vigencia:
+   - Ventana de Tolerancia (3 días): Las licencias nuevas deben activarse dentro de los
+     3 días posteriores a su emisión.
+   - Vigencia Anual (365 días): Al activarse, la licencia queda vinculada al HardwareID
+     de tu computadora y comienza el período de 365 días continuos de servicio.
    - Protección Anti-Reutilización: El archivo queda sellado exclusivamente para tu
-     máquina. No puede transferirse ni reutilizarse en otra computadora.
-   - Persistencia: Una vez activada con éxito, la licencia queda guardada de forma
-     permanente en tu equipo (`%USERPROFILE%\.gsc_offline\license.lic`). No tendrás
-     que volver a activarla cada vez que abras el juego.
-
-D. Clave de Activación y Soporte Comercial:
-   Si requieres soporte de activación o emisión de una nueva licencia:
-   1. Contacta al administrador institucional o soporte de YonIA Enterprise.
-   2. Presenta el HardwareID de tu equipo mostrado en la pantalla de activación.
-   3. Se te suministrará el archivo de licencia comercial (.lic) correspondiente.
+     máquina; no puede transferirse a otra computadora.
+   - Persistencia: La licencia se guarda automáticamente de forma segura en tu equipo
+     (`%USERPROFILE%\.gsc_offline\license.lic`), por lo que no tendrás que reactivarla
+     cada vez que abras el programa.
 
 
-================================================================================
-2. PANTALLA PRINCIPAL (INICIO)
-================================================================================
-Al abrir la aplicación con una licencia activa, aparece la pantalla de bienvenida (Inicio),
-diseñada como el punto de partida visual del evento:
-
-- Encabezado: Presenta el logotipo oficial de Game Show Center y el título del programa.
-- Tarjetas informativas: Explican las características principales: funcionamiento
-  100% sin conexión a internet, flexibilidad para jugar en grupos o duelos individuales,
-  y un escenario interactivo adaptado para proyectores o pantallas grandes.
-- Botón "Comenzar" / "Start Game": Te lleva directamente a la pantalla de
-  preparación de la partida (Ajustes).
-
-
-================================================================================
-3. BARRA SUPERIOR Y GESTIÓN GLOBAL
-================================================================================
-En la parte superior de la ventana encontrarás siempre a mano los siguientes controles:
-
-1. Logotipo y Título: Identificador visual y botón de retorno al inicio.
-2. Selector de Idioma (🌐):
-   Menú desplegable para cambiar en cualquier momento entre 4 idiomas oficiales:
-   - Español
-   - English
-   - Français
-   - Português
-   Todo el texto de la pantalla, las explicaciones de ayuda y los botones se adaptan
-   al instante sin necesidad de reiniciar el programa.
-3. Botón de Pantalla Completa (🖥️):
-   Amplía la ventana para ocupar toda la pantalla (ideal para proyectores o televisores).
-   También puedes presionar la tecla F11 en tu teclado.
-4. Botón de Ajustes Globales (⚙️):
-   Abre una ventana con dos herramientas fundamentales:
-   - Pestaña de Colores y Temas: Personaliza la apariencia gráfica del juego con
-     paletas de colores vibrantes para combinar con tu escuela, empresa o evento.
-   - Pestaña de Documentos Adicionales (RAG): Te permite cargar tus propios
-     archivos PDF para alimentar a la Inteligencia Artificial (ver Sección 10).
-5. Botón de Paquetes MegaCore (📦):
-   Abre el Gestor de Paquetes MegaCore para consultar el estado de los minijuegos
-   instalados y cargar nuevos paquetes comprimidos (.zip) en caliente (ver Sección 4).
-6. Insignia de Estudio:
-   Indica el sello de certificación de calidad oficial de YonIA Enterprise.
+===============================================================================
+2. PANTALLA DE INICIO Y ESTADO LIMPIO
+===============================================================================
+Al iniciar con tu licencia activa, verás la pantalla principal:
+- Logotipo oficial de Game Show Center y presentación gráfica del programa.
+- Botón "Comenzar" / "Start Game": Te lleva a la pantalla de Ajustes de la partida.
+- Estado Limpio (Sin Juegos Preinstalados):
+  Si abres la aplicación por primera vez en su versión base (cáscara limpia), notarás
+  que no incluye juegos pesados para mantener el archivo ligero (~20 MB).
+  Para comenzar a jugar, simplemente instala tus paquetes de juegos favoritos
+  (MegaCore 1 y MegaCore 2) siguiendo las instrucciones de la Sección 3.
 
 
-================================================================================
-4. GESTIÓN E INDUCCIÓN DE PAQUETES MEGACORE
-================================================================================
-Game Show Center utiliza una arquitectura modular de minijuegos repartidos en paquetes
-llamados MegaCores:
+===============================================================================
+3. INSTALACIÓN DE MINIJUEGOS CON PAQUETES MEGACORE (📦)
+===============================================================================
+Game Show Center organiza sus minijuegos en paquetes modulares llamados MegaCores.
+Cada archivo comprimido (`.zip`) contiene TODO lo referente al juego: su código
+ejecutable (`game.jar`), preguntas, audios, imágenes y reglas.
 
-- MegaCore 1 (Clásicos y Palabras): TimeLine, Hangman, TicTacToe, Trivia Quiz, Zero Margin.
-- MegaCore 2 (Multimedia y Agilidad): GeoLocation, Guess Character, Rapid Rhythm, Snap Solve, Topic Takedown.
+Colecciones Oficiales:
+- 📦 MegaCore 1: TimeLine, Hangman, TicTacToe, Trivia Quiz, Zero Margin.
+- 📦 MegaCore 2: GeoLocation, Guess Character, Rapid Rhythm, Snap Solve, Topic Takedown.
 
-¿Cómo verificar y cargar minijuegos desde la aplicación?:
-1. Haz clic en el botón `📦 MegaCores` en la barra superior.
-2. Se desplegará la ventana "PAQUETES DE JUEGOS MEGACORE":
-   - Verás dos tarjetas claras que indican:
-     * "INSTALADO (5/5)" con insignia verde si el paquete ya está cargado.
-     * "PARCIAL O NO INSTALADO" si falta incorporar el archivo.
-   - Cada tarjeta lista los minijuegos que contiene el paquete.
-3. Para inducir un nuevo paquete:
-   - Pulsa el botón "📥 Cargar Paquete MegaCore (.zip)".
-   - Elige el archivo comprimido (`MegaCore-1.zip` o `MegaCore-2.zip`).
-   - El sistema descomprimirá los minijuegos e informará el éxito con una alerta verde.
-   - ¡Los nuevos juegos aparecerán al instante en tu menú de selección sin tener que reiniciar!
-4. Carga automática al iniciar:
-   Si prefieres no usar el botón, simplemente coloca los archivos `MegaCore-1.zip` y
-   `MegaCore-2.zip` en la carpeta `megacores\` de tu instalación antes de abrir el juego.
-   El sistema los detectará y los instalará de forma transparente.
+¿Cómo instalar o actualizar juegos desde la propia aplicación?:
+1. En la barra superior, haz clic en el botón con icono de caja: `📦 MegaCores`.
+2. Se abrirá la ventana "GESTOR DE PAQUETES MEGACORE":
+   - Tarjetas informativas con el estado de cada colección:
+     * "INSTALADO (5/5)" con insignia verde si los minijuegos ya están listos.
+     * "PARCIAL O NO INSTALADO" si aún no has incorporado el paquete.
+3. Haz clic en el botón azul: "📥 Cargar Paquete MegaCore (.zip)".
+4. Selecciona tu archivo (`MegaCore-1.zip` o `MegaCore-2.zip`) y pulsa "Abrir".
+5. El sistema descomprimirá automáticamente el código del juego (`game.jar`), sus
+   bancos de preguntas y sus recursos multimedia (`assets/games/`).
+6. Verás un aviso de éxito en verde y ¡los juegos aparecerán al instante en tu menú
+   de selección sin tener que reiniciar el programa!
 
-
-================================================================================
-5. PANTALLA DE AJUSTES (PREPARACIÓN DE LA PARTIDA)
-================================================================================
-Esta pantalla es tu mesa de preparación antes de que comience el espectáculo:
-
-A. Botones de Acción Superior:
-   - 📥 Cargar partida guardada:
-     Te permite abrir una partida que hayas guardado previamente en tu computadora.
-     Al hacer clic, se abre una ventana donde eliges tu archivo y se restauran
-     automáticamente los nombres de los jugadores, los equipos, los botones de puntos
-     y los juegos elegidos. ¡No tienes que volver a escribir todo desde cero!
-   - 💾 Guardar partida en archivo:
-     Guarda todo lo que preparaste en un archivo de respaldo en tu equipo. Es ideal
-     si organizas varias clases, eventos o torneos diferentes y quieres tenerlos listos.
-   - 🔄 Restablecer ajustes:
-     Vuelve todos los nombres, opciones y selecciones a sus valores iniciales si deseas
-     comenzar una partida totalmente nueva.
-
-B. Memoria Automática (Sin esfuerzo):
-   Cada vez que cambias un nombre, seleccionas un juego o ajustas una opción, el sistema
-   lo recuerda automáticamente. Si cierras el programa y lo vuelves a abrir, tu última
-   partida seguirá esperándote tal como la dejaste.
+Método Alternativo:
+También puedes copiar los archivos `MegaCore-1.zip` y `MegaCore-2.zip` directamente
+dentro de la carpeta `megacores\` ubicada al lado de `GameShowCenter.exe`. Al abrir
+el juego, se instalarán de forma totalmente automática y transparente.
 
 
-================================================================================
-6. MODOS DE JUEGO Y PARTICIPANTES
-================================================================================
-En el bloque "Modo de Juego" defines cómo competirán las personas:
-
-1. Modo 1 contra 1 (Duelo Directo):
-   - Enfrentamiento entre 2 competidores individuales ("Jugador 1" y "Jugador 2").
-2. Modo Por Equipos:
-   - Competencia entre bandos o grupos. Puedes elegir fácilmente con una lista
-     desplegable si habrá 2, 3, 4 o más equipos.
-3. Modo Todos contra Todos:
-   - Batalla abierta individual donde compiten de 3 a 8 participantes al mismo tiempo.
-
-Personalización de Perfiles:
-- Escribir nombres: En cada casilla puedes escribir el nombre real, apodo o nombre
-  de fantasía del equipo (por ejemplo: "Los Leones", "Equipo Azul", "Sofía").
-- Foto o Avatar: Haciendo clic en "Elegir Avatar" puedes seleccionar una imagen
-  o fotografía desde tu computadora (.png o .jpg). La foto aparecerá en pantalla
-  gigante durante el juego y en el podio de premiación final.
-- Textos de ayuda: Debajo de cada opción encontrarás pequeñas frases guía que te
-  recuerdan qué hace cada botón para que nunca te sientas perdido.
+===============================================================================
+4. BARRA SUPERIOR Y HERRAMIENTAS GLOBALES
+===============================================================================
+En todo momento dispones de controles clave en la cabecera del programa:
+- 🌐 Selector de Idioma: Cambia al instante entre Español, Inglés, Francés y Portugués.
+- 🖥️ Pantalla Completa: Amplía la ventana para proyectores o pantallas gigantes (tecla F11).
+- ⚙️ Ajustes Globales:
+  * Pestaña de Temas: Cambia la paleta de colores del estudio para que combine con tu evento.
+  * Pestaña de Documentos RAG: Carga hasta 10 archivos PDF para alimentar la IA (ver Sección 9).
+- 📦 MegaCores: Administra e instala paquetes de minijuegos bajo demanda.
 
 
-================================================================================
-7. BOTONES DE PUNTUACIÓN RÁPIDA (MARCADOR)
-================================================================================
-Durante la partida, no necesitas usar calculadora ni escribir números a mano. La
-aplicación cuenta con una botonera táctil configurable:
+===============================================================================
+5. PANTALLA DE AJUSTES: PREPARACIÓN Y NUEVAS FUNCIONES v1.2
+===============================================================================
+En la pantalla de Ajustes preparas todos los detalles antes de que comience el concurso:
 
-- Botones activos: Etiquetas con números (como +10, +20, +50, -10, -20). Al hacer
-  un clic sobre ellas en vivo, se suman o restan esos puntos al jugador seleccionado.
-- Crear un nuevo botón: Si tu juego da 15 puntos por respuesta correcta, simplemente
-  escribes "15" en la casilla y presionas "Añadir".
-- Botones de adición rápida: Accesos directos convenientes (+5, +25, +100, -5, etc.)
-  para sumar botones comunes con un solo clic.
-- Eliminar un botón: Si no usas un valor, haz clic en la pequeña "✕" sobre la etiqueta.
-- Restablecer botones (✨): Vuelve a los valores clásicos recomendados (+10, +20, +50, -10, -20).
+5.1. Modos de Juego y Participantes:
+- 1 contra 1 (Duelo Directo): Enfrentamiento cara a cara entre 2 participantes.
+- Por Equipos: Competición grupal seleccionando de 2 a 8 equipos simultáneos.
+- Todos contra Todos (FFA): Batalla individual abierta de 3 a 30 jugadores.
 
+5.2. Personalización de Nombres y Avatares:
+- Casillas de Nombre: Escribe el nombre o alias de cada competidor o equipo.
+- Avatar / Fotografía: Haz clic en "Elegir Avatar" para seleccionar una foto (.png/.jpg)
+  desde tu equipo, o el sistema generará un avatar estético con las iniciales del jugador.
 
-================================================================================
-8. BANCOS DE IMÁGENES Y FUENTES MULTIMEDIA
-================================================================================
-En la sección de fuentes de imágenes puedes elegir de dónde tomará la aplicación
-las fotografías e ilustraciones para los juegos que las utilicen:
+5.3. PUNTAJES NUMÉRICOS INICIALES (Novedad v1.2):
+- Cada jugador o equipo cuenta ahora con una casilla numérica para definir su puntaje inicial.
+- Por defecto, todos los competidores inician con 0 puntos.
+- Puedes ingresar valores numéricos tanto POSITIVOS (+50, +100) como NEGATIVOS (-10, -50),
+  lo cual es ideal para aplicar hándicaps, arrastrar puntajes de días anteriores o penalizaciones.
 
-- Wikipedia / Wikimedia: Acceso a millones de imágenes educativas públicas y seguras.
-- Bancos de imágenes libres (Freerange Stock): Fotografías de alta calidad sin costo.
-- Carpetas de tu computadora: Puedes pulsar "Elegir Carpeta" y seleccionar una carpeta
-  de tu propio equipo donde tengas guardadas tus fotos familiares, escolares o corporativas.
-
-
-================================================================================
-9. SELECCIÓN DE MINIJUEGOS Y NÚMERO DE ORDEN (#)
-================================================================================
-El catálogo muestra todos los minijuegos disponibles:
-
-A. Cómo elegir los juegos:
-   - Haz clic sobre cualquier tarjeta de juego para incluirlo en tu partida.
-   - Si un juego no está disponible para el modo que elegiste (por ejemplo, un juego
-     diseñado exclusivamente para 2 personas si elegiste modo por equipos), el sistema
-     te lo mostrará claramente atenuado para evitar cualquier error accidental.
-
-B. El Número de Orden (#1, #2, #3...):
-   - Al seleccionar un juego, aparecerá un círculo numerado indicando en qué orden
-     se jugará durante el show.
-   - Si deseleccionas uno, los demás se reacomodan automáticamente para que la
-     secuencia siempre sea continua y ordenada.
+5.4. Guardar y Cargar Partidas con Puntuaciones:
+- 💾 Guardar partida en archivo: Guarda todos los participantes, sus fotos, los juegos
+  seleccionados y SUS PUNTUACIONES ACTUALES en un archivo seguro en tu equipo.
+- 📥 Cargar partida guardada: Restaura inmediatamente toda la configuración, incluyendo
+  fielmente los puntajes que tenían los competidores al momento de guardar.
+- 🔄 Restablecer ajustes: Vuelve todos los campos y puntajes a sus valores por defecto.
 
 
-================================================================================
-10. EL BOTÓN "AJUSTES" DE CADA JUEGO Y MODO BATTLE ROYALE (⚔️)
-================================================================================
-Cada tarjeta de juego tiene su propio botón "Ajustes" (o "Setup"):
+===============================================================================
+6. BOTONES DE PUNTUACIÓN RÁPIDA (MESA DE CONTROL)
+===============================================================================
+Durante el espectáculo, el anfitrión no necesita usar calculadora:
+- Botones activos: Etiquetas interactivas (+10, +20, +50, -10, -20) para calificar al
+  competidor seleccionado con un solo clic.
+- Personalizar valores: Escribe cualquier número (positivo o negativo) en la casilla y
+  pulsa "Añadir".
+- Accesos rápidos: Botones convenientes (+5, +25, +100, -5, etc.).
+- Restablecer (✨): Regresa a los botones estándar sugeridos.
 
-- ¿Para qué sirve?: Te permite personalizar los contenidos de ese juego antes de
-  empezar. Por ejemplo: cambiar las palabras secretas, las preguntas de trivia,
-  el tiempo del temporizador o las categorías.
 
-- Modo Battle Royale por Juego (⚔️):
-  Dentro de los Ajustes de cada juego encontrarás la opción "Modo Battle Royale".
-  * Objetivo: En este modo se descarta la regla tradicional de # de rondas por jugador.
-    La partida tiene como meta que TODOS los elementos configurados en el banco
-    (imágenes, canciones, preguntas, palabras, hitos históricos o tiempos objetivo)
+===============================================================================
+7. SELECCIÓN DE MINIJUEGOS Y MODO BATTLE ROYALE (⚔️)
+===============================================================================
+7.1. Elección de Juegos y Secuencia:
+- Haz clic sobre las tarjetas de minijuegos para incluirlos en el show.
+- Cada juego seleccionado mostrará un círculo con su número de orden (#1, #2, #3...).
+  Puedes seleccionarlos en el orden exacto en que deseas presentarlos.
+
+7.2. Botón "Ajustes" de cada Juego y Battle Royale (⚔️):
+- Pulsa "Ajustes" en la tarjeta de un juego para editar sus preguntas, palabras,
+  imágenes o el tiempo del temporizador.
+- Modo Battle Royale [⚔️ BR]:
+  * Al activar Battle Royale, se elimina la regla fija de rondas por jugador.
+  * La meta de la partida es que TODOS los elementos configurados en el banco
     aparezcan en la arena hasta agotarse por completo.
-  * Regla de Validación Simplificada: No exige que el banco supere la multiplicación de
-    jugadores por rondas. Solo valida que exista al menos 1 elemento (>= 1) y que
-    todos los archivos multimedia (imágenes y audios) funcionen y existan en tu equipo.
-  * Identificador Visual [⚔️ BR]: Al activar Battle Royale en un minijuego, su tarjeta
-    en el selector mostrará una insignia dorada [⚔️ BR] para que el anfitrión identifique
-    fácilmente cuáles juegos competirán en esta modalidad.
-
-- Asistente Inteligente y Avisos Claros:
-  Al presionar "Comenzar Juego", el sistema revisa de inmediato que todos los juegos
-  seleccionados tengan suficiente contenido para todos tus jugadores (o que cumplan las
-  reglas de Battle Royale si está activado). Si falta algo, aparecerá una ventana con un
-  mensaje claro y comprensible explicando exactamente qué ajustar para que la partida
-  sea un éxito total.
+  * La tarjeta mostrará una insignia dorada [⚔️ BR] para fácil identificación del anfitrión.
 
 
-================================================================================
-11. INTELIGENCIA ARTIFICIAL OFFLINE Y TUS PROPIOS DOCUMENTOS PDF (RAG)
-================================================================================
-Game Show Center incluye un Asistente de Inteligencia Artificial que funciona en tu
-computadora sin necesidad de internet ni suscripciones externas:
+===============================================================================
+8. LA ARENA EN VIVO: CONTROL, JUEGO Y PAUSA (v1.2)
+===============================================================================
+La Arena es el escenario visual donde transcurre la competencia:
 
-A. Cargar tus Documentos de Estudio o Trabajo (PDFs):
-   1. Haz clic en el botón de Ajustes Globales (⚙️) en la barra superior.
-   2. Ve a la pestaña "📄 Documentos Adicionales (RAG)".
-   3. Haz clic en "Buscar PDF" y selecciona hasta 10 archivos PDF desde tu equipo
-      (por ejemplo: el libro escolar de Historia, el reglamento de la empresa,
-      artículos científicos o resúmenes de tu materia).
-   4. Los documentos quedarán guardados y la Inteligencia Artificial los consultará
-      automáticamente cada vez que invente contenido para tus juegos.
+1. MARCADOR SUPERIOR:
+   - Fotos, nombres y puntajes actualizados en tiempo real con números grandes.
+   - Haz clic sobre cualquier participante para asignarlo como competidor activo.
 
-B. Generar Contenido con la IA:
-   1. En la pantalla de Ajustes, pulsa el botón "IA" en el juego que desees (ej. Trivia Quiz,
-      Hangman, GeoLocation, etc.).
-   2. Escribe el tema que deseas (ej. "Revolución Industrial", "Seguridad Laboral", "Biología").
-   3. Elige el modo de generación:
-      - "Agregar (Conserva actuales)": Mantiene las preguntas o palabras que ya tenías
-        en el juego y le pide a la IA que cree elementos adicionales.
-        ¡Muy importante!: La ventana te mostrará la lista de "📋 Elementos actuales"
-        y la IA se asegurará de NO repetir preguntas o palabras que ya existan.
-      - "Sobreescribir": Borra el contenido actual del juego y crea un conjunto
-        totalmente nuevo desde cero.
-   4. Pulsa "Generar": El sistema creará el cuestionario o palabras y las integrará
-      al instante en el juego.
+2. ÁREA CENTRAL:
+   - El minijuego en ejecución a pantalla completa.
+   - Botón "📖 Instrucciones": Consulta las reglas en vivo en cualquier momento.
+   - Botones "◄ Previo" y "Siguiente ►" para navegar entre los juegos seleccionados.
 
-
-================================================================================
-12. LA ARENA EN VIVO (EL SHOW)
-================================================================================
-La Arena es la pantalla principal donde transcurre la competencia:
-
-1. FILA SUPERIOR: MARCADOR DE COMPETIDORES
-   - Muestra las fotos, nombres y puntos en números grandes y legibles.
-   - Haz clic sobre cualquier competidor para marcarlo como el jugador activo.
-
-2. ÁREA CENTRAL: EL MINIJUEGO
-   - Aquí se juega la actividad en pantalla completa.
-   - Cuentas con un botón "📖 Instrucciones" que puedes abrir en cualquier momento
-     si alguien tiene dudas sobre cómo jugar la ronda.
-   - Botones "◄ Previo" y "Siguiente ►" para avanzar fluidamente de un juego a otro.
-
-3. FILA INFERIOR: MESA DE CONTROL
-   - Haz clic en tus botones de puntos (+10, +20, etc.) para calificar al jugador activo.
-   - Cuando termine la última ronda, presiona el botón "Finalizar Torneo" para ir al podio.
+3. MESA DE CONTROL INFERIOR Y NUEVO BOTÓN "INTERRUMPIR" (v1.2):
+   - Botones de puntuación (+10, -20, etc.) para asignar puntos al participante activo.
+   - 🔴 BOTÓN "INTERRUMPIR" (EN COLOR ROJO):
+     * Si necesitas pausar la partida por un receso, cambiar de actividad, resolver una
+       duda o ajustar las reglas en mitad del evento, pulsa "Interrumpir".
+     * En lugar de mandarte al podio o reiniciar la partida, el sistema te regresa
+       inmediatamente a la pantalla de Ajustes.
+     * ¡LOS PUNTOS SE PRESERVAN INTACTOS!: Los puntajes en la pantalla de Ajustes NO
+       volverán a 0, sino que conservarán exactamente los puntos acumulados hasta el momento.
+     * Puedes guardar la partida pausada, modificar ajustes y reanudar cuando lo desees.
+   - BOTÓN "FINALIZAR TORNEO":
+     * Cuando el evento concluya normalmente, presiona "Finalizar Torneo" para ver el podio.
+     * En este caso, el sistema RESTABLECERÁ AUTOMÁTICAMENTE TODOS LOS PUNTAJES A 0
+       para que el siguiente torneo inicie completamente limpio y fresco.
 
 
-================================================================================
-13. PODIO DE VICTORIA Y CIERRE
-================================================================================
-Al finalizar la competencia:
-- El sistema calcula los totales y presenta el Podio de Premiación con música festiva.
-- El ganador o equipo campeón aparece destacado en grande con corona dorada y aplausos.
-- Se muestra la tabla con los puestos y puntajes de todos los participantes.
-- Tienes las opciones "Jugar de Nuevo" (para una revancha inmediata sin tener que
-  volver a configurar nada) o "Menú Principal" para volver a la pantalla de bienvenida.
+===============================================================================
+9. INTELIGENCIA ARTIFICIAL LOCAL Y DOCUMENTOS PDF (RAG)
+===============================================================================
+Game Show Center incluye un generador inteligente que opera 100% desconectado:
+- Cargar tus PDFs: En Ajustes Globales (⚙️) -> "Documentos Adicionales (RAG)", carga
+  hasta 10 libros escolares, temarios o manuales de tu institución.
+- Generar Contenido: En la pantalla de Ajustes de cualquier juego (Trivia, Hangman, etc.),
+  pulsa el botón "IA", escribe el tema deseado y pulsa "Generar".
+- Modo "Agregar": Mantiene tus preguntas existentes y le ordena a la IA que cree preguntas
+  nuevas basadas estrictamente en tus libros PDF, garantizando que NO se repitan temas.
 
 
-================================================================================
-14. TÉRMINOS DE LICENCIA, PRIVACIDAD Y CONTACTO COMERCIAL
-================================================================================
-El uso del software Game Show Center Standalone Desktop y sus expansiones MegaCore
-está sujeto al Contrato de Licencia de Usuario Final (EULA) y Términos de Servicio:
-- Consulta el documento legal completo en: 'docs/USER_LICENSE_AND_AGREEMENT.md'.
+===============================================================================
+10. PODIO DE PREMIACIÓN Y CIERRE DEL SHOW
+===============================================================================
+Al completar el torneo:
+- Ceremonia de Premiación: Animación con fanfarria, corona dorada para el campeón y podio.
+- Tabla General: Posiciones finales y estadísticas completas de todos los competidores.
+- Opciones: "Jugar de Nuevo" para una revancha rápida, o "Menú Principal" para volver al inicio.
 
-Compromisos de Privacidad y Legalidad:
-1. Privacidad Educativa Garantizada: El software opera 100% desconectado de la red.
-   Tus documentos escolares, preguntas, avatares y puntuaciones jamás salen de tu computadora.
-   Cumple rigurosamente con los estándares FERPA, COPPA, GDPR e ISO/IEC 27001.
-2. Licenciamiento Anual: Cada licencia está vinculada de forma exclusiva a una computadora
-   física mediante su Identificador de Hardware (HWID), protegiendo la inversión institucional.
-3. Soporte y Emisión de Licencias Institucionales:
-   Para solicitar licencias de sitio para escuelas, universidades, empresas o soporte técnico:
-   * Desarrollador / Licenciante: YONIA ENTERPRISE
-   * Correo Electrónico Oficial: yoniadevs@gmail.com
-================================================================================
 
+===============================================================================
+11. PREGUNTAS FRECUENTES (FAQ)
+===============================================================================
+P1: ¿Necesito instalar Java o Python para usar Game Show Center?
+R1: No. El archivo ejecutable `GameShowCenter.exe` incluye su propio runtime integrado.
+    Solo haz doble clic y comienza a jugar.
+
+P2: ¿Por qué la lista de minijuegos aparece vacía al inicio?
+R2: Tienes la versión base limpia. Haz clic en el botón `📦 MegaCores` en la barra superior
+    y selecciona `MegaCore-1.zip` o `MegaCore-2.zip` para instalar tus juegos favoritos.
+
+P3: ¿Qué diferencia hay entre "Interrumpir" y "Finalizar Torneo"?
+R3: "Interrumpir" (botón rojo) pausa la partida y te regresa a Ajustes guardando todos los
+    puntos acumulados. "Finalizar Torneo" te lleva al podio de ganadores y restablece
+    los puntajes a 0 para el siguiente evento.
+
+P4: ¿Puedo guardar una partida que pausé a la mitad?
+R4: Sí. Al darle "Interrumpir" y regresar a Ajustes, pulsa "💾 Guardar partida en archivo".
+    Los nombres, fotos y puntos exactos se guardarán y podrás cargarlos cualquier otro día.
+
+===============================================================================
+                       YONIA ENTERPRISE © 2026
+             Contacto y Licenciamiento: yoniadevs@gmail.com
+===============================================================================
