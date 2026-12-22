@@ -262,7 +262,24 @@ export default function OnGameHost({ selectedGames = [], gameMode = '1vs1', init
       const reqMedia = numPlayers * rpp;
       const pool = data.mediaPool || [];
       if (pool.length < reqMedia) {
-        return { valid: false, message: `Snap Solve: At least ${reqMedia} images required in pool (${numPlayers} player(s) × ${rpp} round(s)), but only ${pool.length} provided.` };
+        return { valid: false, message: `Snap Solve: At least ${reqMedia} images with text are required in pool (${numPlayers} player(s) × ${rpp} round(s)), but only ${pool.length} provided.` };
+      }
+      const seenTexts = new Set();
+      for (let i = 0; i < pool.length; i++) {
+        const entry = pool[i];
+        const img = typeof entry === 'string' ? entry : (entry?.image || '');
+        const txt = typeof entry === 'string' ? '' : (entry?.text || entry?.answer || '').trim();
+        if (!img.trim()) {
+          return { valid: false, message: `Snap Solve: Entry #${i + 1} is missing an image.` };
+        }
+        if (!txt) {
+          return { valid: false, message: `Snap Solve: Image #${i + 1} is missing its identifying text.` };
+        }
+        const key = txt.toLowerCase();
+        if (seenTexts.has(key)) {
+          return { valid: false, message: `Snap Solve: Duplicate text "${txt}" found. Two images cannot have the same identifying text.` };
+        }
+        seenTexts.add(key);
       }
       const filters = data.selectedFilters;
       if (Array.isArray(filters) && filters.length === 0) {

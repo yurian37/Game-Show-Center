@@ -21,11 +21,12 @@ Este repositorio incluye dos archivos Batch (`.bat`) en la carpeta raíz del pro
 ## 2. `push-web-docs.bat` (Subir `backend-java`, `frontend-react` y `docs`)
 
 ### ¿Qué hace?
-- Prepara (`git add`) únicamente los cambios dentro de `backend-java`, `frontend-react` y `docs`.
+- Descarga el estado más reciente de `origin/main` desde GitHub (`git fetch origin main`).
+- Crea un espacio temporal seguro (`git worktree`) y copia únicamente los cambios de `backend-java`, `frontend-react` y `docs` (omitiendo `node_modules`, `dist` y `target`).
 - Te muestra un resumen de los archivos modificados.
 - Te pide escribir un **mensaje de commit** (si presionas `Enter` sin escribir nada, usará `chore: update backend-java, frontend-react and docs`).
-- Sincroniza tu rama con GitHub (`git pull --rebase origin main`) y sube los cambios (`git push origin main`).
-- **No sube** `template-offline` (además está excluido en `.gitignore`).
+- Crea el commit directamente sobre `origin/main` y hace push a GitHub (`git push origin HEAD:main`), evitando errores por cambios locales sin guardar en `template-offline`.
+- Limpia el espacio temporal automáticamente al terminar. **Nunca toca ni sube `template-offline`**.
 
 ### ¿Cómo usarlo?
 1. Guarda tus cambios en `backend-java`, `frontend-react` o `docs`.

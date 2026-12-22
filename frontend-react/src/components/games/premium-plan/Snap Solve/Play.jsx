@@ -3,18 +3,18 @@ import SvgEmoji from '../../../SvgEmoji';
 import soundManager from '../../../../services/soundManager';
 
 const DEFAULT_POOL = [
-  "https://images.unsplash.com/photo-1546182990-dffeafbe841d?auto=format&fit=crop&w=1000&q=80",
-  "https://images.unsplash.com/photo-1564349683136-77e08dba1ef6?auto=format&fit=crop&w=1000&q=80",
-  "https://images.unsplash.com/photo-1534447677768-be436bb09401?auto=format&fit=crop&w=1000&q=80",
-  "https://images.unsplash.com/photo-1508974239320-0a029497e820?auto=format&fit=crop&w=1000&q=80",
-  "https://images.unsplash.com/photo-1579783902614-a3fb3927b675?auto=format&fit=crop&w=1000&q=80",
-  "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1000&q=80",
-  "https://images.unsplash.com/photo-1578632767115-351597cf2477?auto=format&fit=crop&w=1000&q=80",
-  "https://images.unsplash.com/photo-1563245372-f21724e3856d?auto=format&fit=crop&w=1000&q=80",
-  "https://images.unsplash.com/photo-1589254065878-42c9da997008?auto=format&fit=crop&w=1000&q=80",
-  "https://images.unsplash.com/photo-1618336753974-aae8e04506aa?auto=format&fit=crop&w=1000&q=80",
-  "https://images.unsplash.com/photo-1535223289827-42f1e9919769?auto=format&fit=crop&w=1000&q=80",
-  "https://images.unsplash.com/photo-1574063413132-355dbfd83e23?auto=format&fit=crop&w=1000&q=80"
+  { image: "https://images.unsplash.com/photo-1546182990-dffeafbe841d?auto=format&fit=crop&w=1000&q=80", text: "Lion" },
+  { image: "https://images.unsplash.com/photo-1564349683136-77e08dba1ef6?auto=format&fit=crop&w=1000&q=80", text: "Giant Panda" },
+  { image: "https://images.unsplash.com/photo-1534447677768-be436bb09401?auto=format&fit=crop&w=1000&q=80", text: "Starry Night" },
+  { image: "https://images.unsplash.com/photo-1508974239320-0a029497e820?auto=format&fit=crop&w=1000&q=80", text: "Classic Car" },
+  { image: "https://images.unsplash.com/photo-1579783902614-a3fb3927b675?auto=format&fit=crop&w=1000&q=80", text: "Floral Painting" },
+  { image: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1000&q=80", text: "Dark Castle" },
+  { image: "https://images.unsplash.com/photo-1578632767115-351597cf2477?auto=format&fit=crop&w=1000&q=80", text: "Anime Art" },
+  { image: "https://images.unsplash.com/photo-1563245372-f21724e3856d?auto=format&fit=crop&w=1000&q=80", text: "Festival Mask" },
+  { image: "https://images.unsplash.com/photo-1589254065878-42c9da997008?auto=format&fit=crop&w=1000&q=80", text: "Retro Robot" },
+  { image: "https://images.unsplash.com/photo-1618336753974-aae8e04506aa?auto=format&fit=crop&w=1000&q=80", text: "Pixel Fighter" },
+  { image: "https://images.unsplash.com/photo-1535223289827-42f1e9919769?auto=format&fit=crop&w=1000&q=80", text: "VR Headset" },
+  { image: "https://images.unsplash.com/photo-1574063413132-355dbfd83e23?auto=format&fit=crop&w=1000&q=80", text: "Wild Owl" }
 ];
 
 const FILTER_INFO = {
@@ -45,7 +45,17 @@ export default function SnapSolvePlay({ profiles = [], setupData = {} }) {
   const initialPool = useMemo(() => {
     const rawPool = setupData?.media_pool || setupData?.mediaPool;
     if (Array.isArray(rawPool) && rawPool.length > 0) {
-      const valid = rawPool.filter((img) => typeof img === 'string' && img.trim().length > 0);
+      const valid = rawPool
+        .map((entry, idx) => {
+          if (typeof entry === 'string') {
+            return { image: entry.trim(), text: `Image #${idx + 1}` };
+          }
+          return {
+            image: (entry?.image || entry?.url || '').trim(),
+            text: (entry?.text || entry?.answer || entry?.name || '').trim()
+          };
+        })
+        .filter((item) => item.image.length > 0);
       if (valid.length > 0) return valid;
     }
     return DEFAULT_POOL;
@@ -53,10 +63,11 @@ export default function SnapSolvePlay({ profiles = [], setupData = {} }) {
 
   // Session State
   const [workingPool, setWorkingPool] = useState([]);
-  const [currentImage, setCurrentImage] = useState('');
+  const [currentItem, setCurrentItem] = useState({ image: '', text: '' });
   const [currentFilter, setCurrentFilter] = useState('swirl');
   const [difficulty, setDifficulty] = useState(0); // 0: Max, 1: Med, 2: Easy, 3: Original
   const [isWaiting, setIsWaiting] = useState(true); // Phase 0: Waiting/Selection Pause
+  const [isAnswerRevealed, setIsAnswerRevealed] = useState(false); // Revealed ONLY by Reveal Answer button
   const [roundNumber, setRoundNumber] = useState(1);
   const [isMatchFinished, setIsMatchFinished] = useState(false);
   const [imageLoaded, setImageLoaded] = useState(false);
@@ -69,6 +80,7 @@ export default function SnapSolvePlay({ profiles = [], setupData = {} }) {
     setWorkingPool([...initialPool]);
     setRoundNumber(1);
     setIsWaiting(true);
+    setIsAnswerRevealed(false);
     setIsMatchFinished(false);
   }, [initialPool]);
 
@@ -79,16 +91,17 @@ export default function SnapSolvePlay({ profiles = [], setupData = {} }) {
     if (pool.length === 0) pool = [...DEFAULT_POOL];
 
     const randomImgIdx = Math.floor(Math.random() * pool.length);
-    const chosenImg = pool[randomImgIdx];
+    const chosenItem = pool[randomImgIdx];
     pool.splice(randomImgIdx, 1);
 
     // Pick 1 random filter from allowed filters
     const randomFilter = allowedFilters[Math.floor(Math.random() * allowedFilters.length)] || 'swirl';
 
     setWorkingPool(pool);
-    setCurrentImage(chosenImg);
+    setCurrentItem(chosenItem);
     setCurrentFilter(randomFilter);
     setDifficulty(0); // Start at Maximum difficulty
+    setIsAnswerRevealed(false);
     setImageLoaded(false);
     setIsWaiting(false);
     soundManager.playDynamicSfx('snapsolve', 'start_game', 0.85);
@@ -102,26 +115,35 @@ export default function SnapSolvePlay({ profiles = [], setupData = {} }) {
     }
   };
 
+  // Reveal Answer (ONLY way to reveal the identifying text)
+  const handleRevealAnswer = () => {
+    if (isAnswerRevealed) return;
+    setIsAnswerRevealed(true);
+    soundManager.playDynamicSfx('snapsolve', 'next_filter', 0.85);
+  };
+
   // Phase 6: Next Image
   const handleNextImage = () => {
     soundManager.playDynamicSfx('snapsolve', 'next_image', 0.8);
     if (roundNumber >= totalMatchRounds) {
       setIsMatchFinished(true);
       setIsWaiting(false);
+      setIsAnswerRevealed(false);
       return;
     }
 
     setRoundNumber((prev) => prev + 1);
+    setIsAnswerRevealed(false);
     setIsWaiting(true); // Return to Phase 0 for next player selection
   };
 
-  // Render filter on Canvas whenever currentImage, currentFilter, or difficulty changes
+  // Render filter on Canvas whenever currentItem, currentFilter, or difficulty changes
   useEffect(() => {
-    if (isWaiting || isMatchFinished || !currentImage) return;
+    if (isWaiting || isMatchFinished || !currentItem?.image) return;
 
     const img = new Image();
     img.crossOrigin = 'anonymous';
-    img.src = currentImage;
+    img.src = currentItem.image;
 
     img.onload = () => {
       rawImageRef.current = img;
@@ -142,7 +164,7 @@ export default function SnapSolvePlay({ profiles = [], setupData = {} }) {
         ctx.fillText('Unable to load remote image', canvas.width / 2, canvas.height / 2);
       }
     };
-  }, [currentImage, currentFilter, difficulty, isWaiting, isMatchFinished]);
+  }, [currentItem, currentFilter, difficulty, isWaiting, isMatchFinished]);
 
   const applyCanvasFilter = (img, filterType, diffLevel) => {
     const canvas = canvasRef.current;
@@ -162,13 +184,11 @@ export default function SnapSolvePlay({ profiles = [], setupData = {} }) {
     }
 
     if (filterType === 'blur') {
-      // Blur filter
       const blurRadius = diffLevel === 0 ? 30 : diffLevel === 1 ? 16 : 6;
       ctx.filter = `blur(${blurRadius}px)`;
       drawImageCover(ctx, img, width, height);
       ctx.filter = 'none';
     } else if (filterType === 'pixelate') {
-      // Pixelate filter
       const blockSize = diffLevel === 0 ? 38 : diffLevel === 1 ? 20 : 9;
       const offW = Math.max(1, Math.floor(width / blockSize));
       const offH = Math.max(1, Math.floor(height / blockSize));
@@ -183,7 +203,6 @@ export default function SnapSolvePlay({ profiles = [], setupData = {} }) {
       ctx.drawImage(offCanvas, 0, 0, offW, offH, 0, 0, width, height);
       ctx.imageSmoothingEnabled = true;
     } else if (filterType === 'swirl') {
-      // Swirl filter
       drawImageCover(ctx, img, width, height);
       const imgData = ctx.getImageData(0, 0, width, height);
       const srcPixels = new Uint32Array(imgData.data.buffer);
@@ -222,7 +241,6 @@ export default function SnapSolvePlay({ profiles = [], setupData = {} }) {
       }
       ctx.putImageData(dstData, 0, 0);
     } else if (filterType === 'displacement') {
-      // Displacement / Wave ripple filter
       drawImageCover(ctx, img, width, height);
       const imgData = ctx.getImageData(0, 0, width, height);
       const srcPixels = new Uint32Array(imgData.data.buffer);
@@ -333,7 +351,7 @@ export default function SnapSolvePlay({ profiles = [], setupData = {} }) {
         </div>
       ) : (
         /* ========================================================================= */
-        /* 3. ACTIVE ROUND SCREEN: Canvas Viewport + Progressive Controls             */
+        /* 3. ACTIVE ROUND SCREEN: Canvas Viewport + Answer Banner + Controls         */
         /* ========================================================================= */
         <div className="w-full flex flex-col items-center gap-4">
           
@@ -378,30 +396,70 @@ export default function SnapSolvePlay({ profiles = [], setupData = {} }) {
             </div>
           </div>
 
-          {/* ACTIONS ROW: CONTINUE GUESSING + NEXT IMAGE */}
-          <div className="w-full max-w-[680px] grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {/* CONTINUE GUESSING BUTTON (Cycle difficulty: Max -> Med -> Easy -> Original) */}
+          {/* ANSWER REVEAL BANNER (Revealed ONLY by pressing Reveal Answer) */}
+          <div className={`w-full max-w-[680px] rounded-2xl border-2 px-6 py-3.5 transition-all duration-300 ${
+            isAnswerRevealed
+              ? 'bg-emerald-500/15 border-emerald-500/60 shadow-[0_0_20px_rgba(16,185,129,0.25)]'
+              : 'bg-gsc-elevated border-gsc-border-subtle'
+          }`}>
+            {isAnswerRevealed ? (
+              <div className="flex flex-col items-center gap-0.5 animate-fadeIn">
+                <span className="text-[10px] font-black text-emerald-400 uppercase tracking-widest flex items-center gap-1">
+                  <SvgEmoji name="eye" /> Answer Revealed
+                </span>
+                <span className="text-xl md:text-2xl font-black text-gsc-text-primary tracking-tight">
+                  {currentItem.text || '—'}
+                </span>
+              </div>
+            ) : (
+              <div className="flex items-center justify-center gap-2 text-xs font-bold text-gsc-text-secondary">
+                <SvgEmoji name="eye-off" />
+                <span>Answer Hidden — Press &quot;Reveal Answer&quot; to display the answer</span>
+              </div>
+            )}
+          </div>
+
+          {/* ACTIONS ROW: CONTINUE GUESSING + REVEAL ANSWER + NEXT IMAGE */}
+          <div className="w-full max-w-[680px] grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {/* CONTINUE GUESSING BUTTON */}
             <button
               type="button"
               onClick={handleContinueGuessing}
               disabled={difficulty >= 3}
-              className={`py-3.5 px-6 text-xs uppercase tracking-wider ${
+              className={`py-3.5 px-4 text-xs uppercase tracking-wider ${
                 difficulty >= 3 ? 'gsc-btn-secondary opacity-60 cursor-not-allowed' : 'gsc-btn-gold'
               }`}
             >
               <span>
-                {difficulty === 0 && <span className="inline-flex items-center gap-1.5"><SvgEmoji name="search" /> Continue Guessing... (Medium Difficulty)</span>}
-                {difficulty === 1 && <span className="inline-flex items-center gap-1.5"><SvgEmoji name="search" /> Continue Guessing... (Easy Difficulty)</span>}
-                {difficulty === 2 && <span className="inline-flex items-center gap-1.5"><SvgEmoji name="eye" /> Continue Guessing... (View Original)</span>}
-                {difficulty >= 3 && <span className="inline-flex items-center gap-1.5"><SvgEmoji name="image" /> Original Image Visible</span>}
+                {difficulty === 0 && <span className="inline-flex items-center gap-1.5"><SvgEmoji name="search" /> Medium Difficulty</span>}
+                {difficulty === 1 && <span className="inline-flex items-center gap-1.5"><SvgEmoji name="search" /> Easy Difficulty</span>}
+                {difficulty === 2 && <span className="inline-flex items-center gap-1.5"><SvgEmoji name="image" /> View Original</span>}
+                {difficulty >= 3 && <span className="inline-flex items-center gap-1.5"><SvgEmoji name="image" /> Original Visible</span>}
               </span>
             </button>
 
-            {/* NEXT IMAGE BUTTON (Always available to advance to next turn) */}
+            {/* REVEAL ANSWER BUTTON */}
+            <button
+              type="button"
+              onClick={handleRevealAnswer}
+              disabled={isAnswerRevealed}
+              className={`py-3.5 px-4 text-xs uppercase tracking-wider font-black rounded-xl transition-all ${
+                isAnswerRevealed
+                  ? 'gsc-btn-secondary opacity-50 cursor-not-allowed'
+                  : 'gsc-btn-success'
+              }`}
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <SvgEmoji name={isAnswerRevealed ? 'check' : 'eye'} />
+                {isAnswerRevealed ? 'Answer Revealed' : 'Reveal Answer'}
+              </span>
+            </button>
+
+            {/* NEXT IMAGE BUTTON */}
             <button
               type="button"
               onClick={handleNextImage}
-              className="gsc-btn-primary py-3.5 px-6 text-xs uppercase tracking-wider"
+              className="gsc-btn-primary py-3.5 px-4 text-xs uppercase tracking-wider"
             >
               <span className="inline-flex items-center gap-1.5">{roundNumber >= totalMatchRounds ? <><SvgEmoji name="flag" /> Finish Match</> : <>Next Image <SvgEmoji name="arrow-right" /></>}</span>
             </button>
