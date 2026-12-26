@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import Modal from '../../../Modal';
 import SvgEmoji from '../../../SvgEmoji';
 import soundManager from '../../../../services/soundManager';
@@ -30,7 +30,15 @@ const FALLBACK_CATEGORIES = [
   }
 ];
 
-export default function TopicTakedownPlay({ profiles = [], setupData = {} }) {
+export default function TopicTakedownPlay({
+  profiles: _profiles = [],
+  setupData = {},
+  viewRole = 'host',
+  syncedPublicState = null,
+  onSyncState,
+}) {
+  const isAudience = viewRole === 'audience';
+
   // Parse categories and rectangular dimensions
   const categories = useMemo(() => {
     const rawCats = setupData?.categories || setupData?.categoryList;
@@ -49,7 +57,7 @@ export default function TopicTakedownPlay({ profiles = [], setupData = {} }) {
   const numCategories = categories.length;
   const questionsPerCategory = useMemo(() => {
     if (setupData?.questionsPerCategory || setupData?.questions_per_category) {
-      return parseInt(setupData.questionsPerCategory || setupData.questions_per_category) || 3;
+      return parseInt(setupData.questionsPerCategory || setupData.questions_per_category, 10) || 3;
     }
     if (categories.length > 0 && categories[0].questions) {
       return categories[0].questions.length;
@@ -60,20 +68,75 @@ export default function TopicTakedownPlay({ profiles = [], setupData = {} }) {
   const totalQuestions = numCategories * questionsPerCategory;
 
   // Track revealed questions: set of "cIdx_qIdx"
-  const [revealedSet, setRevealedSet] = useState(new Set());
+  const [revealedSet, setRevealedSet] = useState(() => new Set());
   // Active modal question or null
   const [activeQuestion, setActiveQuestion] = useState(null);
   // Is answer revealed in current active question view
   const [showAnswerInView, setShowAnswerInView] = useState(false);
+
+  const onSyncStateRef = useRef(onSyncState);
+  useEffect(() => {
+    onSyncStateRef.current = onSyncState;
+  }, [onSyncState]);
+
+  // Emit strictly sanitized publicState (ONLY category names + active question without unrevealed answer)
+  // and hostSecret (active question's answer exclusively on Host)
+  useEffect(() => {
+    if (isAudience) return;
+
+    const publicState = {
+      game: 'topic-takedown',
+      categories: categories.map((c) => ({ categoryName: c.categoryName })),
+      numCategories,
+      questionsPerCategory,
+      totalQuestions,
+      revealedKeys: Array.from(revealedSet),
+      activeQuestion: activeQuestion
+        ? {
+            catIdx: activeQuestion.catIdx,
+            qIdx: activeQuestion.qIdx,
+            categoryName: activeQuestion.categoryName,
+            question: activeQuestion.question,
+            imageUrl: activeQuestion.imageUrl || null,
+            audioUrl: activeQuestion.audioUrl || null,
+            showAnswer: showAnswerInView,
+            revealedAnswer: showAnswerInView ? activeQuestion.answer : null,
+          }
+        : null,
+    };
+
+    const hostSecret = activeQuestion
+      ? {
+          title: `${activeQuestion.categoryName} · Question #${activeQuestion.qIdx + 1}`,
+          answer: activeQuestion.answer,
+          hint: null,
+          details: showAnswerInView
+            ? 'Respuesta revelada en la Pantalla del Público.'
+            : 'Oculta en la Pantalla del Público hasta que pulses "Reveal Answer".',
+        }
+      : null;
+
+    onSyncStateRef.current?.({ publicState, hostSecret });
+  }, [
+    isAudience,
+    categories,
+    numCategories,
+    questionsPerCategory,
+    totalQuestions,
+    revealedSet,
+    activeQuestion,
+    showAnswerInView,
+  ]);
 
   const isQuestionRevealed = (catIdx, qIdx) => {
     return revealedSet.has(`${catIdx}_${qIdx}`);
   };
 
   const handleOpenQuestion = (catIdx, qIdx) => {
+    if (isAudience) return;
     if (isQuestionRevealed(catIdx, qIdx)) {
       soundManager.playDynamicSfx('topictakedown', 'card_unavailable', 0.8);
-      return; // Bloqueada: no puede volver a abrirse
+      return;
     }
 
     const cat = categories[catIdx];
@@ -96,10 +159,9 @@ export default function TopicTakedownPlay({ profiles = [], setupData = {} }) {
   };
 
   const handleRevealAnswer = () => {
-    if (!activeQuestion) return;
+    if (isAudience || !activeQuestion) return;
     setShowAnswerInView(true);
 
-    // Bloquear de forma permanente para esta ronda
     setRevealedSet(prev => {
       const next = new Set(prev);
       next.add(`${activeQuestion.catIdx}_${activeQuestion.qIdx}`);
@@ -108,6 +170,7 @@ export default function TopicTakedownPlay({ profiles = [], setupData = {} }) {
   };
 
   const handleCloseQuestion = () => {
+    if (isAudience) return;
     setActiveQuestion(null);
     setShowAnswerInView(false);
     if (revealedSet.size >= totalQuestions && totalQuestions > 0) {
@@ -118,11 +181,186 @@ export default function TopicTakedownPlay({ profiles = [], setupData = {} }) {
   };
 
   const handleRestartRound = () => {
+    if (isAudience) return;
     setRevealedSet(new Set());
     setActiveQuestion(null);
     setShowAnswerInView(false);
   };
 
+  // =========================================================================
+  // AUDIENCE VIEW (STRICTLY READ-ONLY FROM syncedPublicState — ZERO SPOILERS)
+  // =========================================================================
+  if (isAudience) {
+    const pub = syncedPublicState?.game === 'topic-takedown' ? syncedPublicState : null;
+
+    if (!pub) {
+      return (
+        <div className="w-full flex flex-col items-center justify-center p-8 text-center animate-fadeIn max-w-2xl mx-auto text-gsc-text-secondary">
+          <SvgEmoji name="target" size={36} className="mb-3 text-gsc-gold-text" />
+          <p className="text-sm font-bold">Preparando Topic Takedown…</p>
+        </div>
+      );
+    }
+
+    const pubCategories = Array.isArray(pub.categories) ? pub.categories : [];
+    const pubRevealed = new Set(Array.isArray(pub.revealedKeys) ? pub.revealedKeys : []);
+    const pubBoardCleared = pubRevealed.size >= pub.totalQuestions && pub.totalQuestions > 0;
+    const pubActive = pub.activeQuestion;
+
+    return (
+      <div className="w-full flex flex-col items-center justify-center p-4 sm:p-6 text-center animate-fadeIn max-w-5xl mx-auto text-gsc-text-primary">
+        {/* Top Header */}
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-4 w-full border-b border-gsc-border-subtle pb-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center text-xl shadow-md">
+              <SvgEmoji name="target" size={32} />
+            </div>
+            <div className="text-left">
+              <h2 className="text-lg font-black text-gsc-text-primary tracking-wide">Topic Takedown</h2>
+              <p className="text-[11px] font-bold text-gsc-text-secondary">
+                {pub.numCategories} Categories × {pub.questionsPerCategory} Questions
+              </p>
+            </div>
+          </div>
+
+          <div className="px-4 py-1.5 rounded-xl bg-gsc-elevated border border-gsc-border-subtle text-xs font-mono font-bold text-gsc-text-secondary">
+            Revealed Questions: <strong className="text-gsc-gold-text">{pubRevealed.size}</strong> / {pub.totalQuestions}
+          </div>
+        </div>
+
+        {pubBoardCleared && (
+          <div className="w-full bg-gsc-gold-soft border-2 border-amber-500 p-6 rounded-3xl text-center shadow-xl animate-fadeIn mb-8 flex flex-col items-center gap-3">
+            <div className="text-4xl flex items-center justify-center"><SvgEmoji name="trophy" size={40} /></div>
+            <h3 className="text-2xl font-black text-gsc-gold-text uppercase tracking-wider">
+              BOARD COMPLETED!
+            </h3>
+            <p className="text-xs font-bold text-gsc-text-secondary max-w-md leading-relaxed">
+              All {pub.totalQuestions} questions on the board have been revealed this round.
+            </p>
+          </div>
+        )}
+
+        {/* BOARD GRID */}
+        <div
+          className="w-full grid gap-4 sm:gap-6"
+          style={{
+            gridTemplateColumns: `repeat(${Math.max(1, pubCategories.length)}, minmax(0, 1fr))`
+          }}
+        >
+          {pubCategories.map((cat, catIdx) => (
+            <div key={catIdx} className="flex flex-col gap-3 gsc-inset p-3 sm:p-4">
+              <div className="bg-gsc-accent-soft border-2 border-indigo-500/35 rounded-xl p-3 sm:p-4 min-h-[72px] flex items-center justify-center text-center shadow-sm">
+                <h4 className="text-xs sm:text-sm font-black text-gsc-accent-text uppercase tracking-wide break-words">
+                  {cat.categoryName}
+                </h4>
+              </div>
+
+              <div className="flex flex-col gap-2.5">
+                {Array.from({ length: pub.questionsPerCategory }).map((_, qIdx) => {
+                  const isRevealed = pubRevealed.has(`${catIdx}_${qIdx}`);
+                  const questionNumber = qIdx + 1;
+
+                  return (
+                    <div
+                      key={qIdx}
+                      className={`relative w-full h-20 sm:h-24 rounded-xl font-black text-sm sm:text-base flex flex-col items-center justify-center gap-1 select-none ${
+                        isRevealed
+                          ? 'bg-gsc-surface/60 border border-gsc-border-subtle text-gsc-text-muted opacity-70'
+                          : 'gsc-card border-2 border-gsc-border-strong'
+                      }`}
+                    >
+                      {isRevealed ? (
+                        <>
+                          <span className="text-[10px] font-extrabold uppercase text-gsc-text-muted tracking-wider">
+                            <span className="inline-flex items-center gap-1"><SvgEmoji name="check" /> Revealed</span>
+                          </span>
+                          <span className="text-lg sm:text-xl font-black text-gsc-text-muted line-through">
+                            {questionNumber}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="text-[10px] font-extrabold uppercase text-gsc-text-secondary tracking-wider">
+                            Question
+                          </span>
+                          <span className="text-xl sm:text-2xl font-black text-gsc-gold-text">
+                            {questionNumber}
+                          </span>
+                        </>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* ACTIVE QUESTION MODAL (PUBLIC PROJECTOR — NO HOST CONTROLS) */}
+        <Modal
+          isOpen={Boolean(pubActive)}
+          canClose={false}
+          closeOnBackdrop={false}
+          closeOnEscape={false}
+          ariaLabelledBy="topic-takedown-audience-question-title"
+          panelClassName="w-full max-w-2xl gsc-panel border-2 border-amber-500 p-8 sm:p-10 flex flex-col items-center gap-6 relative overflow-hidden max-h-[90vh] overflow-y-auto"
+        >
+          {pubActive && (
+            <>
+              <div className="flex flex-col items-center gap-1.5 z-10 text-center">
+                <span className="text-xs font-black uppercase text-gsc-gold-text tracking-widest bg-gsc-gold-soft border border-amber-600/35 px-4 py-1.5 rounded-full">
+                  {pubActive.categoryName} • Question #{pubActive.qIdx + 1}
+                </span>
+              </div>
+
+              {pubActive.imageUrl && (
+                <div className="w-full max-h-64 overflow-hidden rounded-2xl border border-gsc-border-strong bg-gsc-inset flex items-center justify-center z-10">
+                  <img
+                    src={pubActive.imageUrl}
+                    alt="Question Clue"
+                    className="max-h-64 w-auto object-contain rounded-xl"
+                    onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                  />
+                </div>
+              )}
+
+              <div className="space-y-3 z-10 text-center px-2">
+                <span className="text-xs font-black text-gsc-accent-text uppercase tracking-widest block">
+                  Question
+                </span>
+                <h3
+                  id="topic-takedown-audience-question-title"
+                  className="text-2xl sm:text-4xl font-black text-gsc-text-primary leading-snug"
+                >
+                  &quot;{pubActive.question}&quot;
+                </h3>
+              </div>
+
+              <div className="w-full max-w-lg gsc-inset p-5 z-10 transition-all">
+                <span className="text-[10px] font-black text-gsc-gold-text uppercase tracking-widest block mb-2 text-center">
+                  Answer
+                </span>
+
+                {pubActive.showAnswer && pubActive.revealedAnswer ? (
+                  <div className="text-xl sm:text-2xl font-black text-gsc-success-text animate-fadeIn bg-gsc-success-soft border border-emerald-600/40 py-3.5 px-5 rounded-xl text-center">
+                    <SvgEmoji name="bulb" className="mr-1.5 inline" /> {pubActive.revealedAnswer}
+                  </div>
+                ) : (
+                  <div className="py-3.5 px-5 rounded-xl bg-gsc-surface border border-gsc-border-subtle text-gsc-text-muted text-sm font-bold flex items-center justify-center gap-2 select-none">
+                    <span className="inline-flex items-center gap-1.5"><SvgEmoji name="lock" /> Hidden Answer</span>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+        </Modal>
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // HOST VIEW (FULL INTERACTIVE BOARD & QUESTION MODAL)
+  // =========================================================================
   const isAllBoardCleared = revealedSet.size >= totalQuestions && totalQuestions > 0;
 
   return (
@@ -241,7 +479,7 @@ export default function TopicTakedownPlay({ profiles = [], setupData = {} }) {
         ))}
       </div>
 
-      {/* QUESTION MODAL (Item B of prompt) */}
+      {/* QUESTION MODAL */}
       <Modal
         isOpen={Boolean(activeQuestion)}
         onClose={handleCloseQuestion}
@@ -285,7 +523,7 @@ export default function TopicTakedownPlay({ profiles = [], setupData = {} }) {
                 Prompt
               </span>
               <h3 id="topic-takedown-question-title" className="text-lg sm:text-2xl font-black text-gsc-text-primary leading-relaxed">
-                "{activeQuestion.question}"
+                &quot;{activeQuestion.question}&quot;
               </h3>
             </div>
 
