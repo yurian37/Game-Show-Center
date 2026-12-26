@@ -17,6 +17,11 @@ import {
 
 const WinnerStage = lazy(() => import('../WinnerStage'));
 const CinematicGameTransition = lazy(() => import('../cinematic/CinematicGameTransition'));
+const ArenaRouletteModal = lazy(() => import('../ArenaRouletteModal'));
+const ArenaDiceModal = lazy(() => import('../chance/ArenaDiceModal'));
+const ArenaCoinFlipModal = lazy(() => import('../chance/ArenaCoinFlipModal'));
+const ArenaMagic8BallModal = lazy(() => import('../chance/ArenaMagic8BallModal'));
+const ArenaMysteryBoxesModal = lazy(() => import('../chance/ArenaMysteryBoxesModal'));
 
 const LOGO_URL = `${import.meta.env.BASE_URL}logo.webp`;
 
@@ -164,6 +169,7 @@ export default function AudienceStageApp({ sessionId: sessionIdProp }) {
     currentGameIndex,
     selectedGames,
     activeGamePublicState,
+    activeChanceOverlay,
     winnerPayload,
   } = stageState;
 
@@ -354,6 +360,48 @@ export default function AudienceStageApp({ sessionId: sessionIdProp }) {
             )}
           </main>
         </div>
+
+        {/* SYNCHRONIZED CHANCE OVERLAYS (READ-ONLY AUDIENCE MIRROR) */}
+        {activeChanceOverlay?.toolId && (
+          <Suspense fallback={null}>
+            {activeChanceOverlay.toolId === 'roulette' && (
+              <ArenaRouletteModal
+                isOpen
+                viewRole="audience"
+                profiles={profiles}
+                syncedState={activeChanceOverlay.state}
+              />
+            )}
+            {activeChanceOverlay.toolId === 'dice' && (
+              <ArenaDiceModal
+                isOpen
+                viewRole="audience"
+                syncedState={activeChanceOverlay.state}
+              />
+            )}
+            {activeChanceOverlay.toolId === 'coin' && (
+              <ArenaCoinFlipModal
+                isOpen
+                viewRole="audience"
+                syncedState={activeChanceOverlay.state}
+              />
+            )}
+            {activeChanceOverlay.toolId === 'eightball' && (
+              <ArenaMagic8BallModal
+                isOpen
+                viewRole="audience"
+                syncedState={activeChanceOverlay.state}
+              />
+            )}
+            {activeChanceOverlay.toolId === 'mysteryboxes' && (
+              <ArenaMysteryBoxesModal
+                isOpen
+                viewRole="audience"
+                syncedState={activeChanceOverlay.state}
+              />
+            )}
+          </Suspense>
+        )}
       </div>
     );
   }

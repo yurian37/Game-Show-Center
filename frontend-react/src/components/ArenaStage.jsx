@@ -40,6 +40,7 @@ export default function ArenaStage({ matchData, theme = STAGE_THEMES.DARK, onNav
 
   const [currentGameIndex, setCurrentGameIndex] = useState(0);
   const [gameTransition, setGameTransition] = useState(null);
+  const [activeChanceOverlay, setActiveChanceOverlay] = useState(null);
   const [activeGamePublicState, setActiveGamePublicState] = useState(null);
   const [hostSecret, setHostSecret] = useState(null);
   const [isSecretCollapsed, setIsSecretCollapsed] = useState(false);
@@ -150,7 +151,7 @@ export default function ArenaStage({ matchData, theme = STAGE_THEMES.DARK, onNav
       selectedGames,
       activeGamePublicState,
       gameTransition,
-      activeChanceOverlay: null,
+      activeChanceOverlay,
       winnerPayload: null,
     });
   }, [
@@ -165,6 +166,7 @@ export default function ArenaStage({ matchData, theme = STAGE_THEMES.DARK, onNav
     selectedGames,
     activeGamePublicState,
     gameTransition,
+    activeChanceOverlay,
   ]);
 
   // Stop any playing sound / song whenever switching minigames or unmounting
@@ -482,7 +484,10 @@ export default function ArenaStage({ matchData, theme = STAGE_THEMES.DARK, onNav
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <ChanceLauncher profiles={profiles} />
+          <ChanceLauncher
+            profiles={profiles}
+            onChanceOverlayChange={setActiveChanceOverlay}
+          />
           <button
             type="button"
             onClick={() => setShowEndMatchModal(true)}

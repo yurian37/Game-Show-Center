@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, lazy, Suspense } from 'react';
+import React, { useState, useRef, useEffect, useCallback, lazy, Suspense } from 'react';
 import SvgEmoji from '../SvgEmoji';
 import CHANCE_MINICORES from './chanceRegistry';
 
@@ -11,12 +11,24 @@ const ArenaMysteryBoxesModal = lazy(() => import('./ArenaMysteryBoxesModal'));
 /**
  * Compact Arena "Chance" launcher + overlay orchestrator.
  * Keeps the Arena header uncluttered with a single "Chance" button that opens
- * a sleek popover for all live MiniCores (Roulette, Dice, Coin Flip, Magic 8-Ball).
+ * a sleek popover for all live MiniCores (Roulette, Dice, Coin Flip, Magic 8-Ball, Mystery Boxes)
+ * and emits synchronized `activeChanceOverlay` payloads to Screen 2 via `onChanceOverlayChange`.
  */
-export default function ChanceLauncher({ profiles = [] }) {
+export default function ChanceLauncher({ profiles = [], onChanceOverlayChange }) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [activeTool, setActiveTool] = useState(null);
   const containerRef = useRef(null);
+  const onChanceOverlayChangeRef = useRef(onChanceOverlayChange);
+
+  useEffect(() => {
+    onChanceOverlayChangeRef.current = onChanceOverlayChange;
+  }, [onChanceOverlayChange]);
+
+  useEffect(() => {
+    return () => {
+      onChanceOverlayChangeRef.current?.(null);
+    };
+  }, []);
 
   useEffect(() => {
     if (!isMenuOpen) return;
@@ -44,7 +56,25 @@ export default function ChanceLauncher({ profiles = [] }) {
   const handleSelectTool = (toolId) => {
     setIsMenuOpen(false);
     setActiveTool(toolId);
+    onChanceOverlayChangeRef.current?.({
+      toolId,
+      state: null,
+      nonce: Date.now(),
+    });
   };
+
+  const handleCloseTool = useCallback(() => {
+    setActiveTool(null);
+    onChanceOverlayChangeRef.current?.(null);
+  }, []);
+
+  const handleEmitToolState = useCallback((toolId, nextState) => {
+    onChanceOverlayChangeRef.current?.({
+      toolId,
+      state: nextState,
+      nonce: Date.now(),
+    });
+  }, []);
 
   return (
     <div ref={containerRef} className="relative">
@@ -110,32 +140,42 @@ export default function ChanceLauncher({ profiles = [] }) {
         {activeTool === 'roulette' && (
           <ArenaRouletteModal
             isOpen
-            onClose={() => setActiveTool(null)}
+            viewRole="host"
+            onClose={handleCloseTool}
             profiles={profiles}
+            onEmitState={(state) => handleEmitToolState('roulette', state)}
           />
         )}
         {activeTool === 'dice' && (
           <ArenaDiceModal
             isOpen
-            onClose={() => setActiveTool(null)}
+            viewRole="host"
+            onClose={handleCloseTool}
+            onEmitState={(state) => handleEmitToolState('dice', state)}
           />
         )}
         {activeTool === 'coin' && (
           <ArenaCoinFlipModal
             isOpen
-            onClose={() => setActiveTool(null)}
+            viewRole="host"
+            onClose={handleCloseTool}
+            onEmitState={(state) => handleEmitToolState('coin', state)}
           />
         )}
         {activeTool === 'eightball' && (
           <ArenaMagic8BallModal
             isOpen
-            onClose={() => setActiveTool(null)}
+            viewRole="host"
+            onClose={handleCloseTool}
+            onEmitState={(state) => handleEmitToolState('eightball', state)}
           />
         )}
         {activeTool === 'mysteryboxes' && (
           <ArenaMysteryBoxesModal
             isOpen
-            onClose={() => setActiveTool(null)}
+            viewRole="host"
+            onClose={handleCloseTool}
+            onEmitState={(state) => handleEmitToolState('mysteryboxes', state)}
           />
         )}
       </Suspense>

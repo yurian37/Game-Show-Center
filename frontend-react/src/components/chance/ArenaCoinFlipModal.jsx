@@ -1,11 +1,17 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Modal from '../Modal';
 import SvgEmoji from '../SvgEmoji';
-import flipMp3 from '../../assets/flipcoin/flip.mp3';
-import winMp3 from '../../assets/flipcoin/win.mp3';
 import soundManager from '../../services/soundManager';
 
-export default function ArenaCoinFlipModal({ isOpen, onClose }) {
+export default function ArenaCoinFlipModal({
+  isOpen,
+  onClose,
+  viewRole = 'host',
+  syncedState = null,
+  onEmitState,
+}) {
+  const isAudience = viewRole === 'audience';
+
   const [headsLabel, setHeadsLabel] = useState('Heads');
   const [tailsLabel, setTailsLabel] = useState('Tails');
   const [showCustomize, setShowCustomize] = useState(false);
@@ -15,27 +21,58 @@ export default function ArenaCoinFlipModal({ isOpen, onClose }) {
   const [result, setResult] = useState(null); // 'heads' | 'tails' | null
   const [tally, setTally] = useState({ heads: 0, tails: 0 });
   const timerRef = useRef(null);
+  const onEmitStateRef = useRef(onEmitState);
 
   useEffect(() => {
-    if (!isOpen) {
-      clearTimeout(timerRef.current);
-      setIsFlipping(false);
-    }
-  }, [isOpen]);
+    onEmitStateRef.current = onEmitState;
+  }, [onEmitState]);
 
   useEffect(() => {
     return () => {
       clearTimeout(timerRef.current);
-      soundManager.stopAll();
+      if (!isAudience) {
+        soundManager.stopAll();
+      }
     };
-  }, []);
+  }, [isAudience]);
+
+  // Emit public state from Host to Screen 2
+  useEffect(() => {
+    if (isAudience || !isOpen) return;
+    onEmitStateRef.current?.({
+      headsLabel,
+      tailsLabel,
+      isFlipping,
+      rotationY,
+      result,
+      tally,
+    });
+  }, [isAudience, isOpen, headsLabel, tailsLabel, isFlipping, rotationY, result, tally]);
+
+  const effectiveHeadsLabel = isAudience
+    ? (typeof syncedState?.headsLabel === 'string' ? syncedState.headsLabel : 'Heads')
+    : headsLabel;
+  const effectiveTailsLabel = isAudience
+    ? (typeof syncedState?.tailsLabel === 'string' ? syncedState.tailsLabel : 'Tails')
+    : tailsLabel;
+  const effectiveIsFlipping = isAudience ? Boolean(syncedState?.isFlipping) : isFlipping;
+  const effectiveRotationY = isAudience
+    ? (Number.isFinite(Number(syncedState?.rotationY)) ? Number(syncedState.rotationY) : 0)
+    : rotationY;
+  const effectiveResult = isAudience ? (syncedState?.result ?? null) : result;
+  const effectiveTally = isAudience
+    ? {
+        heads: Number(syncedState?.tally?.heads) || 0,
+        tails: Number(syncedState?.tally?.tails) || 0,
+      }
+    : tally;
 
   const flipCoin = () => {
-    if (isFlipping) return;
+    if (isAudience || isFlipping) return;
     setIsFlipping(true);
     setResult(null);
 
-    soundManager.playSfx(flipMp3, 0.9);
+    soundManager.playDynamicSfx('flipcoin', 'flip', 0.9);
 
     const outcome = Math.random() < 0.5 ? 'heads' : 'tails';
     // Ensure at least 5 full spins (1800deg) and land on 0 (heads) or 180 (tails)
@@ -48,32 +85,36 @@ export default function ArenaCoinFlipModal({ isOpen, onClose }) {
       setIsFlipping(false);
       setResult(outcome);
       setTally((prev) => ({ ...prev, [outcome]: prev[outcome] + 1 }));
-      soundManager.playSfx(winMp3, 0.85);
+      soundManager.playDynamicSfx('flipcoin', 'win', 0.85);
     }, 1500);
   };
 
   if (!isOpen) return null;
 
-  const cleanHeads = headsLabel.trim() || 'Heads';
-  const cleanTails = tailsLabel.trim() || 'Tails';
+  const cleanHeads = effectiveHeadsLabel.trim() || 'Heads';
+  const cleanTails = effectiveTailsLabel.trim() || 'Tails';
 
   return (
     <Modal
       isOpen={isOpen}
-      onClose={onClose}
-      canClose={!isFlipping}
+      onClose={isAudience ? undefined : onClose}
+      canClose={!isAudience && !effectiveIsFlipping}
+      closeOnBackdrop={!isAudience}
+      closeOnEscape={!isAudience}
       ariaLabelledBy="chance-coin-title"
       panelClassName="relative w-full max-w-lg gsc-panel border-emerald-500/35 p-6 md:p-8 flex flex-col items-center max-h-[90vh] overflow-y-auto"
     >
-        <button
-          type="button"
-          onClick={onClose}
-          disabled={isFlipping}
-          aria-label="Close Coin Flip modal"
-          className="gsc-btn-secondary absolute top-4 right-4 py-2 px-3.5 text-xs"
-        >
-          <SvgEmoji name="close" size={14} /> Close
-        </button>
+        {!isAudience && (
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={effectiveIsFlipping}
+            aria-label="Close Coin Flip modal"
+            className="gsc-btn-secondary absolute top-4 right-4 py-2 px-3.5 text-xs"
+          >
+            <SvgEmoji name="close" size={14} /> Close
+          </button>
+        )}
 
         {/* HEADER */}
         <div className="text-center mb-4">
@@ -84,28 +125,32 @@ export default function ArenaCoinFlipModal({ isOpen, onClose }) {
           <h2 id="chance-coin-title" className="text-xl md:text-2xl font-extrabold text-gsc-text-primary">
             Heads or Tails
           </h2>
-          <p className="text-sm text-gsc-text-secondary mt-1">
-            Instant 50 / 50 tie-breaker for turns, duels, or bonus rounds.
-          </p>
+          {!isAudience && (
+            <p className="text-sm text-gsc-text-secondary mt-1">
+              Instant 50 / 50 tie-breaker for turns, duels, or bonus rounds.
+            </p>
+          )}
         </div>
 
-        {/* OPTIONAL LABEL CUSTOMIZER TOGGLE */}
+        {/* TALLY + OPTIONAL LABEL CUSTOMIZER TOGGLE (EDIT HOST ONLY) */}
         <div className="w-full flex items-center justify-between gsc-inset px-3.5 py-2 mb-4">
           <span className="text-xs font-mono font-bold gsc-tabular text-gsc-text-secondary">
-            {cleanHeads}: <strong className="text-gsc-gold-text">{tally.heads}</strong> · {cleanTails}:{' '}
-            <strong className="text-gsc-accent-text">{tally.tails}</strong>
+            {cleanHeads}: <strong className="text-gsc-gold-text">{effectiveTally.heads}</strong> · {cleanTails}:{' '}
+            <strong className="text-gsc-accent-text">{effectiveTally.tails}</strong>
           </span>
-          <button
-            type="button"
-            disabled={isFlipping}
-            onClick={() => setShowCustomize((v) => !v)}
-            className="min-h-[44px] px-2 text-xs font-bold text-gsc-accent-text hover:underline cursor-pointer"
-          >
-            {showCustomize ? 'Hide Labels' : 'Customize Sides'}
-          </button>
+          {!isAudience && (
+            <button
+              type="button"
+              disabled={effectiveIsFlipping}
+              onClick={() => setShowCustomize((v) => !v)}
+              className="min-h-[44px] px-2 text-xs font-bold text-gsc-accent-text hover:underline cursor-pointer"
+            >
+              {showCustomize ? 'Hide Labels' : 'Customize Sides'}
+            </button>
+          )}
         </div>
 
-        {showCustomize && (
+        {!isAudience && showCustomize && (
           <div className="w-full grid grid-cols-2 gap-2.5 mb-4 animate-fadeIn">
             <div>
               <label htmlFor="coin-heads-input" className="block text-[10px] font-bold uppercase text-gsc-gold-text mb-1">
@@ -144,8 +189,8 @@ export default function ArenaCoinFlipModal({ isOpen, onClose }) {
             className="relative w-44 h-44 md:w-48 md:h-48"
             style={{
               transformStyle: 'preserve-3d',
-              transform: `rotateY(${rotationY}deg) ${isFlipping ? 'scale(1.06)' : 'scale(1)'}`,
-              transition: isFlipping
+              transform: `rotateY(${effectiveRotationY}deg) ${effectiveIsFlipping ? 'scale(1.06)' : 'scale(1)'}`,
+              transition: effectiveIsFlipping
                 ? 'transform 1.5s cubic-bezier(0.22, 1, 0.36, 1)'
                 : 'transform 0.3s ease'
             }}
@@ -187,51 +232,53 @@ export default function ArenaCoinFlipModal({ isOpen, onClose }) {
 
         {/* RESULT + ACTIONS */}
         <div className="w-full mt-3 flex flex-col items-center">
-          {result ? (
+          {effectiveResult ? (
             <div className="w-full bg-amber-500/15 border border-amber-400/45 rounded-xl p-3 text-center animate-fadeIn mb-4">
               <span className="text-xs font-bold uppercase tracking-wider text-gsc-gold-text inline-flex items-center gap-1.5">
                 <SvgEmoji name="party" size={14} /> Coin Landed On
               </span>
               <h3 className="text-2xl font-extrabold text-gsc-text-primary mt-0.5">
-                {result === 'heads' ? cleanHeads : cleanTails}
+                {effectiveResult === 'heads' ? cleanHeads : cleanTails}
               </h3>
             </div>
           ) : (
             <div className="h-6 mb-3 text-xs text-gsc-text-secondary font-semibold uppercase tracking-wider">
-              {isFlipping ? 'Flipping coin…' : 'Ready to flip'}
+              {effectiveIsFlipping ? 'Flipping coin…' : 'Ready to flip'}
             </div>
           )}
 
-          <div className="flex gap-3">
-            <button
-              type="button"
-              onClick={flipCoin}
-              disabled={isFlipping}
-              className="gsc-btn-gold px-7 py-3"
-            >
-              {isFlipping ? (
-                <>
-                  <SvgEmoji name="vortex" size={16} /> Flipping…
-                </>
-              ) : result ? (
-                <>
-                  <SvgEmoji name="refresh" size={16} /> Flip Again
-                </>
-              ) : (
-                <>
-                  <SvgEmoji name="lightning" size={16} /> Flip Coin
-                </>
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={isFlipping}
-              className="gsc-btn-secondary px-5 py-3"
-            >
-              Back to Arena
-            </button>
-          </div>
+          {!isAudience && (
+            <div className="flex gap-3">
+              <button
+                type="button"
+                onClick={flipCoin}
+                disabled={effectiveIsFlipping}
+                className="gsc-btn-gold px-7 py-3"
+              >
+                {effectiveIsFlipping ? (
+                  <>
+                    <SvgEmoji name="vortex" size={16} /> Flipping…
+                  </>
+                ) : effectiveResult ? (
+                  <>
+                    <SvgEmoji name="refresh" size={16} /> Flip Again
+                  </>
+                ) : (
+                  <>
+                    <SvgEmoji name="lightning" size={16} /> Flip Coin
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                disabled={effectiveIsFlipping}
+                className="gsc-btn-secondary px-5 py-3"
+              >
+                Back to Arena
+              </button>
+            </div>
+          )}
         </div>
     </Modal>
   );

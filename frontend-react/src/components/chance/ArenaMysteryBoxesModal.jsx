@@ -1,8 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Modal from '../Modal';
 import SvgEmoji from '../SvgEmoji';
-import flipMp3 from '../../assets/roulette/flip.mp3';
-import winMp3 from '../../assets/roulette/win.mp3';
 import soundManager from '../../services/soundManager';
 
 const STORAGE_KEY = 'gsc_chance_mystery_boxes_v1';
@@ -67,14 +65,22 @@ function loadSavedConfig() {
   }
 }
 
-export default function ArenaMysteryBoxesModal({ isOpen, onClose }) {
-  const initialConfig = loadSavedConfig();
+export default function ArenaMysteryBoxesModal({
+  isOpen,
+  onClose,
+  viewRole = 'host',
+  syncedState = null,
+  onEmitState,
+}) {
+  const isAudience = viewRole === 'audience';
+
+  const [initialConfig] = useState(() => loadSavedConfig());
   const [boxCount, setBoxCount] = useState(initialConfig.boxCount);
   const [prizes, setPrizes] = useState(initialConfig.prizes);
   const [boardOrder, setBoardOrder] = useState(() =>
     shuffleArray(initialConfig.prizes.slice(0, initialConfig.boxCount))
   );
-  const [openedIds, setOpenedIds] = useState(new Set());
+  const [openedIds, setOpenedIds] = useState(() => new Set());
   const [openingId, setOpeningId] = useState(null);
   const [lastRevealed, setLastRevealed] = useState(null);
   const [isManageOpen, setIsManageOpen] = useState(false);
@@ -82,40 +88,79 @@ export default function ArenaMysteryBoxesModal({ isOpen, onClose }) {
 
   const openTimerRef = useRef(null);
   const shuffleTimerRef = useRef(null);
+  const onEmitStateRef = useRef(onEmitState);
 
   useEffect(() => {
+    onEmitStateRef.current = onEmitState;
+  }, [onEmitState]);
+
+  useEffect(() => {
+    if (isAudience) return;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({ boxCount, prizes }));
     } catch {
       // Ignore storage errors in private mode
     }
-  }, [boxCount, prizes]);
-
-  useEffect(() => {
-    if (!isOpen) {
-      clearTimeout(openTimerRef.current);
-      clearTimeout(shuffleTimerRef.current);
-      setOpeningId(null);
-      setIsShuffling(false);
-    }
-  }, [isOpen]);
+  }, [isAudience, boxCount, prizes]);
 
   useEffect(() => {
     return () => {
       clearTimeout(openTimerRef.current);
       clearTimeout(shuffleTimerRef.current);
-      soundManager.stopAll();
+      if (!isAudience) {
+        soundManager.stopAll();
+      }
     };
-  }, []);
+  }, [isAudience]);
+
+  // Emit strictly sanitized public boxes state:
+  // CLOSED OR OPENING BOXES NEVER INCLUDE `text` OR `type` IN `syncedState`!
+  useEffect(() => {
+    if (isAudience || !isOpen) return;
+
+    const publicBoxes = boardOrder.map((box, idx) => {
+      const isOpened = openedIds.has(box.id);
+      if (isOpened) {
+        return {
+          id: box.id,
+          boxNumber: idx + 1,
+          isOpened: true,
+          isOpening: false,
+          text: box.text,
+          type: box.type,
+        };
+      }
+      return {
+        id: box.id,
+        boxNumber: idx + 1,
+        isOpened: false,
+        isOpening: openingId === box.id,
+      };
+    });
+
+    onEmitStateRef.current?.({
+      boxCount,
+      boxes: publicBoxes,
+      isShuffling,
+      lastRevealed: lastRevealed
+        ? {
+            id: lastRevealed.id,
+            boxNumber: lastRevealed.boxNumber,
+            text: lastRevealed.text,
+            type: lastRevealed.type,
+          }
+        : null,
+    });
+  }, [isAudience, isOpen, boxCount, boardOrder, openedIds, openingId, isShuffling, lastRevealed]);
 
   const syncAndShuffleBoard = (nextCount = boxCount, nextPrizes = prizes, playAudio = true) => {
-    if (openingId || isShuffling) return;
+    if (isAudience || openingId || isShuffling) return;
     setIsShuffling(true);
     setOpenedIds(new Set());
     setLastRevealed(null);
 
     if (playAudio) {
-      soundManager.playSfx(flipMp3, 0.8);
+      soundManager.playDynamicSfx('roulette', 'flip', 0.8);
     }
 
     clearTimeout(shuffleTimerRef.current);
@@ -126,7 +171,7 @@ export default function ArenaMysteryBoxesModal({ isOpen, onClose }) {
   };
 
   const handleBoxCountChange = (count) => {
-    if (openingId || isShuffling) return;
+    if (isAudience || openingId || isShuffling) return;
     setBoxCount(count);
     setOpenedIds(new Set());
     setLastRevealed(null);
@@ -134,9 +179,9 @@ export default function ArenaMysteryBoxesModal({ isOpen, onClose }) {
   };
 
   const handleOpenBox = (box, boxNumber) => {
-    if (openingId || isShuffling || openedIds.has(box.id)) return;
+    if (isAudience || openingId || isShuffling || openedIds.has(box.id)) return;
     setOpeningId(box.id);
-    soundManager.playSfx(flipMp3, 0.85);
+    soundManager.playDynamicSfx('roulette', 'flip', 0.85);
 
     clearTimeout(openTimerRef.current);
     openTimerRef.current = setTimeout(() => {
@@ -147,17 +192,18 @@ export default function ArenaMysteryBoxesModal({ isOpen, onClose }) {
         return next;
       });
       setLastRevealed({ ...box, boxNumber });
-      soundManager.playSfx(winMp3, 0.9);
+      soundManager.playDynamicSfx('roulette', 'win', 0.9);
     }, 620);
   };
 
   const handleRevealAll = () => {
-    if (openingId || isShuffling) return;
+    if (isAudience || openingId || isShuffling) return;
     setOpenedIds(new Set(boardOrder.map((b) => b.id)));
-    soundManager.playSfx(winMp3, 0.75);
+    soundManager.playDynamicSfx('roulette', 'win', 0.75);
   };
 
   const handlePrizeChange = (idx, field, value) => {
+    if (isAudience) return;
     const nextPrizes = prizes.map((item, i) =>
       i === idx ? { ...item, [field]: value } : item
     );
@@ -171,6 +217,7 @@ export default function ArenaMysteryBoxesModal({ isOpen, onClose }) {
   };
 
   const handleResetDefaults = () => {
+    if (isAudience) return;
     setPrizes(DEFAULT_PRIZES);
     setOpenedIds(new Set());
     setLastRevealed(null);
@@ -179,26 +226,58 @@ export default function ArenaMysteryBoxesModal({ isOpen, onClose }) {
 
   if (!isOpen) return null;
 
-  const isBusy = Boolean(openingId) || isShuffling;
-  const allRevealed = boardOrder.length > 0 && openedIds.size >= boardOrder.length;
+  const effectiveBoxCount = isAudience
+    ? (BOX_COUNTS.includes(syncedState?.boxCount) ? syncedState.boxCount : 4)
+    : boxCount;
+  const effectiveIsShuffling = isAudience ? Boolean(syncedState?.isShuffling) : isShuffling;
+  const effectiveLastRevealed = isAudience ? (syncedState?.lastRevealed ?? null) : lastRevealed;
+
+  const displayBoxes = isAudience
+    ? (Array.isArray(syncedState?.boxes) && syncedState.boxes.length > 0
+        ? syncedState.boxes
+        : Array.from({ length: effectiveBoxCount }, (_, idx) => ({
+            id: `sealed_${idx + 1}`,
+            boxNumber: idx + 1,
+            isOpened: false,
+            isOpening: false,
+          })))
+    : boardOrder.map((box, idx) => ({
+        id: box.id,
+        boxNumber: idx + 1,
+        isOpened: openedIds.has(box.id),
+        isOpening: openingId === box.id,
+        text: box.text,
+        type: box.type,
+        rawBox: box,
+      }));
+
+  const openedCount = displayBoxes.filter((b) => b.isOpened).length;
+  const isBusy = isAudience
+    ? (effectiveIsShuffling || displayBoxes.some((b) => b.isOpening))
+    : (Boolean(openingId) || isShuffling);
+  const allRevealed = displayBoxes.length > 0 && openedCount >= displayBoxes.length;
 
   return (
     <Modal
       isOpen={isOpen}
-      onClose={onClose}
-      canClose={!isBusy}
+      onClose={isAudience ? undefined : onClose}
+      canClose={!isAudience && !isBusy}
+      closeOnBackdrop={!isAudience}
+      closeOnEscape={!isAudience}
       ariaLabelledBy="chance-mystery-title"
       panelClassName="relative w-full max-w-2xl gsc-panel border-amber-500/40 p-6 md:p-8 flex flex-col items-center max-h-[90vh] overflow-y-auto"
     >
-        <button
-          type="button"
-          onClick={onClose}
-          disabled={isBusy}
-          aria-label="Close Mystery Boxes modal"
-          className="gsc-btn-secondary absolute top-4 right-4 py-2 px-3.5 text-xs"
-        >
-          <SvgEmoji name="close" size={14} /> Close
-        </button>
+        {!isAudience && (
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={isBusy}
+            aria-label="Close Mystery Boxes modal"
+            className="gsc-btn-secondary absolute top-4 right-4 py-2 px-3.5 text-xs"
+          >
+            <SvgEmoji name="close" size={14} /> Close
+          </button>
+        )}
 
         {/* HEADER */}
         <div className="text-center mb-4">
@@ -209,46 +288,50 @@ export default function ArenaMysteryBoxesModal({ isOpen, onClose }) {
           <h2 id="chance-mystery-title" className="text-xl md:text-2xl font-extrabold text-gsc-text-primary">
             Pick a Mystery Box
           </h2>
-          <p className="text-sm text-gsc-text-secondary mt-1">
-            Select a sealed box to reveal a surprise bonus, twist, or trap. Customize rewards live anytime.
-          </p>
+          {!isAudience && (
+            <p className="text-sm text-gsc-text-secondary mt-1">
+              Select a sealed box to reveal a surprise bonus, twist, or trap. Customize rewards live anytime.
+            </p>
+          )}
         </div>
 
-        {/* CONTROL STRIP */}
-        <div className="w-full flex flex-wrap items-center justify-between gap-2 gsc-inset px-3.5 py-2.5 mb-5">
-          <div className="flex items-center gap-1.5">
-            <span className="text-xs font-mono font-bold text-gsc-text-muted mr-1">Boxes:</span>
-            {BOX_COUNTS.map((count) => (
-              <button
-                key={count}
-                type="button"
-                disabled={isBusy}
-                aria-pressed={boxCount === count}
-                onClick={() => handleBoxCountChange(count)}
-                className={`gsc-touch-target px-3 py-2 rounded-lg text-xs font-extrabold font-mono gsc-tabular cursor-pointer transition-all ${
-                  boxCount === count
-                    ? 'bg-gsc-accent text-white border-2 border-indigo-400'
-                    : 'gsc-interactive-card text-gsc-text-primary'
-                }`}
-              >
-                {count}
-              </button>
-            ))}
+        {/* CONTROL STRIP (HOST ONLY) */}
+        {!isAudience && (
+          <div className="w-full flex flex-wrap items-center justify-between gap-2 gsc-inset px-3.5 py-2.5 mb-5">
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs font-mono font-bold text-gsc-text-muted mr-1">Boxes:</span>
+              {BOX_COUNTS.map((count) => (
+                <button
+                  key={count}
+                  type="button"
+                  disabled={isBusy}
+                  aria-pressed={effectiveBoxCount === count}
+                  onClick={() => handleBoxCountChange(count)}
+                  className={`gsc-touch-target px-3 py-2 rounded-lg text-xs font-extrabold font-mono gsc-tabular cursor-pointer transition-all ${
+                    effectiveBoxCount === count
+                      ? 'bg-gsc-accent text-white border-2 border-indigo-400'
+                      : 'gsc-interactive-card text-gsc-text-primary'
+                  }`}
+                >
+                  {count}
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={() => setIsManageOpen((v) => !v)}
+              className="min-h-[44px] px-2 text-xs font-bold text-gsc-gold-text hover:underline cursor-pointer inline-flex items-center gap-1"
+            >
+              <SvgEmoji name="gear" size={13} />
+              {isManageOpen ? 'Back to Boxes' : 'Edit Rewards'}
+            </button>
           </div>
+        )}
 
-          <button
-            type="button"
-            disabled={isBusy}
-            onClick={() => setIsManageOpen((v) => !v)}
-            className="min-h-[44px] px-2 text-xs font-bold text-gsc-gold-text hover:underline cursor-pointer inline-flex items-center gap-1"
-          >
-            <SvgEmoji name="gear" size={13} />
-            {isManageOpen ? 'Back to Boxes' : 'Edit Rewards'}
-          </button>
-        </div>
-
-        {isManageOpen ? (
-          /* LIVE REWARDS EDITOR */
+        {!isAudience && isManageOpen ? (
+          /* LIVE REWARDS EDITOR (HOST ONLY) */
           <div className="w-full flex flex-col gap-3 animate-fadeIn">
             <div className="flex items-center justify-between px-1">
               <span className="text-xs font-semibold text-gsc-text-secondary">
@@ -326,114 +409,134 @@ export default function ArenaMysteryBoxesModal({ isOpen, onClose }) {
           <>
             <div
               className={`w-full grid gap-3.5 mb-5 ${
-                boxCount === 3
+                effectiveBoxCount === 3
                   ? 'grid-cols-1 sm:grid-cols-3'
-                  : boxCount === 4
+                  : effectiveBoxCount === 4
                     ? 'grid-cols-2'
                     : 'grid-cols-2 sm:grid-cols-3'
               }`}
             >
-              {boardOrder.map((box, idx) => {
-                const boxNumber = idx + 1;
-                const isOpened = openedIds.has(box.id);
-                const isOpening = openingId === box.id;
+              {displayBoxes.map((box) => {
+                const { boxNumber, isOpened, isOpening } = box;
                 const styleMeta = TYPE_STYLES[box.type] || TYPE_STYLES.bonus;
+
+                const boxInner = isOpened ? (
+                  <>
+                    <span
+                      className={`text-[10px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded-md border mb-2 inline-flex items-center gap-1 ${styleMeta.badge}`}
+                    >
+                      <SvgEmoji name={styleMeta.icon} size={11} />
+                      Box #{boxNumber} · {styleMeta.label}
+                    </span>
+                    <span className="text-sm md:text-base font-extrabold text-gsc-text-primary leading-snug">
+                      {box.text}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span className="absolute top-2.5 left-3 text-[10px] font-mono font-bold uppercase tracking-widest text-gsc-text-muted">
+                      BOX
+                    </span>
+                    <div
+                      className={`w-14 h-14 rounded-2xl border flex items-center justify-center font-mono font-black text-2xl gsc-tabular mb-2 ${
+                        isOpening
+                          ? 'bg-amber-400 text-slate-950 border-amber-200'
+                          : 'bg-gsc-inset text-gsc-gold-text border-amber-500/35'
+                      }`}
+                    >
+                      {isOpening ? '…' : String(boxNumber).padStart(2, '0')}
+                    </div>
+                    <span className="text-xs font-bold uppercase tracking-wider text-gsc-text-secondary">
+                      {isOpening ? 'Opening…' : isAudience ? 'Sealed Box' : 'Click to Open'}
+                    </span>
+                  </>
+                );
+
+                const sharedClassName = `relative min-h-[132px] rounded-2xl border-2 p-4 flex flex-col items-center justify-center text-center transition-all duration-200 select-none ${
+                  effectiveIsShuffling ? 'opacity-50 scale-95' : ''
+                } ${
+                  isOpening
+                    ? 'gsc-motion-wiggle bg-amber-500/20 border-amber-500 shadow-[0_0_28px_rgba(245,158,11,0.45)]'
+                    : isOpened
+                      ? `${styleMeta.card} animate-fadeIn`
+                      : 'gsc-interactive-card'
+                }`;
+
+                if (isAudience) {
+                  return (
+                    <div key={box.id} className={sharedClassName}>
+                      {boxInner}
+                    </div>
+                  );
+                }
 
                 return (
                   <button
                     key={box.id}
                     type="button"
                     disabled={isBusy || isOpened}
-                    onClick={() => handleOpenBox(box, boxNumber)}
-                    className={`relative min-h-[132px] rounded-2xl border-2 p-4 flex flex-col items-center justify-center text-center transition-all duration-200 select-none ${
-                      isShuffling ? 'opacity-50 scale-95' : ''
-                    } ${
+                    onClick={() => handleOpenBox(box.rawBox, boxNumber)}
+                    className={`${sharedClassName} ${
                       isOpening
-                        ? 'gsc-motion-wiggle bg-amber-500/20 border-amber-500 shadow-[0_0_28px_rgba(245,158,11,0.45)] cursor-wait'
+                        ? 'cursor-wait'
                         : isOpened
-                          ? `${styleMeta.card} cursor-default animate-fadeIn`
-                          : 'gsc-interactive-card hover:border-gsc-gold hover:-translate-y-1 cursor-pointer active:scale-[0.98]'
+                          ? 'cursor-default'
+                          : 'hover:border-gsc-gold hover:-translate-y-1 cursor-pointer active:scale-[0.98]'
                     }`}
                   >
-                    {isOpened ? (
-                      <>
-                        <span
-                          className={`text-[10px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded-md border mb-2 inline-flex items-center gap-1 ${styleMeta.badge}`}
-                        >
-                          <SvgEmoji name={styleMeta.icon} size={11} />
-                          Box #{boxNumber} · {styleMeta.label}
-                        </span>
-                        <span className="text-sm md:text-base font-extrabold text-gsc-text-primary leading-snug">
-                          {box.text}
-                        </span>
-                      </>
-                    ) : (
-                      <>
-                        <span className="absolute top-2.5 left-3 text-[10px] font-mono font-bold uppercase tracking-widest text-gsc-text-muted">
-                          BOX
-                        </span>
-                        <div
-                          className={`w-14 h-14 rounded-2xl border flex items-center justify-center font-mono font-black text-2xl gsc-tabular mb-2 ${
-                            isOpening
-                              ? 'bg-amber-400 text-slate-950 border-amber-200'
-                              : 'bg-gsc-inset text-gsc-gold-text border-amber-500/35'
-                          }`}
-                        >
-                          {isOpening ? '…' : String(boxNumber).padStart(2, '0')}
-                        </div>
-                        <span className="text-xs font-bold uppercase tracking-wider text-gsc-text-secondary">
-                          {isOpening ? 'Opening…' : 'Click to Open'}
-                        </span>
-                      </>
-                    )}
+                    {boxInner}
                   </button>
                 );
               })}
             </div>
 
             {/* LAST REVEALED BANNER */}
-            {lastRevealed ? (
+            {effectiveLastRevealed ? (
               <div className="w-full bg-amber-500/15 border border-amber-400/45 rounded-xl p-3.5 text-center animate-fadeIn mb-4">
                 <span className="text-xs font-bold uppercase tracking-wider text-gsc-gold-text inline-flex items-center gap-1.5">
-                  <SvgEmoji name="sparkles" size={14} /> Box #{lastRevealed.boxNumber} Revealed
+                  <SvgEmoji name="sparkles" size={14} /> Box #{effectiveLastRevealed.boxNumber} Revealed
                 </span>
                 <h3 className="text-lg md:text-xl font-extrabold text-gsc-text-primary mt-0.5">
-                  {lastRevealed.text}
+                  {effectiveLastRevealed.text}
                 </h3>
               </div>
             ) : (
               <div className="h-6 mb-3 text-xs text-gsc-text-secondary font-semibold uppercase tracking-wider">
-                {isShuffling ? 'Shuffling boxes…' : `${boardOrder.length - openedIds.size} sealed box(es) remaining`}
+                {effectiveIsShuffling
+                  ? 'Shuffling boxes…'
+                  : `${displayBoxes.length - openedCount} sealed box(es) remaining`}
               </div>
             )}
 
-            {/* FOOTER ACTIONS */}
-            <div className="flex flex-wrap justify-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => syncAndShuffleBoard(boxCount, prizes, true)}
-                disabled={isBusy}
-                className="gsc-btn-gold px-5 py-2.5 text-xs"
-              >
-                <SvgEmoji name="refresh" size={15} /> Shuffle &amp; Hide All
-              </button>
-              <button
-                type="button"
-                onClick={handleRevealAll}
-                disabled={isBusy || allRevealed}
-                className="gsc-btn-secondary px-4 py-2.5 text-xs"
-              >
-                <SvgEmoji name="eye" size={15} /> Reveal All
-              </button>
-              <button
-                type="button"
-                onClick={onClose}
-                disabled={isBusy}
-                className="gsc-btn-secondary px-4 py-2.5 text-xs"
-              >
-                Back to Arena
-              </button>
-            </div>
+            {/* FOOTER ACTIONS (HOST ONLY) */}
+            {!isAudience && (
+              <div className="flex flex-wrap justify-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => syncAndShuffleBoard(boxCount, prizes, true)}
+                  disabled={isBusy}
+                  className="gsc-btn-gold px-5 py-2.5 text-xs"
+                >
+                  <SvgEmoji name="refresh" size={15} /> Shuffle &amp; Hide All
+                </button>
+                <button
+                  type="button"
+                  onClick={handleRevealAll}
+                  disabled={isBusy || allRevealed}
+                  className="gsc-btn-secondary px-4 py-2.5 text-xs"
+                >
+                  <SvgEmoji name="eye" size={15} /> Reveal All
+                </button>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  disabled={isBusy}
+                  className="gsc-btn-secondary px-4 py-2.5 text-xs"
+                >
+                  Back to Arena
+                </button>
+              </div>
+            )}
           </>
         )}
     </Modal>

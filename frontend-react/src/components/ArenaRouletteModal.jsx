@@ -1,8 +1,6 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import Modal from './Modal';
 import SvgEmoji from './SvgEmoji';
-import flipMp3 from '../assets/roulette/flip.mp3';
-import winMp3 from '../assets/roulette/win.mp3';
 import soundManager from '../services/soundManager';
 
 const SLICE_COLORS = [
@@ -31,45 +29,78 @@ const SLICE_BORDER_COLORS = [
   '#a3e635'
 ];
 
-export default function ArenaRouletteModal({ isOpen, onClose, profiles = [] }) {
+export default function ArenaRouletteModal({
+  isOpen,
+  onClose,
+  profiles = [],
+  viewRole = 'host',
+  syncedState = null,
+  onEmitState,
+}) {
+  const isAudience = viewRole === 'audience';
+
   const [isSpinning, setIsSpinning] = useState(false);
   const [winner, setWinner] = useState(null);
   const [rotationDegrees, setRotationDegrees] = useState(0);
-  const [excludedIds, setExcludedIds] = useState(new Set());
+  const [excludedIds, setExcludedIds] = useState(() => new Set());
+  const spinTimerRef = useRef(null);
+  const onEmitStateRef = useRef(onEmitState);
 
-  // Reset to include ALL contestants every time the modal is opened
   useEffect(() => {
-    if (isOpen) {
-      setExcludedIds(new Set());
-      setWinner(null);
-      setIsSpinning(false);
-    }
-  }, [isOpen]);
+    onEmitStateRef.current = onEmitState;
+  }, [onEmitState]);
 
-  // Stop any audio on unmount
+  // Stop any audio & clear timer on unmount
   useEffect(() => {
     return () => {
-      soundManager.stopAll();
+      clearTimeout(spinTimerRef.current);
+      if (!isAudience) {
+        soundManager.stopAll();
+      }
     };
-  }, []);
+  }, [isAudience]);
+
+  // Resolve effective display state based on role (Host local vs Audience synced)
+  const effectiveIsSpinning = isAudience ? Boolean(syncedState?.isSpinning) : isSpinning;
+  const effectiveWinner = isAudience ? (syncedState?.winner ?? null) : winner;
+  const effectiveRotationDegrees = isAudience
+    ? (Number.isFinite(Number(syncedState?.rotationDegrees)) ? Number(syncedState.rotationDegrees) : 0)
+    : rotationDegrees;
+
+  const effectiveExcludedSet = useMemo(() => {
+    if (isAudience) {
+      const keys = Array.isArray(syncedState?.excludedKeys) ? syncedState.excludedKeys : [];
+      return new Set(keys);
+    }
+    return excludedIds;
+  }, [isAudience, syncedState, excludedIds]);
+
+  // Emit state snapshot to Screen 2 whenever Host state changes
+  useEffect(() => {
+    if (isAudience || !isOpen) return;
+    onEmitStateRef.current?.({
+      excludedKeys: Array.from(excludedIds),
+      rotationDegrees,
+      isSpinning,
+      winner: winner ? { id: winner.id, name: winner.name, color: winner.color } : null,
+    });
+  }, [isAudience, isOpen, excludedIds, rotationDegrees, isSpinning, winner]);
 
   // Filter active competitors
   const activeCompetitors = useMemo(() => {
-    return (profiles || []).filter((p) => !excludedIds.has(p.id || p.name));
-  }, [profiles, excludedIds]);
+    return (profiles || []).filter((p) => !effectiveExcludedSet.has(p.id || p.name));
+  }, [profiles, effectiveExcludedSet]);
 
   const toggleExclude = (competitor) => {
-    if (isSpinning) return;
+    if (isAudience || isSpinning) return;
     const key = competitor.id || competitor.name;
     const nextSet = new Set(excludedIds);
 
     if (nextSet.has(key)) {
-      // Re-include
       nextSet.delete(key);
       setExcludedIds(nextSet);
       setWinner(null);
     } else {
-      // Exclude only if at least 2 will remain
       if (activeCompetitors.length <= 2) {
         return;
       }
@@ -124,14 +155,14 @@ export default function ArenaRouletteModal({ isOpen, onClose, profiles = [] }) {
     return `M ${cx} ${cy} L ${x1} ${y1} A ${r} ${r} 0 ${largeArcFlag} 1 ${x2} ${y2} Z`;
   };
 
-  // Trigger spin with equal probability
+  // Trigger spin with equal probability (Host only)
   const spinRoulette = () => {
-    if (isSpinning || !sliceData || sliceData.length < 2) return;
+    if (isAudience || isSpinning || !sliceData || sliceData.length < 2) return;
 
     setIsSpinning(true);
     setWinner(null);
 
-    soundManager.playSfx(flipMp3);
+    soundManager.playDynamicSfx('roulette', 'flip', 0.9);
 
     // Pick uniform random winner
     const chosenIndex = Math.floor(Math.random() * sliceData.length);
@@ -154,10 +185,11 @@ export default function ArenaRouletteModal({ isOpen, onClose, profiles = [] }) {
 
     setRotationDegrees(targetAngle);
 
-    setTimeout(() => {
+    clearTimeout(spinTimerRef.current);
+    spinTimerRef.current = setTimeout(() => {
       setIsSpinning(false);
       setWinner(chosenSlice.competitor);
-      soundManager.playSfx(winMp3);
+      soundManager.playDynamicSfx('roulette', 'win', 0.9);
     }, 3500);
   };
 
@@ -166,21 +198,25 @@ export default function ArenaRouletteModal({ isOpen, onClose, profiles = [] }) {
   return (
     <Modal
       isOpen={isOpen}
-      onClose={onClose}
-      canClose={!isSpinning}
+      onClose={isAudience ? undefined : onClose}
+      canClose={!isAudience && !effectiveIsSpinning}
+      closeOnBackdrop={!isAudience}
+      closeOnEscape={!isAudience}
       ariaLabelledBy="roulette-title"
       panelClassName="relative w-full max-w-2xl gsc-panel border-amber-500/35 p-6 md:p-8 flex flex-col items-center max-h-[90vh] overflow-y-auto"
     >
-        {/* CLOSE BUTTON */}
-        <button
-          type="button"
-          onClick={onClose}
-          disabled={isSpinning}
-          aria-label="Close roulette modal"
-          className="gsc-btn-secondary absolute top-4 right-4 py-2 px-3.5 text-xs"
-        >
-          <SvgEmoji name="close" size={14} /> Close
-        </button>
+        {/* CLOSE BUTTON (HOST ONLY) */}
+        {!isAudience && (
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={effectiveIsSpinning}
+            aria-label="Close roulette modal"
+            className="gsc-btn-secondary absolute top-4 right-4 py-2 px-3.5 text-xs"
+          >
+            <SvgEmoji name="close" size={14} /> Close
+          </button>
+        )}
 
         {/* MODAL HEADER */}
         <div className="text-center mb-4">
@@ -191,73 +227,80 @@ export default function ArenaRouletteModal({ isOpen, onClose, profiles = [] }) {
           <h2 id="roulette-title" className="text-xl md:text-2xl font-extrabold text-gsc-text-primary">
             Quick Draw · Equal Probability
           </h2>
-          <p className="text-sm text-gsc-text-secondary mt-1">
-            Spin at any moment. Temporarily exclude contestants as needed (minimum 2).
-          </p>
+          {!isAudience && (
+            <p className="text-sm text-gsc-text-secondary mt-1">
+              Spin at any moment. Temporarily exclude contestants as needed (minimum 2).
+            </p>
+          )}
         </div>
 
-        {/* CONTESTANT SELECTOR / REMOVER CHIPS */}
-        <div className="w-full gsc-inset p-3.5 mb-4">
-          <div className="flex items-center justify-between gap-2 mb-2.5">
-            <span className="text-xs font-bold font-mono gsc-tabular text-gsc-text-secondary">
-              Contestants ({activeCompetitors.length} / {profiles.length} active)
-            </span>
-            <span className="text-xs text-gsc-gold-text font-medium">
-              Minimum 2 to spin
-            </span>
-          </div>
+        {/* CONTESTANT SELECTOR / REMOVER CHIPS (HOST ONLY) */}
+        {!isAudience && (
+          <div className="w-full gsc-inset p-3.5 mb-4">
+            <div className="flex items-center justify-between gap-2 mb-2.5">
+              <span className="text-xs font-bold font-mono gsc-tabular text-gsc-text-secondary">
+                Contestants ({activeCompetitors.length} / {profiles.length} active)
+              </span>
+              <span className="text-xs text-gsc-gold-text font-medium">
+                Minimum 2 to spin
+              </span>
+            </div>
 
-          <div className="flex flex-wrap gap-2 max-h-28 overflow-y-auto pr-1">
-            {profiles.map((p) => {
-              const key = p.id || p.name;
-              const isExcluded = excludedIds.has(key);
-              const canRemove = activeCompetitors.length > 2 || isExcluded;
+            <div className="flex flex-wrap gap-2 max-h-28 overflow-y-auto pr-1">
+              {profiles.map((p) => {
+                const key = p.id || p.name;
+                const isExcluded = effectiveExcludedSet.has(key);
+                const canRemove = activeCompetitors.length > 2 || isExcluded;
 
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  disabled={isSpinning || (!canRemove && !isExcluded)}
-                  onClick={() => toggleExclude(p)}
-                  aria-pressed={!isExcluded}
-                  className={`min-h-[44px] inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold transition-all duration-150 cursor-pointer border ${
-                    isExcluded
-                      ? 'bg-gsc-surface/60 border-gsc-border-subtle text-gsc-text-muted line-through opacity-75 hover:opacity-100'
-                      : 'bg-gsc-interactive hover:bg-gsc-interactive-hover border-gsc-interactive-border text-gsc-text-primary shadow-sm hover:border-rose-500/70'
-                  } ${!canRemove && !isExcluded ? 'cursor-not-allowed opacity-80' : ''}`}
-                  title={
-                    isExcluded
-                      ? 'Click to include again'
-                      : canRemove
-                      ? 'Click to exclude from roulette'
-                      : 'At least 2 contestants are required to spin'
-                  }
-                >
-                  <div
-                    className="w-2.5 h-2.5 rounded-full flex-shrink-0"
-                    style={{ backgroundColor: p.color || '#f59e0b' }}
-                  />
-                  <span className="truncate max-w-[120px]">{p.name}</span>
-                  <span
-                    className={`text-xs px-1 rounded inline-flex items-center ${
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    disabled={effectiveIsSpinning || (!canRemove && !isExcluded)}
+                    onClick={() => toggleExclude(p)}
+                    aria-pressed={!isExcluded}
+                    className={`min-h-[44px] inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold transition-all duration-150 cursor-pointer border ${
                       isExcluded
-                        ? 'text-gsc-success-text bg-emerald-500/15'
+                        ? 'bg-gsc-surface/60 border-gsc-border-subtle text-gsc-text-muted line-through opacity-75 hover:opacity-100'
+                        : 'bg-gsc-interactive hover:bg-gsc-interactive-hover border-gsc-interactive-border text-gsc-text-primary shadow-sm hover:border-rose-500/70'
+                    } ${!canRemove && !isExcluded ? 'cursor-not-allowed opacity-80' : ''}`}
+                    title={
+                      isExcluded
+                        ? 'Click to include again'
                         : canRemove
-                        ? 'text-gsc-danger-text hover:bg-rose-500/15'
-                        : 'text-gsc-text-muted'
-                    }`}
+                        ? 'Click to exclude from roulette'
+                        : 'At least 2 contestants are required to spin'
+                    }
                   >
-                    {isExcluded ? <SvgEmoji name="plus" size={12} /> : canRemove ? <SvgEmoji name="close" size={12} /> : <SvgEmoji name="lock" size={12} />}
-                  </span>
-                </button>
-              );
-            })}
+                    <div
+                      className="w-2.5 h-2.5 rounded-full flex-shrink-0"
+                      style={{ backgroundColor: p.color || '#f59e0b' }}
+                    />
+                    <span className="truncate max-w-[120px]">{p.name}</span>
+                    <span
+                      className={`text-xs px-1 rounded inline-flex items-center ${
+                        isExcluded
+                          ? 'text-gsc-success-text bg-emerald-500/15'
+                          : canRemove
+                          ? 'text-gsc-danger-text hover:bg-rose-500/15'
+                          : 'text-gsc-text-muted'
+                      }`}
+                    >
+                      {isExcluded ? <SvgEmoji name="plus" size={12} /> : canRemove ? <SvgEmoji name="close" size={12} /> : <SvgEmoji name="lock" size={12} />}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
+        )}
 
         {/* ROULETTE WHEEL CONTAINER */}
-        <div className="relative w-64 h-64 md:w-72 md:h-72 flex items-center justify-center my-2">
-          
+        <div
+          className={`relative flex items-center justify-center my-2 ${
+            isAudience ? 'w-72 h-72 md:w-80 md:h-80' : 'w-64 h-64 md:w-72 md:h-72'
+          }`}
+        >
           {/* TOP POINTER */}
           <div className="absolute -top-3 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center pointer-events-none drop-shadow-[0_4px_10px_rgba(0,0,0,0.8)]">
             <div className="w-0 h-0 border-l-[14px] border-l-transparent border-r-[14px] border-r-transparent border-t-[22px] border-t-amber-400 filter drop-shadow-[0_2px_4px_rgba(0,0,0,0.5)]" />
@@ -269,8 +312,8 @@ export default function ArenaRouletteModal({ isOpen, onClose, profiles = [] }) {
             viewBox="0 0 320 320"
             className="w-full h-full drop-shadow-[0_0_25px_rgba(99,102,241,0.25)]"
             style={{
-              transform: `rotate(${rotationDegrees}deg)`,
-              transition: isSpinning ? 'transform 3.5s cubic-bezier(0.15, 0.9, 0.25, 1)' : 'none'
+              transform: `rotate(${effectiveRotationDegrees}deg)`,
+              transition: effectiveIsSpinning ? 'transform 3.5s cubic-bezier(0.15, 0.9, 0.25, 1)' : 'none'
             }}
           >
             <circle cx="160" cy="160" r="156" fill="#0f121d" stroke="#334155" strokeWidth="6" />
@@ -331,51 +374,53 @@ export default function ArenaRouletteModal({ isOpen, onClose, profiles = [] }) {
 
         {/* WINNER DISPLAY OR ACTION BUTTON */}
         <div className="w-full mt-3 flex flex-col items-center">
-          {winner ? (
+          {effectiveWinner ? (
             <div className="w-full bg-amber-500/15 border border-amber-400/45 rounded-xl p-3.5 text-center animate-fadeIn mb-4">
               <span className="text-xs font-bold uppercase tracking-wider text-gsc-gold-text inline-flex items-center gap-1.5">
                 <SvgEmoji name="party" size={14} /> Contestant Selected
               </span>
               <h3 className="text-xl md:text-2xl font-extrabold text-gsc-text-primary mt-0.5">
-                {winner.name}
+                {effectiveWinner.name}
               </h3>
             </div>
           ) : (
             <div className="h-6 mb-3 text-xs text-gsc-text-secondary font-semibold uppercase tracking-wider">
-              {isSpinning ? 'Spinning wheel…' : 'Ready to spin'}
+              {effectiveIsSpinning ? 'Spinning wheel…' : 'Ready to spin'}
             </div>
           )}
 
-          <div className="flex gap-3">
-            <button
-              type="button"
-              onClick={spinRoulette}
-              disabled={isSpinning || !sliceData || sliceData.length < 2}
-              className="gsc-btn-gold px-7 py-3"
-            >
-              {isSpinning ? (
-                <>
-                  <SvgEmoji name="vortex" size={16} /> Spinning…
-                </>
-              ) : winner ? (
-                <>
-                  <SvgEmoji name="refresh" size={16} /> Spin Again
-                </>
-              ) : (
-                <>
-                  <SvgEmoji name="target" size={16} /> Spin Wheel
-                </>
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={isSpinning}
-              className="gsc-btn-secondary px-5 py-3"
-            >
-              Back to Arena
-            </button>
-          </div>
+          {!isAudience && (
+            <div className="flex gap-3">
+              <button
+                type="button"
+                onClick={spinRoulette}
+                disabled={effectiveIsSpinning || !sliceData || sliceData.length < 2}
+                className="gsc-btn-gold px-7 py-3"
+              >
+                {effectiveIsSpinning ? (
+                  <>
+                    <SvgEmoji name="vortex" size={16} /> Spinning…
+                  </>
+                ) : effectiveWinner ? (
+                  <>
+                    <SvgEmoji name="refresh" size={16} /> Spin Again
+                  </>
+                ) : (
+                  <>
+                    <SvgEmoji name="target" size={16} /> Spin Wheel
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                disabled={effectiveIsSpinning}
+                className="gsc-btn-secondary px-5 py-3"
+              >
+                Back to Arena
+              </button>
+            </div>
+          )}
         </div>
     </Modal>
   );
