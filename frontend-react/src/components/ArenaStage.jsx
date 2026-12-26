@@ -1,9 +1,17 @@
-import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react';
 import Modal from './Modal';
 import SvgEmoji from './SvgEmoji';
 import GameArenaDriver from './games/GameArenaDriver';
 import soundManager from '../services/soundManager';
 import ChanceLauncher from './chance/ChanceLauncher';
+import {
+  STAGE_AUDIO_TARGETS,
+  STAGE_PHASES,
+  STAGE_THEMES,
+  buildAudienceStageUrl,
+  createHostChannel,
+  createStageSessionId,
+} from '../services/stageSync';
 
 const CinematicGameTransition = lazy(() => import('./cinematic/CinematicGameTransition'));
 import {
@@ -15,26 +23,43 @@ import {
   parseScorePresetNumber
 } from '../utils/scorePresets';
 
-export default function ArenaStage({ matchData, onNavigate }) {
+const AUDIO_TARGET_OPTIONS = [
+  { id: STAGE_AUDIO_TARGETS.AUDIENCE, label: 'Solo Público' },
+  { id: STAGE_AUDIO_TARGETS.HOST, label: 'Solo Anfitrión' },
+  { id: STAGE_AUDIO_TARGETS.BOTH, label: 'Ambos' },
+];
+
+export default function ArenaStage({ matchData, theme = STAGE_THEMES.DARK, onNavigate }) {
+  const [sessionId] = useState(() => createStageSessionId());
+  const audienceStageUrl = useMemo(() => buildAudienceStageUrl(sessionId), [sessionId]);
+
+  const [isAudienceConnected, setIsAudienceConnected] = useState(false);
+  const [hasAudienceEverConnected, setHasAudienceEverConnected] = useState(false);
+  const [audioTarget, setAudioTarget] = useState(STAGE_AUDIO_TARGETS.AUDIENCE);
+  const [urlCopied, setUrlCopied] = useState(false);
+
   const [currentGameIndex, setCurrentGameIndex] = useState(0);
   const [gameTransition, setGameTransition] = useState(null);
+  const [activeGamePublicState, setActiveGamePublicState] = useState(null);
+  const [hostSecret, setHostSecret] = useState(null);
+  const [isSecretCollapsed, setIsSecretCollapsed] = useState(false);
+
   const [scoreFx, setScoreFx] = useState({});
   const prevLeaderIdRef = useRef(null);
   const fxTimersRef = useRef({});
+  const copyTimerRef = useRef(null);
+  const hostChannelRef = useRef(null);
 
-  // Stop any playing sound / song whenever switching minigames or unmounting
-  useEffect(() => {
-    soundManager.stopAll();
-    const timers = fxTimersRef.current;
-    return () => {
-      soundManager.stopAll();
-      Object.values(timers).forEach(clearTimeout);
-    };
-  }, [currentGameIndex]);
-
-  const selectedGames = Array.isArray(matchData?.selectedGames) ? matchData.selectedGames : [];
+  const resolvedTheme = theme === STAGE_THEMES.LIGHT ? STAGE_THEMES.LIGHT : STAGE_THEMES.DARK;
+  const selectedGames = useMemo(
+    () => (Array.isArray(matchData?.selectedGames) ? matchData.selectedGames : []),
+    [matchData]
+  );
   const gameMode = matchData?.gameMode || '1vs1';
-  const profiles = Array.isArray(matchData?.profiles) ? matchData.profiles : [];
+  const profiles = useMemo(
+    () => (Array.isArray(matchData?.profiles) ? matchData.profiles : []),
+    [matchData]
+  );
   const activeGame = selectedGames[currentGameIndex] || null;
 
   // Presets de puntaje configurados en Settings, siempre ordenados de menor a mayor (2 a 8 botones)
@@ -61,6 +86,129 @@ export default function ArenaStage({ matchData, onNavigate }) {
   const [selectedProfileId, setSelectedProfileId] = useState(() => {
     return (Array.isArray(profiles) && profiles[0]?.id) ? profiles[0].id : null;
   });
+
+  // Determine current leader(s) for the floating crown spell
+  const leaderIds = useMemo(() => {
+    const scoreValues = profiles.map(p => scores[p.id] || 0);
+    const highestScore = scoreValues.length > 0 ? Math.max(...scoreValues) : 0;
+    return highestScore > 0
+      ? profiles.filter(p => (scores[p.id] || 0) === highestScore).map(p => p.id)
+      : [];
+  }, [profiles, scores]);
+
+  // 1. Open Host BroadcastChannel + localStorage sync engine on mount
+  useEffect(() => {
+    const channel = createHostChannel(sessionId, {
+      onAudienceConnect: () => {
+        setHasAudienceEverConnected(true);
+        setIsAudienceConnected(true);
+      },
+      onAudienceDisconnect: () => {
+        setIsAudienceConnected(false);
+      },
+    });
+    hostChannelRef.current = channel;
+
+    return () => {
+      channel.close();
+      hostChannelRef.current = null;
+      if (copyTimerRef.current) {
+        clearTimeout(copyTimerRef.current);
+      }
+      soundManager.configureStageAudio({
+        role: 'host',
+        audienceConnected: false,
+        sfxForwarder: null,
+      });
+    };
+  }, [sessionId]);
+
+  // 2. Keep soundManager synchronized with audioTarget & Audience connection status
+  useEffect(() => {
+    soundManager.configureStageAudio({
+      role: 'host',
+      audioTarget,
+      audienceConnected: isAudienceConnected,
+      sfxForwarder: (sfxPayload) => {
+        hostChannelRef.current?.emitSfx(sfxPayload);
+      },
+    });
+  }, [audioTarget, isAudienceConnected]);
+
+  // 3. Publish sanitized public Arena state snapshot to Screen 2 whenever public state changes
+  useEffect(() => {
+    hostChannelRef.current?.publishState({
+      phase: STAGE_PHASES.ARENA,
+      theme: resolvedTheme,
+      audioTarget,
+      gameMode,
+      profiles,
+      scores,
+      scoreFx,
+      leaderIds,
+      currentGameIndex,
+      selectedGames,
+      activeGamePublicState,
+      gameTransition,
+      activeChanceOverlay: null,
+      winnerPayload: null,
+    });
+  }, [
+    resolvedTheme,
+    audioTarget,
+    gameMode,
+    profiles,
+    scores,
+    scoreFx,
+    leaderIds,
+    currentGameIndex,
+    selectedGames,
+    activeGamePublicState,
+    gameTransition,
+  ]);
+
+  // Stop any playing sound / song whenever switching minigames or unmounting
+  useEffect(() => {
+    soundManager.stopAll();
+    const timers = fxTimersRef.current;
+    return () => {
+      soundManager.stopAll();
+      Object.values(timers).forEach(clearTimeout);
+    };
+  }, [currentGameIndex]);
+
+  const handleGameSyncState = useCallback((payload) => {
+    if (!payload || typeof payload !== 'object') return;
+    if ('publicState' in payload) {
+      setActiveGamePublicState(payload.publicState ?? null);
+    }
+    if ('hostSecret' in payload) {
+      setHostSecret(payload.hostSecret ?? null);
+    }
+  }, []);
+
+  const handleCopyAudienceUrl = async () => {
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(audienceStageUrl);
+      } else {
+        const tempInput = document.createElement('textarea');
+        tempInput.value = audienceStageUrl;
+        tempInput.setAttribute('readonly', '');
+        tempInput.style.position = 'absolute';
+        tempInput.style.left = '-9999px';
+        document.body.appendChild(tempInput);
+        tempInput.select();
+        document.execCommand('copy');
+        document.body.removeChild(tempInput);
+      }
+      setUrlCopied(true);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setUrlCopied(false), 2200);
+    } catch {
+      setUrlCopied(false);
+    }
+  };
 
   const triggerGameTransition = (targetIndex) => {
     if (
@@ -98,13 +246,6 @@ export default function ArenaStage({ matchData, onNavigate }) {
   const handleSelectGameIndex = (idx) => {
     triggerGameTransition(idx);
   };
-
-  // Determine current leader(s) for the floating crown spell
-  const scoreValues = profiles.map(p => scores[p.id] || 0);
-  const highestScore = scoreValues.length > 0 ? Math.max(...scoreValues) : 0;
-  const leaderIds = highestScore > 0
-    ? profiles.filter(p => (scores[p.id] || 0) === highestScore).map(p => p.id)
-    : [];
 
   const handleAdjustScore = (profileId, valStr) => {
     const val = parseScorePresetNumber(valStr) ?? 0;
@@ -163,20 +304,164 @@ export default function ArenaStage({ matchData, onNavigate }) {
 
   const handleEndMatch = () => {
     soundManager.stopAll();
-    onNavigate('winner', {
-      ...matchData,
+
+    const finalWinnerPayload = {
       profiles,
       scores,
       gameMode,
-      selectedGames
+      selectedGames,
+    };
+
+    // Emit phase: 'winner' to Screen 2 and persist snapshot in localStorage so Screen 2 keeps the Podium
+    hostChannelRef.current?.publishState({
+      phase: STAGE_PHASES.WINNER,
+      theme: resolvedTheme,
+      audioTarget,
+      gameMode,
+      profiles,
+      scores,
+      scoreFx: {},
+      leaderIds,
+      currentGameIndex,
+      selectedGames,
+      activeGamePublicState: null,
+      gameTransition: null,
+      activeChanceOverlay: null,
+      winnerPayload: finalWinnerPayload,
     });
+
+    hostChannelRef.current?.close({
+      preserveSnapshot: true,
+      notifyHostClosed: false,
+    });
+
+    const usedDualScreen = isAudienceConnected || hasAudienceEverConnected;
+    if (usedDualScreen) {
+      onNavigate('home', {
+        matchCompleted: true,
+        profiles,
+        scores,
+        gameMode,
+        selectedGames,
+      });
+    } else {
+      // Preserve single-screen mode intact when Host never opened Screen 2
+      onNavigate('winner', {
+        ...matchData,
+        profiles,
+        scores,
+        gameMode,
+        selectedGames,
+      });
+    }
   };
 
   const activeProfile = profiles.find(p => p.id === selectedProfileId) || profiles[0] || null;
+  const hasHostSecretContent = Boolean(
+    hostSecret &&
+      (hostSecret.title ||
+        hostSecret.answer ||
+        hostSecret.hint ||
+        (Array.isArray(hostSecret.details) ? hostSecret.details.length > 0 : hostSecret.details))
+  );
 
   return (
     <div className="w-full max-w-6xl gsc-panel p-6 md:p-8 flex flex-col animate-fadeIn text-gsc-text-primary relative">
-      
+
+      {/* BARRA COMPACTA: CABINA DE PRESENTADOR (DOBLE PANTALLA) */}
+      <section
+        aria-label="Cabina de Presentador"
+        className="mb-5 gsc-card border-gsc-border-strong p-3.5 sm:p-4 flex flex-col gap-3"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-extrabold uppercase tracking-wider text-gsc-accent-text inline-flex items-center gap-1.5">
+              <SvgEmoji name="desktop" size={14} /> Cabina de Presentador
+            </span>
+
+            {/* INDICADOR DE ESTADO PANTALLA 2 */}
+            <span
+              role="status"
+              className={`text-xs font-bold px-2.5 py-1 rounded-full border inline-flex items-center gap-1.5 ${
+                isAudienceConnected
+                  ? 'bg-gsc-success-soft border-emerald-500/40 text-gsc-success-text'
+                  : 'bg-gsc-gold-soft border-amber-500/40 text-gsc-gold-text'
+              }`}
+            >
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  isAudienceConnected ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'
+                }`}
+              />
+              {isAudienceConnected ? 'Público conectado' : 'Esperando pantalla'}
+            </span>
+          </div>
+
+          {/* SELECTOR DE AUDIO SFX */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] font-bold text-gsc-text-muted uppercase font-mono inline-flex items-center gap-1 mr-1">
+              <SvgEmoji name="speaker" size={13} /> Audio SFX:
+            </span>
+            <div
+              role="group"
+              aria-label="Selector de salida de audio SFX"
+              className="inline-flex rounded-xl bg-gsc-inset p-1 border border-gsc-border-subtle gap-1"
+            >
+              {AUDIO_TARGET_OPTIONS.map((opt) => {
+                const isActive = audioTarget === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={isActive}
+                    onClick={() => setAudioTarget(opt.id)}
+                    className={`min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-bold transition-all duration-150 cursor-pointer ${
+                      isActive
+                        ? 'bg-gsc-accent text-white shadow-xs'
+                        : 'text-gsc-text-secondary hover:text-gsc-text-primary hover:bg-gsc-interactive'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* URL DE PANTALLA DEL PÚBLICO + BOTONES COPIAR / ABRIR */}
+        <div className="flex flex-col md:flex-row items-stretch md:items-center gap-2">
+          <div
+            className="gsc-inset px-3 py-2 flex-1 min-w-0 flex items-center gap-2 text-xs font-mono text-gsc-text-secondary overflow-hidden"
+            title={audienceStageUrl}
+          >
+            <SvgEmoji name="link" size={13} className="shrink-0 text-gsc-accent-text" />
+            <span className="truncate select-all">{audienceStageUrl}</span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleCopyAudienceUrl}
+              className="gsc-btn-secondary py-2 px-3.5 text-xs flex-1 sm:flex-initial"
+            >
+              <SvgEmoji name={urlCopied ? 'check-circle' : 'clipboard'} size={14} />
+              <span>{urlCopied ? '¡URL copiada!' : 'Copiar URL'}</span>
+            </button>
+
+            <a
+              href={audienceStageUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="gsc-btn-primary py-2 px-4 text-xs flex-1 sm:flex-initial no-underline"
+            >
+              <SvgEmoji name="desktop" size={14} />
+              <span>Abrir Pantalla Público</span>
+            </a>
+          </div>
+        </div>
+      </section>
+
       {/* HEADER DE LA ARENA */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4 border-b border-gsc-border-subtle pb-5">
         <div>
@@ -198,14 +483,14 @@ export default function ArenaStage({ matchData, onNavigate }) {
 
         <div className="flex flex-wrap gap-2">
           <ChanceLauncher profiles={profiles} />
-          <button 
+          <button
             type="button"
             onClick={() => setShowEndMatchModal(true)}
             className="gsc-btn-gold py-2 px-4 text-xs"
           >
-            <SvgEmoji name="flag" size={15} /> End Match &amp; Announce Winner
+            <SvgEmoji name="flag" size={15} /> Finalizar Partida
           </button>
-          <button 
+          <button
             type="button"
             onClick={() => onNavigate('settings')}
             className="gsc-btn-secondary py-2 px-3.5 text-xs"
@@ -247,8 +532,8 @@ export default function ArenaStage({ matchData, onNavigate }) {
                 className={`cursor-pointer p-3 rounded-xl flex flex-col items-center gap-2 text-center transition-all duration-150 ease-gsc-out relative active:scale-[0.98] ${motionClass} ${
                   isLeader ? 'gsc-spell-shimmer' : ''
                 } ${
-                  isSelected 
-                    ? 'bg-gsc-interactive border-2 border-gsc-accent ring-2 ring-gsc-accent/35 shadow-md' 
+                  isSelected
+                    ? 'bg-gsc-interactive border-2 border-gsc-accent ring-2 ring-gsc-accent/35 shadow-md'
                     : isLeader
                       ? 'gsc-interactive-card border-gsc-gold hover:border-gsc-accent'
                       : 'gsc-interactive-card'
@@ -280,10 +565,10 @@ export default function ArenaStage({ matchData, onNavigate }) {
 
                 {/* FOTO DE PERFIL */}
                 <div className="w-14 h-14 rounded-lg bg-gsc-surface border border-gsc-border-subtle overflow-hidden relative flex items-center justify-center">
-                  <img 
-                    src={resolveParticipantAvatar(p, p.name, idx)} 
-                    alt={p.name} 
-                    className="w-full h-full object-cover" 
+                  <img
+                    src={resolveParticipantAvatar(p, p.name, idx)}
+                    alt={p.name}
+                    className="w-full h-full object-cover"
                     onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = generateInitialsAvatarDataUrl(p.name, idx); }}
                   />
                   {isSelected && (
@@ -297,10 +582,10 @@ export default function ArenaStage({ matchData, onNavigate }) {
 
                 {/* COMPETITOR SCORE BADGE */}
                 <div className={`w-full py-1 px-2 rounded-lg text-xs font-extrabold font-mono gsc-tabular border ${
-                  currentScore > 0 
-                    ? 'gsc-score-pos' 
-                    : currentScore < 0 
-                      ? 'gsc-score-neg' 
+                  currentScore > 0
+                    ? 'gsc-score-pos'
+                    : currentScore < 0
+                      ? 'gsc-score-neg'
                       : 'bg-gsc-surface text-gsc-text-secondary border-gsc-border-subtle'
                 }`}>
                   <span className="inline-flex items-center justify-center gap-1"><SvgEmoji name="trophy" size={12} /> {currentScore} pts</span>
@@ -320,10 +605,10 @@ export default function ArenaStage({ matchData, onNavigate }) {
                 {(() => {
                   const activeIdx = Math.max(0, profiles.findIndex(p => p.id === activeProfile.id));
                   return (
-                    <img 
-                      src={resolveParticipantAvatar(activeProfile, activeProfile.name, activeIdx)} 
-                      alt={activeProfile.name} 
-                      className="w-full h-full object-cover" 
+                    <img
+                      src={resolveParticipantAvatar(activeProfile, activeProfile.name, activeIdx)}
+                      alt={activeProfile.name}
+                      className="w-full h-full object-cover"
                       onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = generateInitialsAvatarDataUrl(activeProfile.name, activeIdx); }}
                     />
                   );
@@ -381,6 +666,81 @@ export default function ArenaStage({ matchData, onNavigate }) {
         </section>
       )}
 
+      {/* RECUADRO EXCLUSIVO DEL ANFITRIÓN (NUNCA VIAJA A PANTALLA 2) */}
+      <section
+        aria-label="Guía y Respuesta del Anfitrión"
+        className="mb-6 gsc-card border-amber-500/40 p-4 flex flex-col gap-3"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-extrabold uppercase tracking-wider text-gsc-gold-text inline-flex items-center gap-1.5">
+              <SvgEmoji name="key" size={14} /> Guía / Respuesta del Anfitrión
+            </span>
+            <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-md bg-gsc-gold-soft border border-amber-500/35 text-gsc-gold-text inline-flex items-center gap-1">
+              <SvgEmoji name="lock" size={11} /> Solo visible para el anfitrión — oculto al público
+            </span>
+          </div>
+
+          {hasHostSecretContent && (
+            <button
+              type="button"
+              onClick={() => setIsSecretCollapsed((prev) => !prev)}
+              className="gsc-btn-secondary py-1 px-2.5 !min-h-[32px] text-xs"
+            >
+              <SvgEmoji name={isSecretCollapsed ? 'eye' : 'eye-off'} size={13} />
+              <span>{isSecretCollapsed ? 'Mostrar' : 'Ocultar'}</span>
+            </button>
+          )}
+        </div>
+
+        {hasHostSecretContent ? (
+          isSecretCollapsed ? (
+            <p className="text-xs text-gsc-text-muted italic">
+              Respuesta oculta temporalmente en esta cabina. Pulsa &quot;Mostrar&quot; para consultarla.
+            </p>
+          ) : (
+            <div className="gsc-inset p-3.5 flex flex-col gap-2 text-left animate-fadeIn">
+              {hostSecret.title && (
+                <div className="text-xs font-bold uppercase tracking-wider text-gsc-text-secondary">
+                  {hostSecret.title}
+                </div>
+              )}
+              {hostSecret.answer && (
+                <div className="flex flex-wrap items-baseline gap-2">
+                  <span className="text-xs font-semibold text-gsc-text-muted">Respuesta:</span>
+                  <strong className="text-sm sm:text-base font-extrabold font-mono text-gsc-gold-text bg-gsc-gold-soft px-2.5 py-0.5 rounded-lg border border-amber-500/30">
+                    {hostSecret.answer}
+                  </strong>
+                </div>
+              )}
+              {hostSecret.hint && (
+                <div className="text-xs text-gsc-text-secondary">
+                  <span className="font-bold text-gsc-text-primary">Pista: </span>
+                  <span>{hostSecret.hint}</span>
+                </div>
+              )}
+              {hostSecret.details && (
+                <div className="text-xs text-gsc-text-secondary">
+                  {Array.isArray(hostSecret.details) ? (
+                    <ul className="list-disc list-inside space-y-0.5">
+                      {hostSecret.details.map((item, idx) => (
+                        <li key={idx}>{item}</li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <span>{hostSecret.details}</span>
+                  )}
+                </div>
+              )}
+            </div>
+          )
+        ) : (
+          <p className="text-xs text-gsc-text-muted">
+            Cuando la actividad activa reporte una respuesta, palabra o pista secreta, aparecerá aquí exclusivamente para ti.
+          </p>
+        )}
+      </section>
+
       {/* VISTA STAGE DEL MINIJUEGO ACTIVO */}
       <section className="gsc-inset p-6 md:p-8 min-h-[400px] flex flex-col items-center justify-center text-center relative overflow-hidden">
         {/* BARRA NAVEGACIÓN ENTRE MINIJUEGOS (SIEMPRE VISIBLE) */}
@@ -431,6 +791,9 @@ export default function ArenaStage({ matchData, onNavigate }) {
             activeGame={activeGame}
             profiles={profiles}
             matchData={matchData}
+            viewRole="host"
+            syncedPublicState={activeGamePublicState}
+            onSyncState={handleGameSyncState}
             onSelectWinner={(winnerComp) => {
               if (winnerComp && winnerComp.id) {
                 setSelectedProfileId(winnerComp.id);
@@ -446,6 +809,8 @@ export default function ArenaStage({ matchData, onNavigate }) {
               transition={gameTransition}
               onMidpoint={() => {
                 if (gameTransition) {
+                  setActiveGamePublicState(null);
+                  setHostSecret(null);
                   setCurrentGameIndex(gameTransition.targetIndex);
                 }
               }}
@@ -469,9 +834,13 @@ export default function ArenaStage({ matchData, onNavigate }) {
           <SvgEmoji name="trophy" size={30} />
         </div>
         <div>
-          <h3 id="end-match-title" className="text-xl font-extrabold text-gsc-text-primary">End Match?</h3>
+          <h3 id="end-match-title" className="text-xl font-extrabold text-gsc-text-primary">
+            ¿Finalizar Partida?
+          </h3>
           <p id="end-match-desc" className="text-sm text-gsc-text-secondary mt-2 leading-relaxed">
-            Are you sure you want to finish the match and declare the final champion?
+            {isAudienceConnected || hasAudienceEverConnected
+              ? 'El Podio de Campeones se proyectará en la Pantalla del Público y esta cabina regresará al Menú Principal.'
+              : '¿Estás seguro de finalizar la partida y anunciar al campeón en el Podio?'}
           </p>
         </div>
         <div className="flex gap-3 justify-center w-full">
@@ -480,7 +849,7 @@ export default function ArenaStage({ matchData, onNavigate }) {
             onClick={() => setShowEndMatchModal(false)}
             className="gsc-btn-secondary flex-1 py-2.5 text-xs"
           >
-            Cancel
+            Cancelar
           </button>
           <button
             type="button"
@@ -490,7 +859,7 @@ export default function ArenaStage({ matchData, onNavigate }) {
             }}
             className="gsc-btn-primary flex-1 py-2.5 text-xs"
           >
-            Yes, End Match
+            Sí, Finalizar
           </button>
         </div>
       </Modal>
@@ -498,4 +867,3 @@ export default function ArenaStage({ matchData, onNavigate }) {
     </div>
   );
 }
-

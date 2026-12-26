@@ -230,8 +230,11 @@ export default function App() {
       });
     }
 
-    // Track match completion & 10-minute Arena completion bonus (arena -> winner)
-    if (screen === 'arena' && view === 'winner') {
+    // Track match completion & 10-minute Arena completion bonus (arena -> winner or dual-screen arena -> home)
+    const isFinishingMatch =
+      screen === 'arena' && (view === 'winner' || data?.matchCompleted === true);
+
+    if (isFinishingMatch) {
       const finishedGames = data?.selectedGames || matchData?.selectedGames || [];
       trackMatchCompleted({
         gameMode: data?.gameMode || matchData?.gameMode || '1vs1',
@@ -239,7 +242,7 @@ export default function App() {
       });
     }
 
-    if (screen === 'arena' && view === 'winner' && authState.role === 'player') {
+    if (isFinishingMatch && authState.role === 'player') {
       const enteredAt = arenaEnteredAtRef.current;
       const sessionKey = matchData?.matchSessionId || `arena_${enteredAt || 0}`;
       if (
@@ -267,7 +270,11 @@ export default function App() {
 
     setScreen(view);
     if (data) {
-      setMatchData(prev => ({ ...(prev || {}), ...data }));
+      const nextPayload = { ...data };
+      delete nextPayload.matchCompleted;
+      if (Object.keys(nextPayload).length > 0) {
+        setMatchData(prev => ({ ...(prev || {}), ...nextPayload }));
+      }
     }
   };
 
@@ -476,6 +483,7 @@ export default function App() {
               {screen === 'arena' && (
                 <ArenaStage
                   matchData={matchData || {}}
+                  theme={theme}
                   onNavigate={handleNavigate}
                 />
               )}

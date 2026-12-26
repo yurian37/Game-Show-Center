@@ -1,9 +1,9 @@
 /**
  * Dedicated Sound Manager for Online Mode (Game Show Center).
  * Acts as the centralized, dedicated sound controller ensuring strict mutual exclusion:
- * - NO two sounds can ever play simultaneously.
- * - Any new sound/track request immediately stops and clears any currently playing audio.
- * - Switching games or navigating screens immediately halts all ongoing audio/music.
+ * - NO two sounds can ever play simultaneously within a window.
+ * - Dual-screen aware: respects `audioTarget` ('audience' | 'host' | 'both') and window `stageRole`
+ *   ('host' | 'audience') so SFX and music never echo/duplicate across Host and Audience tabs.
  */
 
 // Auto-discovery of per-dynamic audio assets (strictly co-located in src/assets/<dynamic>/)
@@ -13,6 +13,20 @@ const dynamicAudioLoaders = import.meta.glob('../assets/*/*.{mp3,wav,ogg}', {
 });
 
 const SUPPORTED_AUDIO_EXTS = ['mp3', 'wav', 'ogg'];
+const VALID_AUDIO_TARGETS = new Set(['audience', 'host', 'both']);
+const VALID_STAGE_ROLES = new Set(['host', 'audience']);
+const DEDUP_WINDOW_MS = 80;
+
+function detectDefaultStageRole() {
+  if (typeof window === 'undefined') return 'host';
+  try {
+    return new URLSearchParams(window.location.search).get('stage') === 'public'
+      ? 'audience'
+      : 'host';
+  } catch {
+    return 'host';
+  }
+}
 
 class SoundManager {
   constructor() {
@@ -21,6 +35,104 @@ class SoundManager {
     this.muted = false;
     this.resolvedAudioUrls = new Map();
     this.playRequestId = 0;
+
+    // Dual-screen routing state
+    this.stageRole = detectDefaultStageRole(); // 'host' | 'audience'
+    this.audioTarget = 'audience'; // 'audience' | 'host' | 'both'
+    this.audienceConnected = false;
+    this.sfxForwarder = null;
+
+    // Rapid duplicate trigger guard
+    this._lastSfxKey = '';
+    this._lastSfxAt = 0;
+  }
+
+  /**
+   * Updates dual-screen audio routing context and immediately reconciles any active playback.
+   */
+  configureStageAudio({ role, audioTarget, audienceConnected, sfxForwarder } = {}) {
+    if (VALID_STAGE_ROLES.has(role)) {
+      this.stageRole = role;
+    }
+    if (VALID_AUDIO_TARGETS.has(audioTarget)) {
+      this.audioTarget = audioTarget;
+    }
+    if (typeof audienceConnected === 'boolean') {
+      this.audienceConnected = audienceConnected;
+    }
+    if (sfxForwarder !== undefined) {
+      this.sfxForwarder = typeof sfxForwarder === 'function' ? sfxForwarder : null;
+    }
+
+    this._reconcileActiveAudioOutput();
+  }
+
+  setStageRole(role) {
+    this.configureStageAudio({ role });
+  }
+
+  getStageRole() {
+    return this.stageRole;
+  }
+
+  setAudioTarget(audioTarget) {
+    this.configureStageAudio({ audioTarget });
+  }
+
+  getAudioTarget() {
+    return this.audioTarget;
+  }
+
+  setAudienceConnected(audienceConnected) {
+    this.configureStageAudio({ audienceConnected: Boolean(audienceConnected) });
+  }
+
+  /**
+   * Determines whether the current browser window should output sound right now.
+   * - If globally muted: false.
+   * - On Audience window: true when audioTarget is 'audience' or 'both'.
+   * - On Host window:
+   *     * If Audience window is NOT connected: always true (1-screen mode fallback).
+   *     * If Audience window IS connected: true only when audioTarget is 'host' or 'both'.
+   */
+  shouldOutputAudio() {
+    if (this.muted) return false;
+    if (this.stageRole === 'audience') {
+      return this.audioTarget === 'audience' || this.audioTarget === 'both';
+    }
+    if (!this.audienceConnected) {
+      return true;
+    }
+    return this.audioTarget === 'host' || this.audioTarget === 'both';
+  }
+
+  _shouldForwardToAudience() {
+    return (
+      !this.muted &&
+      this.stageRole === 'host' &&
+      this.audienceConnected &&
+      typeof this.sfxForwarder === 'function' &&
+      (this.audioTarget === 'audience' || this.audioTarget === 'both')
+    );
+  }
+
+  _reconcileActiveAudioOutput() {
+    if (!this.activeAudio) return;
+    const allowOutput = this.shouldOutputAudio();
+
+    // For tracked music segments (e.g. Rapid Rhythm), mute/unmute non-destructively so timers keep running
+    if (this.activeTrackConfig) {
+      this.activeAudio.muted = !allowOutput;
+      this.activeAudio.volume = allowOutput
+        ? Math.max(0, Math.min(1, this.activeTrackConfig.volume ?? 0.8))
+        : 0;
+      return;
+    }
+
+    // For one-shot SFX, silence immediately if this window is no longer an active audio target
+    if (!allowOutput) {
+      this.stopAll({ internal: true });
+    }
   }
 
   _findDynamicSfxKey(dynamicFolder, soundName) {
@@ -61,17 +173,50 @@ class SoundManager {
 
   /**
    * Plays a sound effect located inside src/assets/<dynamicFolder>/<soundName>.{mp3,wav,ogg}.
-   * Fails silently if the audio file is not yet present so development/production never breaks.
+   * Respects `audioTarget` and forwards cue to Audience screen when appropriate.
    *
    * @param {string} dynamicFolder - Dedicated asset folder for the dynamic (e.g. 'arena', 'settings', 'triviaquiz')
    * @param {string} soundName - Base filename without extension (e.g. 'score_up', 'answer_reveal')
    * @param {number} volume - Volume between 0.0 and 1.0
-   * @returns {boolean} True if an asset was found and triggered
+   * @param {object} [options]
+   * @param {boolean} [options.fromRemote] - True when invoked from incoming STAGE_SFX broadcast
+   * @returns {boolean} True if an asset was found and triggered (locally or forwarded)
    */
-  playDynamicSfx(dynamicFolder, soundName, volume = 0.85) {
+  playDynamicSfx(dynamicFolder, soundName, volume = 0.85, options = {}) {
     if (this.muted) return false;
     const exactKey = this._findDynamicSfxKey(dynamicFolder, soundName);
     if (!exactKey) return false;
+
+    const fromRemote = Boolean(options?.fromRemote);
+
+    // Forward SFX cue to Screen 2 when Host triggers SFX and Audience is an active output target
+    let forwarded = false;
+    if (!fromRemote && this._shouldForwardToAudience()) {
+      try {
+        this.sfxForwarder({
+          action: 'playDynamicSfx',
+          dynamicFolder,
+          soundName,
+          volume,
+        });
+        forwarded = true;
+      } catch {
+        // Ignore channel forwarding errors
+      }
+    }
+
+    if (!this.shouldOutputAudio()) {
+      this.stopAll({ internal: true });
+      return forwarded;
+    }
+
+    // Prevent echo if both remote forward and local mount trigger the same SFX simultaneously
+    const now = Date.now();
+    if (exactKey === this._lastSfxKey && now - this._lastSfxAt < DEDUP_WINDOW_MS) {
+      return true;
+    }
+    this._lastSfxKey = exactKey;
+    this._lastSfxAt = now;
 
     const cachedUrl = this.resolvedAudioUrls.get(exactKey);
     if (cachedUrl) {
@@ -79,12 +224,12 @@ class SoundManager {
       return true;
     }
 
-    this.stopAll();
+    this.stopAll({ internal: true });
     const requestId = this.playRequestId;
     dynamicAudioLoaders[exactKey]()
       .then((url) => {
         this.resolvedAudioUrls.set(exactKey, url);
-        if (!this.muted && this.playRequestId === requestId && url) {
+        if (this.shouldOutputAudio() && this.playRequestId === requestId && url) {
           this.playSfx(url, volume);
         }
       })
@@ -98,6 +243,8 @@ class SoundManager {
     this.muted = Boolean(muted);
     if (this.muted) {
       this.stopAll();
+    } else {
+      this._reconcileActiveAudioOutput();
     }
   }
 
@@ -113,7 +260,18 @@ class SoundManager {
   /**
    * Immediately stops any currently playing sound or song and cleans up listeners.
    */
-  stopAll() {
+  stopAll(options = {}) {
+    const isInternal = Boolean(options?.internal);
+    const fromRemote = Boolean(options?.fromRemote);
+
+    if (!isInternal && !fromRemote && this.stageRole === 'host' && this.audienceConnected && typeof this.sfxForwarder === 'function') {
+      try {
+        this.sfxForwarder({ action: 'stopAll' });
+      } catch {
+        // Ignore channel forwarding errors
+      }
+    }
+
     this.playRequestId += 1;
     if (this.activeAudio) {
       try {
@@ -136,16 +294,16 @@ class SoundManager {
   /**
    * Plays a single sound effect (e.g. roulette spin, win fanfare, coin flip).
    * Stops any other active sound or song immediately.
-   * 
+   *
    * @param {string} src - Audio source URL or imported asset
    * @param {number} volume - Volume between 0.0 and 1.0
    * @returns {HTMLAudioElement|null}
    */
   playSfx(src, volume = 1.0) {
-    if (!src || this.muted) return null;
+    if (!src || !this.shouldOutputAudio()) return null;
 
-    // 1. Stop any currently playing audio immediately
-    this.stopAll();
+    // 1. Stop any currently playing local audio immediately
+    this.stopAll({ internal: true });
 
     try {
       const audio = new Audio(src);
@@ -184,8 +342,8 @@ class SoundManager {
 
   /**
    * Plays a musical track or segment with optional start/end boundaries and callbacks.
-   * Stops any other active sound or song immediately.
-   * 
+   * Stops any other active sound or song immediately, and respects `audioTarget` via live muting.
+   *
    * @param {string} src - Audio source URL
    * @param {Object} options - Options { startTime, endTime, volume, onTimeUpdate, onEnded, onError, onPlay, onPause }
    * @returns {Promise<HTMLAudioElement>}
@@ -194,7 +352,7 @@ class SoundManager {
     if (!src) return null;
 
     // 1. Stop previous audio immediately
-    this.stopAll();
+    this.stopAll({ internal: true });
 
     const {
       startTime = 0,
@@ -208,18 +366,22 @@ class SoundManager {
     } = options;
 
     try {
+      const clampedVolume = Math.max(0, Math.min(1, volume));
+      const allowOutput = this.shouldOutputAudio();
+
       const audio = new Audio();
       audio.preload = 'auto';
-      audio.volume = Math.max(0, Math.min(1, volume));
+      audio.muted = !allowOutput;
+      audio.volume = allowOutput ? clampedVolume : 0;
       this.activeAudio = audio;
-      this.activeTrackConfig = { src, startTime, endTime, volume };
+      this.activeTrackConfig = { src, startTime, endTime, volume: clampedVolume };
 
       const applyStartTime = () => {
         if (this.activeAudio !== audio) return;
         if (startTime > 0) {
           try {
             audio.currentTime = startTime;
-          } catch (_) {
+          } catch {
             // Ignore seek errors if stream is not yet seekable
           }
         }
@@ -298,15 +460,15 @@ class SoundManager {
   }
 
   /**
-   * Adjusts volume of the active audio element.
+   * Adjusts volume of the active audio element while respecting `audioTarget`.
    */
   setVolume(volume) {
     const v = Math.max(0, Math.min(1, parseFloat(volume) || 0));
-    if (this.activeAudio) {
-      this.activeAudio.volume = v;
-    }
     if (this.activeTrackConfig) {
       this.activeTrackConfig.volume = v;
+    }
+    if (this.activeAudio) {
+      this.activeAudio.volume = this.shouldOutputAudio() ? v : 0;
     }
   }
 

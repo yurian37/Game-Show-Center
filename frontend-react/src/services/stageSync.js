@@ -36,6 +36,7 @@ export const STAGE_MESSAGE_TYPES = Object.freeze({
   ACK: 'STAGE_ACK',
   STATE_SYNC: 'STAGE_STATE_SYNC',
   HEARTBEAT: 'STAGE_HEARTBEAT',
+  SFX: 'STAGE_SFX',
   AUDIENCE_BYE: 'STAGE_AUDIENCE_BYE',
   HOST_CLOSED: 'STAGE_HOST_CLOSED',
 });
@@ -557,10 +558,19 @@ export function createHostChannel(
     window.addEventListener('beforeunload', handleBeforeUnload);
   }
 
+  const emitSfx = (sfxPayload) => {
+    if (isClosed || !sfxPayload || typeof sfxPayload !== 'object') return;
+    safePost({
+      type: STAGE_MESSAGE_TYPES.SFX,
+      sfx: sfxPayload,
+    });
+  };
+
   return {
     sessionId: cleanSessionId,
     publishState,
     syncState: publishState,
+    emitSfx,
     getState: () => currentState,
     isAudienceConnected: () => audienceClients.size > 0,
     getAudienceCount: () => audienceClients.size,
@@ -580,7 +590,7 @@ export function createHostChannel(
  */
 export function createAudienceChannel(
   sessionId,
-  { onStateSync, onHostClosed, onConnectionChange } = {}
+  { onStateSync, onHostClosed, onConnectionChange, onSfx } = {}
 ) {
   const cleanSessionId = normalizeSessionId(sessionId);
   const clientId = `aud_${generateRandomToken(8)}`;
@@ -669,6 +679,12 @@ export function createAudienceChannel(
 
     if (msg.type === STAGE_MESSAGE_TYPES.HEARTBEAT && msg.role === 'host') {
       markHostAlive();
+      return;
+    }
+
+    if (msg.type === STAGE_MESSAGE_TYPES.SFX && msg.sfx && typeof msg.sfx === 'object') {
+      markHostAlive();
+      onSfx?.(msg.sfx);
       return;
     }
 

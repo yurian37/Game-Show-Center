@@ -8,8 +8,15 @@ import {
 } from '../utils/avatarGenerator';
 import { downloadMatchConfigJson } from '../utils/matchConfigIO';
 
-export default function WinnerStage({ matchData, onNavigate }) {
+export default function WinnerStage({
+  matchData,
+  onNavigate,
+  viewRole = 'host',
+  onCloseScreen,
+}) {
   const [downloadStatus, setDownloadStatus] = useState('');
+  const [closeBlockedNotice, setCloseBlockedNotice] = useState(false);
+  const isAudience = viewRole === 'audience';
 
   useEffect(() => {
     soundManager.playDynamicSfx('winner', 'champion_fanfare', 0.9);
@@ -27,6 +34,25 @@ export default function WinnerStage({ matchData, onNavigate }) {
       setDownloadStatus('Could not export configuration.');
     }
   };
+
+  const handleCloseAudienceWindow = () => {
+    setCloseBlockedNotice(false);
+    if (typeof onCloseScreen === 'function') {
+      onCloseScreen();
+    } else {
+      try {
+        window.close();
+      } catch {
+        // Ignore browser restriction errors
+      }
+    }
+    window.setTimeout(() => {
+      if (!window.closed) {
+        setCloseBlockedNotice(true);
+      }
+    }, 220);
+  };
+
   const profiles = Array.isArray(matchData?.profiles) ? matchData.profiles : [];
   const scores = (matchData?.scores && typeof matchData.scores === 'object') ? matchData.scores : {};
   const gameMode = matchData?.gameMode || '1vs1';
@@ -40,7 +66,7 @@ export default function WinnerStage({ matchData, onNavigate }) {
 
   // Determine the highest score
   const topScore = sortedCompetitors.length > 0 ? sortedCompetitors[0].score : 0;
-  
+
   // Find winners (can be multiple in case of a tie at top score)
   const winners = sortedCompetitors.filter(c => c.score === topScore);
   const primaryWinner = winners[0] || sortedCompetitors[0];
@@ -76,9 +102,9 @@ export default function WinnerStage({ matchData, onNavigate }) {
           <div className="gsc-spell-shimmer w-40 h-40 md:w-44 md:h-44 rounded-full p-1 bg-gsc-gold shadow-xl shadow-amber-950/50 flex items-center justify-center">
             <div className="w-full h-full rounded-full bg-gsc-canvas border-4 border-gsc-surface overflow-hidden flex items-center justify-center">
               {primaryWinner && (
-                <img 
-                  src={resolveParticipantAvatar(primaryWinner, primaryWinner.name, primaryWinner.colorIndex ?? 0)} 
-                  alt={primaryWinner.name} 
+                <img
+                  src={resolveParticipantAvatar(primaryWinner, primaryWinner.name, primaryWinner.colorIndex ?? 0)}
+                  alt={primaryWinner.name}
                   className="w-full h-full object-cover"
                   onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = generateInitialsAvatarDataUrl(primaryWinner.name, primaryWinner.colorIndex ?? 0); }}
                 />
@@ -90,8 +116,8 @@ export default function WinnerStage({ matchData, onNavigate }) {
         {/* WINNER NAME & SCORE */}
         <div className="text-center mt-5">
           <h2 className="text-2xl md:text-4xl font-extrabold text-gsc-text-primary tracking-tight">
-            {winners.length > 1 
-              ? winners.map(w => w.name).join(' & ') 
+            {winners.length > 1
+              ? winners.map(w => w.name).join(' & ')
               : (primaryWinner?.name || 'Winner')}
           </h2>
           <div className="inline-flex items-center gap-2 bg-amber-500/10 border border-amber-500/35 px-5 py-2 rounded-xl mt-3">
@@ -113,7 +139,7 @@ export default function WinnerStage({ matchData, onNavigate }) {
           {sortedCompetitors.map((comp, idx) => {
             const rank = idx + 1;
             const isWinner = comp.score === topScore;
-            
+
             let rankBadge = `${rank}th`;
             let rankBg = 'bg-gsc-surface border-gsc-border-subtle text-gsc-text-secondary';
 
@@ -129,12 +155,12 @@ export default function WinnerStage({ matchData, onNavigate }) {
             }
 
             return (
-              <div 
+              <div
                 key={comp.id || idx}
                 style={{ animationDelay: `${idx * 75}ms` }}
                 className={`gsc-motion-stagger p-4 rounded-xl border flex items-center justify-between gap-4 ${
-                  isWinner 
-                    ? 'bg-gsc-elevated border-amber-500/45' 
+                  isWinner
+                    ? 'bg-gsc-elevated border-amber-500/45'
                     : 'bg-gsc-inset border-gsc-border-subtle'
                 }`}
               >
@@ -144,10 +170,10 @@ export default function WinnerStage({ matchData, onNavigate }) {
                   </span>
 
                   <div className="w-11 h-11 rounded-lg bg-gsc-surface border border-gsc-border-subtle overflow-hidden flex items-center justify-center shrink-0">
-                    <img 
-                      src={resolveParticipantAvatar(comp, comp.name, comp.colorIndex ?? idx)} 
-                      alt={comp.name} 
-                      className="w-full h-full object-cover" 
+                    <img
+                      src={resolveParticipantAvatar(comp, comp.name, comp.colorIndex ?? idx)}
+                      alt={comp.name}
+                      className="w-full h-full object-cover"
                       onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = generateInitialsAvatarDataUrl(comp.name, comp.colorIndex ?? idx); }}
                     />
                   </div>
@@ -167,43 +193,64 @@ export default function WinnerStage({ matchData, onNavigate }) {
       </section>
 
       {/* ACTION BUTTONS */}
-      <div className="flex flex-col items-center gap-3">
-        <div className="flex flex-wrap justify-center gap-3">
+      {isAudience ? (
+        <div className="flex flex-col items-center gap-3 w-full max-w-lg text-center">
           <button
             type="button"
-            onClick={handleDownloadConfig}
-            title="Download game mode, score presets, selected games, and each game's full setup as JSON to reuse in future sessions"
-            className="gsc-btn-gold px-6 py-3"
+            onClick={handleCloseAudienceWindow}
+            className="gsc-btn-primary px-8 py-3.5 text-sm"
           >
-            <SvgEmoji name="save" size={16} /> Download Match Config (.json)
+            <SvgEmoji name="close" size={16} /> Cerrar Pantalla
           </button>
 
-          <button
-            type="button"
-            onClick={() => onNavigate('settings')}
-            className="gsc-btn-primary px-6 py-3"
-          >
-            <SvgEmoji name="refresh" size={16} /> Play Again / Configure Match
-          </button>
-          
-          <button
-            type="button"
-            onClick={() => onNavigate('home')}
-            className="gsc-btn-secondary px-6 py-3"
-          >
-            <SvgEmoji name="home" size={16} /> Main Menu
-          </button>
+          {closeBlockedNotice && (
+            <p
+              role="status"
+              className="text-xs font-semibold text-gsc-text-secondary bg-gsc-inset border border-gsc-border-subtle px-4 py-2.5 rounded-xl animate-fadeIn"
+            >
+              Ya puedes cerrar esta pestaña o ventana del proyector manualmente.
+            </p>
+          )}
         </div>
+      ) : (
+        <div className="flex flex-col items-center gap-3">
+          <div className="flex flex-wrap justify-center gap-3">
+            <button
+              type="button"
+              onClick={handleDownloadConfig}
+              title="Download game mode, score presets, selected games, and each game's full setup as JSON to reuse in future sessions"
+              className="gsc-btn-gold px-6 py-3"
+            >
+              <SvgEmoji name="save" size={16} /> Download Match Config (.json)
+            </button>
 
-        {downloadStatus && (
-          <p
-            role="status"
-            className="text-xs font-bold text-gsc-success-text bg-emerald-500/10 border border-emerald-500/35 px-3.5 py-1.5 rounded-xl animate-fadeIn inline-flex items-center gap-1.5"
-          >
-            <SvgEmoji name="check-circle" size={14} /> {downloadStatus}
-          </p>
-        )}
-      </div>
+            <button
+              type="button"
+              onClick={() => onNavigate('settings')}
+              className="gsc-btn-primary px-6 py-3"
+            >
+              <SvgEmoji name="refresh" size={16} /> Play Again / Configure Match
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onNavigate('home')}
+              className="gsc-btn-secondary px-6 py-3"
+            >
+              <SvgEmoji name="home" size={16} /> Main Menu
+            </button>
+          </div>
+
+          {downloadStatus && (
+            <p
+              role="status"
+              className="text-xs font-bold text-gsc-success-text bg-emerald-500/10 border border-emerald-500/35 px-3.5 py-1.5 rounded-xl animate-fadeIn inline-flex items-center gap-1.5"
+            >
+              <SvgEmoji name="check-circle" size={14} /> {downloadStatus}
+            </p>
+          )}
+        </div>
+      )}
 
     </div>
   );

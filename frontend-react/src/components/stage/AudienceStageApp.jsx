@@ -1,5 +1,7 @@
-import React, { useState, useEffect, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import SvgEmoji from '../SvgEmoji';
+import GameArenaDriver from '../games/GameArenaDriver';
+import soundManager from '../../services/soundManager';
 import {
   STAGE_PHASES,
   STAGE_THEMES,
@@ -14,6 +16,7 @@ import {
 } from '../../utils/avatarGenerator';
 
 const WinnerStage = lazy(() => import('../WinnerStage'));
+const CinematicGameTransition = lazy(() => import('../cinematic/CinematicGameTransition'));
 
 const LOGO_URL = `${import.meta.env.BASE_URL}logo.webp`;
 
@@ -52,7 +55,9 @@ export default function AudienceStageApp({ sessionId: sessionIdProp }) {
   });
 
   const [isHostConnected, setIsHostConnected] = useState(false);
+  const [activeTransition, setActiveTransition] = useState(null);
   const [closeBlockedNotice, setCloseBlockedNotice] = useState(false);
+  const lastTransitionIdRef = useRef(stageState.gameTransition?.id ?? null);
 
   // Keep data-theme and .dark synchronized on <html> whenever state or host theme updates
   useEffect(() => {
@@ -74,6 +79,16 @@ export default function AudienceStageApp({ sessionId: sessionIdProp }) {
     return () => window.removeEventListener('storage', handleGlobalThemeStorage);
   }, []);
 
+  // Configure soundManager for Audience projector role and live audioTarget routing
+  useEffect(() => {
+    soundManager.configureStageAudio({
+      role: 'audience',
+      audioTarget: stageState.audioTarget,
+      audienceConnected: true,
+      sfxForwarder: null,
+    });
+  }, [stageState.audioTarget]);
+
   // Update browser tab title per phase
   useEffect(() => {
     document.title = PHASE_TITLES[stageState.phase] || PHASE_TITLES[STAGE_PHASES.WAITING];
@@ -84,8 +99,27 @@ export default function AudienceStageApp({ sessionId: sessionIdProp }) {
     if (!resolvedSessionId) return undefined;
 
     const audienceChannel = createAudienceChannel(resolvedSessionId, {
-      onStateSync: (nextState) => {
+      onStateSync: (nextState, meta) => {
         setStageState(nextState);
+
+        if (
+          meta?.source !== 'storage-init' &&
+          nextState.gameTransition &&
+          nextState.gameTransition.id !== lastTransitionIdRef.current
+        ) {
+          lastTransitionIdRef.current = nextState.gameTransition.id;
+          setActiveTransition(nextState.gameTransition);
+        }
+      },
+      onSfx: (sfx) => {
+        if (!sfx || typeof sfx !== 'object') return;
+        if (sfx.action === 'playDynamicSfx' && sfx.dynamicFolder && sfx.soundName) {
+          soundManager.playDynamicSfx(sfx.dynamicFolder, sfx.soundName, sfx.volume ?? 0.85, {
+            fromRemote: true,
+          });
+        } else if (sfx.action === 'stopAll') {
+          soundManager.stopAll({ fromRemote: true });
+        }
       },
       onHostClosed: () => {
         setIsHostConnected(false);
@@ -102,6 +136,7 @@ export default function AudienceStageApp({ sessionId: sessionIdProp }) {
 
     return () => {
       audienceChannel.close();
+      soundManager.stopAll({ fromRemote: true });
     };
   }, [resolvedSessionId]);
 
@@ -128,13 +163,14 @@ export default function AudienceStageApp({ sessionId: sessionIdProp }) {
     leaderIds,
     currentGameIndex,
     selectedGames,
+    activeGamePublicState,
     winnerPayload,
   } = stageState;
 
   const activeGame = selectedGames[currentGameIndex] || null;
 
   // =========================================================================
-  // PHASE: WINNER PODIUM
+  // PHASE: WINNER PODIUM (PUBLIC PROJECTOR MODE)
   // =========================================================================
   if (phase === STAGE_PHASES.WINNER) {
     const podiumMatchData = winnerPayload || {
@@ -146,44 +182,27 @@ export default function AudienceStageApp({ sessionId: sessionIdProp }) {
 
     return (
       <div className="min-h-screen bg-gsc-canvas text-gsc-text-primary flex flex-col items-center justify-center p-4 sm:p-6 md:p-10 font-sans">
-        <div className="w-full max-w-5xl flex flex-col items-center gap-6">
+        <div className="w-full max-w-5xl flex flex-col items-center">
           <Suspense fallback={<StageLoadingSpinner label="Preparing Podium…" />}>
             <WinnerStage
               matchData={podiumMatchData}
+              viewRole="audience"
+              onCloseScreen={handleCloseScreen}
               onNavigate={handleCloseScreen}
             />
           </Suspense>
-
-          <div className="gsc-panel px-6 py-4 flex flex-col sm:flex-row items-center justify-center gap-4 w-full max-w-xl text-center">
-            <button
-              type="button"
-              onClick={handleCloseScreen}
-              className="gsc-btn-primary px-7 py-3 text-sm w-full sm:w-auto"
-            >
-              <SvgEmoji name="close" size={16} /> Cerrar Pantalla
-            </button>
-
-            {closeBlockedNotice && (
-              <p
-                role="status"
-                className="text-xs font-semibold text-gsc-text-secondary bg-gsc-inset border border-gsc-border-subtle px-3.5 py-2 rounded-xl animate-fadeIn"
-              >
-                El navegador impidió el cierre automático. Ya puedes cerrar esta pestaña o ventana manualmente.
-              </p>
-            )}
-          </div>
         </div>
       </div>
     );
   }
 
   // =========================================================================
-  // PHASE: LIVE ARENA (BASE PROJECTOR VIEW — READY FOR PHASE 2 DRIVER WIRING)
+  // PHASE: LIVE ARENA (PUBLIC PROJECTOR STAGE)
   // =========================================================================
   if (phase === STAGE_PHASES.ARENA) {
     return (
       <div className="min-h-screen bg-gsc-canvas text-gsc-text-primary flex flex-col p-4 sm:p-6 md:p-8 font-sans">
-        <div className="w-full max-w-7xl mx-auto flex-1 flex flex-col gap-6 animate-fadeIn">
+        <div className="w-full max-w-7xl mx-auto flex-1 flex flex-col gap-5 animate-fadeIn">
           {/* TOP BROADCAST HEADER */}
           <header className="gsc-panel px-6 py-4 flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3.5">
@@ -198,14 +217,14 @@ export default function AudienceStageApp({ sessionId: sessionIdProp }) {
               <div>
                 <div className="flex flex-wrap items-center gap-2 mb-0.5">
                   <span className="text-xs font-bold text-gsc-accent-text bg-gsc-accent-soft px-2.5 py-0.5 rounded-md border border-gsc-border-strong inline-flex items-center gap-1.5">
-                    <SvgEmoji name="desktop" size={12} /> Escenario Público
+                    <SvgEmoji name="circle-dot" size={12} /> Arena en Vivo
                   </span>
                   <span className="text-xs font-semibold font-mono uppercase text-gsc-text-secondary bg-gsc-inset px-2.5 py-0.5 rounded-md border border-gsc-border-subtle">
                     Modo: {gameMode}
                   </span>
                 </div>
                 <h1 className="text-xl md:text-2xl font-extrabold tracking-tight text-gsc-text-primary">
-                  {activeGame ? activeGame.name : 'Arena en Vivo'}
+                  {activeGame ? activeGame.name : 'Escenario Principal'}
                 </h1>
               </div>
             </div>
@@ -228,12 +247,12 @@ export default function AudienceStageApp({ sessionId: sessionIdProp }) {
                     isHostConnected ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'
                   }`}
                 />
-                {isHostConnected ? 'Sincronizado en vivo' : 'Reconectando con anfitrión…'}
+                {isHostConnected ? 'En vivo' : 'Reconectando…'}
               </span>
             </div>
           </header>
 
-          {/* COMPETITORS BENCH (LIVE PUBLIC SCOREBOARD) */}
+          {/* COMPETITORS BENCH (LIVE PUBLIC SCOREBOARD WITH SCOREFX & LEADER CROWN) */}
           {profiles.length > 0 && (
             <section className="gsc-panel p-5" aria-label="Banca de competidores">
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-8 gap-3 pt-2">
@@ -250,13 +269,16 @@ export default function AudienceStageApp({ sessionId: sessionIdProp }) {
                   return (
                     <div
                       key={p.id || idx}
-                      className={`gsc-card p-3 flex flex-col items-center gap-2 text-center relative ${motionClass} ${
-                        isLeader ? 'gsc-spell-shimmer border-gsc-gold' : ''
+                      className={`gsc-card p-3 flex flex-col items-center gap-2 text-center relative transition-all duration-150 ${motionClass} ${
+                        isLeader ? 'gsc-spell-shimmer border-gsc-gold shadow-md' : ''
                       }`}
                     >
                       {isLeader && (
-                        <span className="gsc-spell-crown-pop absolute -top-3 left-1/2 z-20 bg-gsc-gold text-[#1c170e] px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider shadow-md border border-amber-200 inline-flex items-center gap-1 whitespace-nowrap">
-                          <SvgEmoji name="crown" size={11} /> Líder
+                        <span
+                          className="gsc-spell-crown-pop absolute -top-3 left-1/2 z-20 bg-gsc-gold text-[#1c170e] px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider shadow-md border border-amber-200 inline-flex items-center gap-1 whitespace-nowrap"
+                          title="Current Arena Leader"
+                        >
+                          <SvgEmoji name="crown" size={11} /> Lead
                         </span>
                       )}
 
@@ -309,24 +331,27 @@ export default function AudienceStageApp({ sessionId: sessionIdProp }) {
             </section>
           )}
 
-          {/* MAIN PUBLIC ACTIVITY VIEWPORT */}
-          <main className="gsc-panel p-6 md:p-10 flex-1 flex flex-col items-center justify-center text-center min-h-[380px]">
-            <div className="gsc-inset px-8 py-10 max-w-xl w-full flex flex-col items-center gap-4">
-              <div className="w-14 h-14 rounded-2xl bg-gsc-elevated border border-gsc-border-strong flex items-center justify-center">
-                <SvgEmoji name="gamepad" size={28} />
-              </div>
-              <div className="space-y-1.5">
-                <span className="text-xs font-bold uppercase tracking-wider font-mono text-gsc-accent-text">
-                  Actividad en Curso
-                </span>
-                <h2 className="text-2xl md:text-3xl font-extrabold text-gsc-text-primary">
-                  {activeGame ? activeGame.name : 'Preparando Actividad…'}
-                </h2>
-                <p className="text-sm text-gsc-text-secondary">
-                  Vista pública sincronizada con la Cabina del Anfitrión.
-                </p>
-              </div>
+          {/* MAIN PUBLIC ACTIVITY STAGE + CINEMATIC TRANSITION CURTAIN */}
+          <main className="gsc-panel p-6 md:p-8 flex-1 flex flex-col items-center justify-center text-center min-h-[420px] relative overflow-hidden">
+            <div className="w-full z-10">
+              <GameArenaDriver
+                activeGame={activeGame}
+                profiles={profiles}
+                viewRole="audience"
+                syncedPublicState={activeGamePublicState}
+              />
             </div>
+
+            {activeTransition && (
+              <Suspense fallback={null}>
+                <CinematicGameTransition
+                  transition={activeTransition}
+                  onComplete={() => {
+                    setActiveTransition(null);
+                  }}
+                />
+              </Suspense>
+            )}
           </main>
         </div>
       </div>
