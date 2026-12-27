@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import colonImg from '../../../../assets/zeromargin/colon.webp';
 import digit0 from '../../../../assets/zeromargin/digits/0.webp';
 import digit1 from '../../../../assets/zeromargin/digits/1.webp';
@@ -20,51 +20,105 @@ const DEFAULT_POOL = [5.0, 10.0, 15.0, 7.5, 20.0];
 function pickTargetTime(pool, lastTime) {
   const validPool = Array.isArray(pool) && pool.length > 0 ? pool : DEFAULT_POOL;
   let chosen = validPool[Math.floor(Math.random() * validPool.length)];
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 3; i += 1) {
     if (chosen !== lastTime) break;
     chosen = validPool[Math.floor(Math.random() * validPool.length)];
   }
   return chosen;
 }
 
-export default function ZeroMarginPlay({ profiles = [], setupData = {}, onSelectWinner }) {
-  const activeProfiles = Array.isArray(profiles) && profiles.length > 0
-    ? profiles
-    : [{ id: 'p1', name: 'Player 1' }, { id: 'p2', name: 'Player 2' }];
+function DigitalStopwatchDisplay({ timeInSec, isHiddenMode, timerState }) {
+  if (isHiddenMode && timerState === 'running') {
+    return (
+      <div className="flex items-center justify-center gap-2 bg-[#101422] px-8 py-5 rounded-2xl border-2 border-amber-500 shadow-inner my-2 font-mono">
+        <span className="text-xl md:text-2xl font-black text-amber-300 animate-pulse flex items-center gap-2">
+          <SvgEmoji name="monkey-hide" className="mr-1.5 inline" /> HIDDEN TIMER (Running...)
+        </span>
+      </div>
+    );
+  }
+
+  const safeSec = Math.max(0, Number.isFinite(Number(timeInSec)) ? Number(timeInSec) : 0);
+  const sec = Math.floor(safeSec);
+  const centis = Math.floor((safeSec - sec) * 100);
+
+  const secStr = sec < 10 ? `0${sec}` : `${sec}`;
+  const csStr = centis < 10 ? `0${centis}` : `${centis}`;
+
+  return (
+    <div className="flex items-center justify-center gap-1 bg-[#101422] px-6 py-4 rounded-2xl border-2 border-gsc-border-strong shadow-inner my-2">
+      {secStr.split('').map((ch, idx) => (
+        <img
+          key={`s-${idx}`}
+          src={DIGIT_IMGS[parseInt(ch, 10)] || digit0}
+          alt={ch}
+          className="h-12 md:h-14 object-contain drop-shadow-[0_0_8px_rgba(99,102,241,0.5)]"
+        />
+      ))}
+
+      <img
+        src={colonImg}
+        alt=":"
+        className="h-10 md:h-12 object-contain mx-1 animate-pulse"
+      />
+
+      {csStr.split('').map((ch, idx) => (
+        <img
+          key={`cs-${idx}`}
+          src={DIGIT_IMGS[parseInt(ch, 10)] || digit0}
+          alt={ch}
+          className="h-12 md:h-14 object-contain drop-shadow-[0_0_8px_rgba(244,63,94,0.5)]"
+        />
+      ))}
+    </div>
+  );
+}
+
+export default function ZeroMarginPlay({
+  profiles = [],
+  setupData = {},
+  onSelectWinner,
+  viewRole = 'host',
+  syncedPublicState = null,
+  onSyncState,
+}) {
+  const isAudience = viewRole === 'audience';
+
+  const activeProfiles = useMemo(
+    () =>
+      Array.isArray(profiles) && profiles.length > 0
+        ? profiles
+        : [{ id: 'p1', name: 'Player 1' }, { id: 'p2', name: 'Player 2' }],
+    [profiles]
+  );
 
   const roundsPerPlayer = setupData?.rounds_per_player || setupData?.roundsPerPlayer || 3;
-  const rawPool = setupData?.target_times_pool || setupData?.targetTimesPool;
-  const targetTimesPool = Array.isArray(rawPool) && rawPool.length > 0 ? rawPool : DEFAULT_POOL;
+  const targetTimesPool = useMemo(() => {
+    const rawPool = setupData?.target_times_pool || setupData?.targetTimesPool;
+    return Array.isArray(rawPool) && rawPool.length > 0 ? rawPool : DEFAULT_POOL;
+  }, [setupData]);
 
+  // Host state
   const [currentRound, setCurrentRound] = useState(1);
   const [currentPlayerIndex, setCurrentPlayerIndex] = useState(0);
-  const [roundTargetTime, setRoundTargetTime] = useState(5.0);
-  const [timerState, setTimerState] = useState('idle'); // 'idle', 'running', 'stopped', 'match_completed'
+  const [roundTargetTime, setRoundTargetTime] = useState(() => pickTargetTime(targetTimesPool, null));
+  const [timerState, setTimerState] = useState('idle'); // 'idle' | 'running' | 'stopped' | 'match_completed'
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
-  const [stoppedSeconds, setStoppedSeconds] = useState(0);
+  const [startedAt, setStartedAt] = useState(null); // Epoch ms synced once on Start
+  const [elapsedMs, setElapsedMs] = useState(0); // Exact final ms synced once on Stop
   const [playerResults, setPlayerResults] = useState([]);
   const [isHiddenMode, setIsHiddenMode] = useState(false);
 
+  // Audience local smooth stopwatch animation state (driven from synced startedAt)
+  const [audienceElapsedSeconds, setAudienceElapsedSeconds] = useState(0);
+
   const animFrameRef = useRef(null);
-  const startTimeRef = useRef(0);
-
-  // Initialize first round
-  const startMatch = React.useCallback(() => {
-    const firstTarget = pickTargetTime(targetTimesPool, null);
-    setRoundTargetTime(firstTarget);
-    setCurrentRound(1);
-    setCurrentPlayerIndex(0);
-    setTimerState('idle');
-    setElapsedSeconds(0);
-    setStoppedSeconds(0);
-    setPlayerResults([]);
-  }, [targetTimesPool]);
-
-  const setupKey = JSON.stringify(setupData);
+  const startPerfRef = useRef(0);
+  const onSyncStateRef = useRef(onSyncState);
 
   useEffect(() => {
-    startMatch();
-  }, [setupKey, startMatch]);
+    onSyncStateRef.current = onSyncState;
+  }, [onSyncState]);
 
   // Clean up animation frame on unmount
   useEffect(() => {
@@ -73,76 +127,124 @@ export default function ZeroMarginPlay({ profiles = [], setupData = {}, onSelect
     };
   }, []);
 
-  // Timer loop
-  const updateTimer = () => {
-    const now = performance.now();
-    const elapsed = (now - startTimeRef.current) / 1000;
+  const activePlayer = activeProfiles[currentPlayerIndex] || activeProfiles[0];
 
-    if (elapsed >= 900) { // Max 15 minutes = 900s
-      setElapsedSeconds(900);
-      handleStopTimer(900);
-      return;
+  // Host: emit publicState ONLY on state transitions (idle/running/stopped/completed/hidden toggle)
+  // NEVER emits on animation frame ticks — zero BroadcastChannel spam!
+  useEffect(() => {
+    if (isAudience) return;
+
+    const publicState = {
+      game: 'zero-margin',
+      currentRound,
+      roundsPerPlayer,
+      currentPlayerIndex,
+      activePlayerName: activePlayer?.name || 'Player 1',
+      totalPlayers: activeProfiles.length,
+      roundTargetTime,
+      timerState,
+      startedAt,
+      elapsedMs,
+      isHiddenMode,
+      playerResults: playerResults.map((res) => ({
+        round: res.round,
+        playerName: res.player?.name || 'Player',
+        target: res.target,
+        stopped: res.stopped,
+        diff: res.diff,
+        absDiff: res.absDiff,
+      })),
+    };
+
+    onSyncStateRef.current?.({ publicState, hostSecret: null });
+  }, [
+    isAudience,
+    currentRound,
+    roundsPerPlayer,
+    currentPlayerIndex,
+    activePlayer,
+    activeProfiles.length,
+    roundTargetTime,
+    timerState,
+    startedAt,
+    elapsedMs,
+    isHiddenMode,
+    playerResults,
+  ]);
+
+  // Audience: drive smooth 60fps LED timer locally from synced `startedAt` when running & not hidden
+  const audiencePub = isAudience && syncedPublicState?.game === 'zero-margin' ? syncedPublicState : null;
+  const audienceTimerState = audiencePub?.timerState;
+  const audienceHiddenMode = Boolean(audiencePub?.isHiddenMode);
+  const audienceStartedAt = audiencePub?.startedAt ?? null;
+
+  useEffect(() => {
+    if (!isAudience || audienceTimerState !== 'running' || audienceHiddenMode || !audienceStartedAt) {
+      return undefined;
     }
 
-    setElapsedSeconds(elapsed);
-    animFrameRef.current = requestAnimationFrame(updateTimer);
-  };
+    let rafId = null;
 
-  const handleStartTimer = () => {
-    if (timerState === 'running') return;
-    setTimerState('running');
-    soundManager.playDynamicSfx('zeromargin', 'timer_start', 0.8);
-    startTimeRef.current = performance.now();
-    animFrameRef.current = requestAnimationFrame(updateTimer);
-  };
+    const tick = () => {
+      const nextSec = Math.min(900, Math.max(0, (Date.now() - audienceStartedAt) / 1000));
+      setAudienceElapsedSeconds(nextSec);
+      rafId = requestAnimationFrame(tick);
+    };
 
-  const handleStopTimer = (forcedTime = null) => {
+    rafId = requestAnimationFrame(tick);
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+    };
+  }, [isAudience, audienceTimerState, audienceHiddenMode, audienceStartedAt]);
+
+  const handleStopTimer = (forcedSeconds = null) => {
+    if (isAudience) return;
     if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
-    const finalElapsed = forcedTime !== null ? forcedTime : elapsedSeconds;
-    setStoppedSeconds(finalElapsed);
+
+    const rawElapsedSec =
+      forcedSeconds !== null
+        ? forcedSeconds
+        : Math.max(0, (performance.now() - startPerfRef.current) / 1000);
+    const exactMs = Math.round(rawElapsedSec * 1000);
+    const exactSeconds = exactMs / 1000;
+
+    setElapsedSeconds(exactSeconds);
+    setElapsedMs(exactMs);
+    setStartedAt(null);
     setTimerState('stopped');
 
-    const isBullseye = Math.abs(finalElapsed - roundTargetTime) <= 0.15;
+    const isBullseye = Math.abs(exactSeconds - roundTargetTime) <= 0.15;
     if (!(isBullseye && soundManager.playDynamicSfx('zeromargin', 'bullseye', 0.9))) {
       soundManager.playDynamicSfx('zeromargin', 'timer_stop', 0.85);
     }
   };
 
-  // Keyboard shortcut listener for Enter key (Start Timer / Stop Timer / Next Turn)
-  const timerStateRef = useRef(timerState);
-  timerStateRef.current = timerState;
+  const handleStartTimer = () => {
+    if (isAudience || timerState === 'running') return;
+    const nowEpoch = Date.now();
+    startPerfRef.current = performance.now();
+    setStartedAt(nowEpoch);
+    setElapsedMs(0);
+    setElapsedSeconds(0);
+    setTimerState('running');
+    soundManager.playDynamicSfx('zeromargin', 'timer_start', 0.8);
 
-  const handleStartTimerRef = useRef();
-  handleStartTimerRef.current = handleStartTimer;
-
-  const handleStopTimerRef = useRef();
-  handleStopTimerRef.current = handleStopTimer;
-
-  const handleNextTurnRef = useRef();
-  handleNextTurnRef.current = () => handleNextTurn();
-
-  useEffect(() => {
-    const handleKeyDown = (e) => {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        const state = timerStateRef.current;
-        if (state === 'idle') {
-          handleStartTimerRef.current?.();
-        } else if (state === 'running') {
-          handleStopTimerRef.current?.();
-        } else if (state === 'stopped') {
-          handleNextTurnRef.current?.();
-        }
+    const tick = () => {
+      const elapsed = (performance.now() - startPerfRef.current) / 1000;
+      if (elapsed >= 900) {
+        handleStopTimer(900);
+        return;
       }
+      setElapsedSeconds(elapsed);
+      animFrameRef.current = requestAnimationFrame(tick);
     };
 
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, []);
+    animFrameRef.current = requestAnimationFrame(tick);
+  };
 
   const handleNextTurn = () => {
+    if (isAudience) return;
+    const stoppedSeconds = elapsedMs / 1000;
     const currentPlayer = activeProfiles[currentPlayerIndex];
     const diff = stoppedSeconds - roundTargetTime;
 
@@ -153,125 +255,254 @@ export default function ZeroMarginPlay({ profiles = [], setupData = {}, onSelect
         player: currentPlayer,
         target: roundTargetTime,
         stopped: stoppedSeconds,
-        diff: diff,
+        diff,
         absDiff: Math.abs(diff)
       }
     ];
     setPlayerResults(newResults);
 
-    // Check if more players in current round
     if (currentPlayerIndex < activeProfiles.length - 1) {
-      setCurrentPlayerIndex(prev => prev + 1);
+      setCurrentPlayerIndex((prev) => prev + 1);
       setTimerState('idle');
       setElapsedSeconds(0);
+      setElapsedMs(0);
+      setStartedAt(null);
+    } else if (currentRound < roundsPerPlayer) {
+      const nextRoundNum = currentRound + 1;
+      const nextTarget = pickTargetTime(targetTimesPool, roundTargetTime);
+      setCurrentRound(nextRoundNum);
+      setCurrentPlayerIndex(0);
+      setRoundTargetTime(nextTarget);
+      setTimerState('idle');
+      setElapsedSeconds(0);
+      setElapsedMs(0);
+      setStartedAt(null);
     } else {
-      // Round completed for all players
-      if (currentRound < roundsPerPlayer) {
-        const nextRoundNum = currentRound + 1;
-        const nextTarget = pickTargetTime(targetTimesPool, roundTargetTime);
-        setCurrentRound(nextRoundNum);
-        setCurrentPlayerIndex(0);
-        setRoundTargetTime(nextTarget);
-        setTimerState('idle');
-        setElapsedSeconds(0);
-      } else {
-        // MATCH COMPLETED
-        setTimerState('match_completed');
+      setTimerState('match_completed');
+      setStartedAt(null);
 
-        // Determine winner (lowest average absolute error diff)
-        const playerStats = {};
-        newResults.forEach(res => {
-          const pId = res.player.id || res.player.name;
-          if (!playerStats[pId]) {
-            playerStats[pId] = { player: res.player, totalAbsDiff: 0, count: 0 };
-          }
-          playerStats[pId].totalAbsDiff += res.absDiff;
-          playerStats[pId].count += 1;
-        });
-
-        let bestPlayer = activeProfiles[0];
-        let lowestAvg = Infinity;
-
-        Object.values(playerStats).forEach(stat => {
-          const avg = stat.totalAbsDiff / stat.count;
-          if (avg < lowestAvg) {
-            lowestAvg = avg;
-            bestPlayer = stat.player;
-          }
-        });
-
-        if (onSelectWinner) {
-          onSelectWinner(bestPlayer);
+      const playerStats = {};
+      newResults.forEach((res) => {
+        const pId = res.player.id || res.player.name;
+        if (!playerStats[pId]) {
+          playerStats[pId] = { player: res.player, totalAbsDiff: 0, count: 0 };
         }
+        playerStats[pId].totalAbsDiff += res.absDiff;
+        playerStats[pId].count += 1;
+      });
+
+      let bestPlayer = activeProfiles[0];
+      let lowestAvg = Infinity;
+
+      Object.values(playerStats).forEach((stat) => {
+        const avg = stat.totalAbsDiff / stat.count;
+        if (avg < lowestAvg) {
+          lowestAvg = avg;
+          bestPlayer = stat.player;
+        }
+      });
+
+      if (onSelectWinner) {
+        onSelectWinner(bestPlayer);
       }
     }
   };
 
-  const activePlayer = activeProfiles[currentPlayerIndex] || activeProfiles[0];
+  const handleRestartMatch = () => {
+    if (isAudience) return;
+    if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
+    setRoundTargetTime(pickTargetTime(targetTimesPool, null));
+    setCurrentRound(1);
+    setCurrentPlayerIndex(0);
+    setTimerState('idle');
+    setElapsedSeconds(0);
+    setElapsedMs(0);
+    setStartedAt(null);
+    setPlayerResults([]);
+  };
 
-  // Helper to format time into digit assets SS:CC or Hidden mode
-  const renderDigitalDisplay = (timeInSec) => {
-    if (isHiddenMode && timerState === 'running') {
+  // Host keyboard shortcut listener for Enter key (Start / Stop / Next Turn)
+  const actionsRef = useRef({
+    timerState,
+    handleStartTimer,
+    handleStopTimer,
+    handleNextTurn,
+  });
+
+  useEffect(() => {
+    actionsRef.current = {
+      timerState,
+      handleStartTimer,
+      handleStopTimer,
+      handleNextTurn,
+    };
+  });
+
+  useEffect(() => {
+    if (isAudience) return undefined;
+
+    const handleKeyDown = (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const { timerState: state, handleStartTimer: start, handleStopTimer: stop, handleNextTurn: next } = actionsRef.current;
+        if (state === 'idle') {
+          start();
+        } else if (state === 'running') {
+          stop();
+        } else if (state === 'stopped') {
+          next();
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isAudience]);
+
+  // =========================================================================
+  // AUDIENCE VIEW (EXACT LED CLOCK + BLIND MODE + FINAL RESULT — READ ONLY)
+  // =========================================================================
+  if (isAudience) {
+    if (!audiencePub) {
       return (
-        <div className="flex items-center justify-center gap-2 bg-[#101422] px-8 py-5 rounded-2xl border-2 border-amber-500 shadow-inner my-2 font-mono">
-          <span className="text-xl md:text-2xl font-black text-amber-300 animate-pulse flex items-center gap-2">
-            <SvgEmoji name="monkey-hide" className="mr-1.5 inline" /> HIDDEN TIMER (Running...)
-          </span>
+        <div className="w-full flex flex-col items-center justify-center p-8 text-center animate-fadeIn max-w-2xl mx-auto text-gsc-text-secondary">
+          <SvgEmoji name="stopwatch" size={36} className="mb-3 text-gsc-accent-text" />
+          <p className="text-sm font-bold">Preparando Zero Margin…</p>
         </div>
       );
     }
 
-    const sec = Math.floor(timeInSec);
-    const centis = Math.floor((timeInSec - sec) * 100);
-
-    const secStr = sec < 10 ? `0${sec}` : `${sec}`;
-    const csStr = centis < 10 ? `0${centis}` : `${centis}`;
+    const pubTarget = Number(audiencePub.roundTargetTime) || 5.0;
+    const pubStoppedSec = (Number(audiencePub.elapsedMs) || 0) / 1000;
+    const pubDisplaySec =
+      audiencePub.timerState === 'stopped'
+        ? pubStoppedSec
+        : audiencePub.timerState === 'running'
+          ? audienceElapsedSeconds
+          : 0;
+    const pubDiff = pubStoppedSec - pubTarget;
+    const pubAbsDiff = Math.abs(pubDiff);
+    const pubIsTooSlow = pubDiff > 0;
+    const pubResults = Array.isArray(audiencePub.playerResults) ? audiencePub.playerResults : [];
 
     return (
-      <div className="flex items-center justify-center gap-1 bg-[#101422] px-6 py-4 rounded-2xl border-2 border-gsc-border-strong shadow-inner my-2">
-        {/* Seconds Digits */}
-        {secStr.split('').map((ch, idx) => (
-          <img
-            key={`s-${idx}`}
-            src={DIGIT_IMGS[parseInt(ch)] || digit0}
-            alt={ch}
-            className="h-12 md:h-14 object-contain drop-shadow-[0_0_8px_rgba(99,102,241,0.5)]"
-          />
-        ))}
+      <div className="w-full flex flex-col items-center justify-center p-4 sm:p-6 text-center animate-fadeIn max-w-3xl mx-auto text-gsc-text-primary">
+        <div className="mb-6 flex flex-col items-center gap-3">
+          <span className="text-xs sm:text-sm font-black text-gsc-accent-text uppercase tracking-widest bg-gsc-accent-soft px-4 py-1.5 rounded-full border border-indigo-500/30">
+            <SvgEmoji name="stopwatch" className="mr-1.5 inline" /> Zero Margin • Round {audiencePub.currentRound} of {audiencePub.roundsPerPlayer}
+          </span>
 
-        {/* Colon Separator */}
-        <img
-          src={colonImg}
-          alt=":"
-          className="h-10 md:h-12 object-contain mx-1 animate-pulse"
-        />
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <span className="text-xs sm:text-sm font-black uppercase text-gsc-gold-text bg-gsc-gold-soft px-4 py-2 rounded-xl border border-amber-600/35">
+              Active Turn: <strong className="text-gsc-text-primary font-extrabold">{audiencePub.activePlayerName}</strong> ({audiencePub.currentPlayerIndex + 1} of {audiencePub.totalPlayers})
+            </span>
 
-        {/* Centiseconds Digits */}
-        {csStr.split('').map((ch, idx) => (
-          <img
-            key={`cs-${idx}`}
-            src={DIGIT_IMGS[parseInt(ch)] || digit0}
-            alt={ch}
-            className="h-12 md:h-14 object-contain drop-shadow-[0_0_8px_rgba(244,63,94,0.5)]"
-          />
-        ))}
+            {audiencePub.isHiddenMode && (
+              <span className="text-xs font-black px-3.5 py-2 rounded-xl bg-gsc-elevated border border-amber-500/40 text-gsc-gold-text inline-flex items-center gap-1.5">
+                <SvgEmoji name="monkey-hide" /> Blind Mode Active
+              </span>
+            )}
+          </div>
+        </div>
+
+        {audiencePub.timerState === 'match_completed' ? (
+          <div className="w-full gsc-panel border-2 border-amber-500 p-8 text-center animate-fadeIn my-4 flex flex-col items-center gap-4">
+            <div className="text-4xl flex items-center justify-center"><SvgEmoji name="flag" size={40} /></div>
+            <h3 className="text-2xl font-black text-gsc-gold-text uppercase tracking-wider">
+              ZERO MARGIN MATCH COMPLETED!
+            </h3>
+            <div className="w-full max-h-56 overflow-y-auto gsc-inset p-3 my-2 space-y-2 text-xs">
+              {pubResults.map((res, idx) => (
+                <div key={idx} className="flex justify-between items-center bg-gsc-surface px-3 py-2 rounded-xl border border-gsc-border-subtle font-mono gap-2 flex-wrap">
+                  <span className="text-gsc-accent-text font-bold">R{res.round} • {res.playerName}</span>
+                  <span className="text-gsc-text-secondary">Target: {Number(res.target).toFixed(2)}s | Stopped: {Number(res.stopped).toFixed(2)}s</span>
+                  <span className={res.absDiff < 0.3 ? 'text-gsc-success-text font-black' : 'text-gsc-danger-text font-black'}>
+                    {res.diff >= 0 ? `+${Number(res.diff).toFixed(2)}s` : `${Number(res.diff).toFixed(2)}s`}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="w-full gsc-panel border-2 border-gsc-border-strong p-8 mb-4 flex flex-col items-center gap-6">
+            <div className="space-y-1">
+              <span className="text-xs font-black text-gsc-accent-text uppercase tracking-widest block">
+                TARGET TIME TO HIT
+              </span>
+              <div className="text-4xl md:text-5xl font-black text-gsc-gold-text bg-gsc-gold-soft px-7 py-2.5 rounded-2xl border border-amber-600/40 inline-block font-mono">
+                <SvgEmoji name="target" className="mr-1.5 inline" /> {pubTarget.toFixed(2)}s
+              </div>
+            </div>
+
+            <div className="flex flex-col items-center gap-1">
+              <span className="text-[10px] font-bold text-gsc-text-muted uppercase tracking-widest">
+                Stopwatch (Seconds : Centiseconds)
+              </span>
+              <DigitalStopwatchDisplay
+                timeInSec={pubDisplaySec}
+                isHiddenMode={audiencePub.isHiddenMode}
+                timerState={audiencePub.timerState}
+              />
+            </div>
+
+            {audiencePub.timerState === 'stopped' && (
+              <div className="w-full max-w-lg gsc-inset p-4 animate-fadeIn space-y-2">
+                <span className="text-[10px] font-black text-gsc-text-secondary uppercase tracking-widest block">
+                  Result &amp; Precision Difference
+                </span>
+
+                <div
+                  className={`text-lg md:text-xl font-black py-3 px-4 rounded-xl border flex items-center justify-center gap-2 flex-wrap ${
+                    pubAbsDiff < 0.2
+                      ? 'bg-gsc-success-soft border-emerald-600 text-gsc-success-text'
+                      : pubAbsDiff < 0.6
+                        ? 'bg-gsc-gold-soft border-amber-600 text-gsc-gold-text'
+                        : 'bg-gsc-danger-soft border-rose-600 text-gsc-danger-text'
+                  }`}
+                >
+                  <span>
+                    {pubAbsDiff < 0.2 ? (
+                      <span className="inline-flex items-center gap-1"><SvgEmoji name="target" /> AMAZING PRECISION!</span>
+                    ) : pubIsTooSlow ? (
+                      <span className="inline-flex items-center gap-1"><SvgEmoji name="hourglass" /> TOO SLOW!</span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1"><SvgEmoji name="lightning" /> TOO FAST!</span>
+                    )}
+                  </span>
+                  <span>•</span>
+                  <span>Missed by {pubIsTooSlow ? `+${pubDiff.toFixed(2)}` : `${pubDiff.toFixed(2)}`}s</span>
+                </div>
+
+                <p className="text-xs text-gsc-text-secondary">
+                  Stopped at <strong className="text-gsc-text-primary font-mono">{pubStoppedSec.toFixed(2)}s</strong> (Target: <strong className="text-gsc-gold-text font-mono">{pubTarget.toFixed(2)}s</strong>)
+                </p>
+              </div>
+            )}
+          </div>
+        )}
       </div>
     );
-  };
+  }
 
+  // =========================================================================
+  // HOST VIEW (FULL CONTROLS + SINGLE-SCREEN COMPATIBLE)
+  // =========================================================================
+  const stoppedSeconds = elapsedMs / 1000;
   const currentDiff = stoppedSeconds - roundTargetTime;
   const absDiff = Math.abs(currentDiff);
   const isTooSlow = currentDiff > 0;
 
   return (
     <div className="w-full flex flex-col items-center justify-center p-6 text-center animate-fadeIn max-w-2xl mx-auto text-gsc-text-primary">
-      
+
       {/* ROUND & PLAYER BADGES + HIDDEN TIMER CHECKBOX */}
       <div className="mb-6 flex flex-col items-center gap-3">
         <span className="text-xs font-black text-gsc-accent-text uppercase tracking-widest bg-gsc-accent-soft px-3.5 py-1 rounded-full border border-indigo-500/30">
           <SvgEmoji name="stopwatch" className="mr-1.5 inline" /> Zero Margin • Round {currentRound} of {roundsPerPlayer}
         </span>
-        
+
         <div className="flex flex-wrap items-center justify-center gap-3">
           <span className="text-xs font-black uppercase text-gsc-gold-text bg-gsc-gold-soft px-4 py-2 rounded-xl border border-amber-600/35">
             Active Turn: <strong className="text-gsc-text-primary font-extrabold">{activePlayer.name}</strong> ({currentPlayerIndex + 1} of {activeProfiles.length})
@@ -300,7 +531,6 @@ export default function ZeroMarginPlay({ profiles = [], setupData = {}, onSelect
             All {roundsPerPlayer} rounds for all {activeProfiles.length} competitors have been completed.
           </p>
 
-          {/* RESULTS SUMMARY TABLE */}
           <div className="w-full max-h-48 overflow-y-auto gsc-inset p-3 my-2 space-y-2 text-xs">
             {playerResults.map((res, idx) => (
               <div key={idx} className="flex justify-between items-center bg-gsc-surface px-3 py-2 rounded-xl border border-gsc-border-subtle font-mono gap-2 flex-wrap">
@@ -315,7 +545,7 @@ export default function ZeroMarginPlay({ profiles = [], setupData = {}, onSelect
 
           <button
             type="button"
-            onClick={startMatch}
+            onClick={handleRestartMatch}
             className="gsc-btn-primary mt-2 px-8 py-3.5 text-xs uppercase tracking-wider"
           >
             <SvgEmoji name="refresh" className="mr-1.5" /> Start Next Round
@@ -324,7 +554,6 @@ export default function ZeroMarginPlay({ profiles = [], setupData = {}, onSelect
       ) : (
         /* MAIN GAME CARD */
         <div className="w-full gsc-panel border-2 border-gsc-border-strong p-6 md:p-8 mb-6 relative overflow-hidden flex flex-col items-center gap-6">
-          {/* TARGET TIME DISPLAY */}
           <div className="space-y-1 z-10">
             <span className="text-[10px] font-black text-gsc-accent-text uppercase tracking-widest block">
               TARGET TIME TO HIT
@@ -334,19 +563,21 @@ export default function ZeroMarginPlay({ profiles = [], setupData = {}, onSelect
             </div>
           </div>
 
-          {/* DIGITAL TIMER DISPLAY USING DIGIT PNG ASSETS (OR HIDDEN) */}
           <div className="z-10 flex flex-col items-center gap-1">
             <span className="text-[10px] font-bold text-gsc-text-muted uppercase tracking-widest">
               Stopwatch (Seconds : Centiseconds)
             </span>
-            {renderDigitalDisplay(timerState === 'stopped' ? stoppedSeconds : elapsedSeconds)}
+            <DigitalStopwatchDisplay
+              timeInSec={timerState === 'stopped' ? stoppedSeconds : elapsedSeconds}
+              isHiddenMode={isHiddenMode}
+              timerState={timerState}
+            />
           </div>
 
-          {/* STOPPED RESULT / MARGEN DE ERROR */}
           {timerState === 'stopped' && (
             <div className="w-full max-w-md gsc-inset p-4 z-10 animate-fadeIn space-y-2">
               <span className="text-[10px] font-black text-gsc-text-secondary uppercase tracking-widest block">
-                Result & Precision Difference
+                Result &amp; Precision Difference
               </span>
 
               <div className={`text-base md:text-lg font-black py-2.5 px-4 rounded-xl border flex items-center justify-center gap-2 flex-wrap ${
@@ -356,7 +587,15 @@ export default function ZeroMarginPlay({ profiles = [], setupData = {}, onSelect
                     ? 'bg-gsc-gold-soft border-amber-600 text-gsc-gold-text'
                     : 'bg-gsc-danger-soft border-rose-600 text-gsc-danger-text'
               }`}>
-                <span>{absDiff < 0.2 ? <span className="inline-flex items-center gap-1"><SvgEmoji name="target" /> AMAZING PRECISION!</span> : isTooSlow ? <span className="inline-flex items-center gap-1"><SvgEmoji name="hourglass" /> TOO SLOW!</span> : <span className="inline-flex items-center gap-1"><SvgEmoji name="lightning" /> TOO FAST!</span>}</span>
+                <span>
+                  {absDiff < 0.2 ? (
+                    <span className="inline-flex items-center gap-1"><SvgEmoji name="target" /> AMAZING PRECISION!</span>
+                  ) : isTooSlow ? (
+                    <span className="inline-flex items-center gap-1"><SvgEmoji name="hourglass" /> TOO SLOW!</span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1"><SvgEmoji name="lightning" /> TOO FAST!</span>
+                  )}
+                </span>
                 <span>•</span>
                 <span>Missed by {isTooSlow ? `+${currentDiff.toFixed(2)}` : `${currentDiff.toFixed(2)}`}s</span>
               </div>
@@ -367,7 +606,6 @@ export default function ZeroMarginPlay({ profiles = [], setupData = {}, onSelect
             </div>
           )}
 
-          {/* TIMER START / STOP / NEXT TURN BUTTONS */}
           <div className="flex flex-wrap justify-center gap-4 z-10 pt-2 w-full">
             {timerState === 'idle' && (
               <button

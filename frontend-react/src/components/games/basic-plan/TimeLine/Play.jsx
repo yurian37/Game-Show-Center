@@ -2,10 +2,18 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import SvgEmoji from '../../../SvgEmoji';
 import soundManager from '../../../../services/soundManager';
 
+const FALLBACK_EVENTS = [
+  { id: 'ev_1', title: 'Invention of the Wheel', year: -3500, description: 'Earliest records in Mesopotamia' },
+  { id: 'ev_2', title: 'Gutenberg Printing Press', year: 1440, description: 'Revolution in printing and bookmaking' },
+  { id: 'ev_3', title: 'Apollo 11 Moon Landing', year: 1969, description: 'First humans land on the Moon' },
+  { id: 'ev_4', title: 'First Voyage of Columbus', year: 1492, description: 'Arrival in the Americas' },
+  { id: 'ev_5', title: 'Discovery of Penicillin', year: 1928, description: 'Dawn of the modern antibiotic era' }
+];
+
 // Format year for display (e.g. -450 -> 450 BC, 1969 -> 1969 AD)
 const formatYear = (year) => {
   const y = parseInt(year, 10);
-  if (isNaN(y)) return '';
+  if (Number.isNaN(y)) return '';
   if (y < 0) return `${Math.abs(y)} BC`;
   return `${y} AD`;
 };
@@ -21,16 +29,16 @@ function playChime(isCorrect) {
 
     if (isCorrect) {
       osc.type = 'triangle';
-      osc.frequency.setValueAtTime(523.25, ctx.currentTime); // C5
-      osc.frequency.setValueAtTime(659.25, ctx.currentTime + 0.1); // E5
+      osc.frequency.setValueAtTime(523.25, ctx.currentTime);
+      osc.frequency.setValueAtTime(659.25, ctx.currentTime + 0.1);
       gain.gain.setValueAtTime(0.15, ctx.currentTime);
       gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
       osc.start();
       osc.stop(ctx.currentTime + 0.35);
     } else {
       osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(220, ctx.currentTime); // A3
-      osc.frequency.setValueAtTime(196, ctx.currentTime + 0.1); // G3
+      osc.frequency.setValueAtTime(220, ctx.currentTime);
+      osc.frequency.setValueAtTime(196, ctx.currentTime + 0.1);
       gain.gain.setValueAtTime(0.15, ctx.currentTime);
       gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
       osc.start();
@@ -41,64 +49,155 @@ function playChime(isCorrect) {
   }
 }
 
-export default function TimeLinePlay({ profiles = [], setupData = {}, onSelectWinner }) {
+function buildInitialTimelineState(rawEvents) {
+  let pool = Array.isArray(rawEvents) && rawEvents.length >= 3 ? [...rawEvents] : [...FALLBACK_EVENTS];
+  const shuffled = [...pool].sort(() => Math.random() - 0.5);
+  const anchors = shuffled.splice(0, 2).sort((a, b) => a.year - b.year);
+  return {
+    timeline: anchors,
+    deck: shuffled,
+    currentEvent: shuffled.length > 0 ? shuffled[0] : null,
+    currentPlayerIndex: 0,
+    lastPlacedId: null,
+    turnFeedback: null,
+    isCompleted: false,
+  };
+}
+
+function buildPositionHint(timeline, currentEvent) {
+  if (!currentEvent || !Array.isArray(timeline) || timeline.length === 0) return '';
+  if (currentEvent.year <= timeline[0].year) {
+    return `Antes de ${formatYear(timeline[0].year)} (${timeline[0].title})`;
+  }
+  const last = timeline[timeline.length - 1];
+  if (currentEvent.year >= last.year) {
+    return `Después de ${formatYear(last.year)} (${last.title})`;
+  }
+  for (let i = 0; i < timeline.length - 1; i += 1) {
+    if (currentEvent.year >= timeline[i].year && currentEvent.year <= timeline[i + 1].year) {
+      return `Entre ${formatYear(timeline[i].year)} y ${formatYear(timeline[i + 1].year)}`;
+    }
+  }
+  return '';
+}
+
+export default function TimeLinePlay({
+  profiles = [],
+  setupData = {},
+  onSelectWinner,
+  viewRole = 'host',
+  syncedPublicState = null,
+  onSyncState,
+}) {
+  const isAudience = viewRole === 'audience';
+
   const activeProfiles = useMemo(() => {
     return Array.isArray(profiles) && profiles.length > 0
       ? profiles
       : [{ id: 'p1', name: 'Player 1' }, { id: 'p2', name: 'Player 2' }];
   }, [profiles]);
 
-  const rawEvents = setupData?.events || [];
+  const rawEvents = useMemo(
+    () => (Array.isArray(setupData?.events) ? setupData.events : []),
+    [setupData]
+  );
 
-  // Match State
-  const [currentPlayerIndex, setCurrentPlayerIndex] = useState(0);
-  const [timeline, setTimeline] = useState([]);
-  const [deck, setDeck] = useState([]);
-  const [currentEvent, setCurrentEvent] = useState(null);
-  const [lastPlacedId, setLastPlacedId] = useState(null);
-  const [turnFeedback, setTurnFeedback] = useState(null); // { correct: bool, message: str, chosenSlot: num }
-  const [isCompleted, setIsCompleted] = useState(false);
-
+  const [matchState, setMatchState] = useState(() => buildInitialTimelineState(rawEvents));
   const timelineContainerRef = useRef(null);
-
-  // Initialize Match
-  const initMatch = React.useCallback(() => {
-    let pool = Array.isArray(rawEvents) && rawEvents.length >= 3 ? [...rawEvents] : [];
-    if (pool.length < 3) {
-      pool = [
-        { id: 'ev_1', title: 'Invention of the Wheel', year: -3500, description: 'Earliest records in Mesopotamia' },
-        { id: 'ev_2', title: 'Gutenberg Printing Press', year: 1440, description: 'Revolution in printing and bookmaking' },
-        { id: 'ev_3', title: 'Apollo 11 Moon Landing', year: 1969, description: 'First humans land on the Moon' },
-        { id: 'ev_4', title: 'First Voyage of Columbus', year: 1492, description: 'Arrival in the Americas' },
-        { id: 'ev_5', title: 'Discovery of Penicillin', year: 1928, description: 'Dawn of the modern antibiotic era' }
-      ];
-    }
-
-    // Shuffle pool
-    const shuffled = [...pool].sort(() => Math.random() - 0.5);
-
-    // Initial 2 anchors placed on timeline
-    const anchors = shuffled.splice(0, 2).sort((a, b) => a.year - b.year);
-    const remainingDeck = shuffled;
-
-    setTimeline(anchors);
-    setDeck(remainingDeck);
-    setCurrentEvent(remainingDeck.length > 0 ? remainingDeck[0] : null);
-    setCurrentPlayerIndex(0);
-    setLastPlacedId(null);
-    setTurnFeedback(null);
-    setIsCompleted(false);
-  }, [rawEvents]);
+  const onSyncStateRef = useRef(onSyncState);
 
   useEffect(() => {
-    initMatch();
-  }, [initMatch]);
+    onSyncStateRef.current = onSyncState;
+  }, [onSyncState]);
+
+  const {
+    timeline,
+    deck,
+    currentEvent,
+    currentPlayerIndex,
+    lastPlacedId,
+    turnFeedback,
+    isCompleted,
+  } = matchState;
 
   const activePlayer = activeProfiles[currentPlayerIndex] || activeProfiles[0];
 
-  // Evaluate chosen slot
+  // Emit strictly separated publicState (NEVER include currentEvent.year before verification!)
+  // and hostSecret (correct chronological order & years exclusively for Host)
+  useEffect(() => {
+    if (isAudience) return;
+
+    const isVerified = Boolean(turnFeedback);
+    const remainingCount = deck.length + (currentEvent && !isVerified ? 1 : 0);
+
+    const publicState = {
+      game: 'timeline',
+      isCompleted,
+      remainingCount,
+      activePlayerName: activePlayer?.name || 'Player 1',
+      lastPlacedId,
+      turnFeedback: turnFeedback
+        ? {
+            correct: Boolean(turnFeedback.correct),
+            message: turnFeedback.message,
+          }
+        : null,
+      // Placed timeline milestones already have their years revealed on the axis
+      timeline: timeline.map((ev) => ({
+        id: ev.id,
+        title: ev.title,
+        description: ev.description || '',
+        year: ev.year,
+      })),
+      // ANTI-SPOILER: `revealedYear` is strictly `null` until the host verifies placement!
+      currentEvent: currentEvent
+        ? {
+            id: currentEvent.id,
+            title: currentEvent.title,
+            description: currentEvent.description || '',
+            revealedYear: isVerified ? currentEvent.year : null,
+          }
+        : null,
+    };
+
+    let hostSecret = null;
+    if (!isCompleted && currentEvent) {
+      const combinedSorted = isVerified
+        ? [...timeline]
+        : [...timeline, currentEvent].sort((a, b) => a.year - b.year);
+
+      hostSecret = {
+        title: `TimeLine · Turno de ${activePlayer?.name || 'Player'}`,
+        answer: `${currentEvent.title} — ${formatYear(currentEvent.year)}`,
+        hint: isVerified
+          ? 'Verificado y revelado en la Pantalla del Público.'
+          : `Ubicación correcta: ${buildPositionHint(timeline, currentEvent)}`,
+        details: combinedSorted.map(
+          (ev, idx) => `${idx + 1}. ${formatYear(ev.year)} — ${ev.title}`
+        ),
+      };
+    }
+
+    onSyncStateRef.current?.({ publicState, hostSecret });
+  }, [
+    isAudience,
+    timeline,
+    deck.length,
+    currentEvent,
+    activePlayer,
+    lastPlacedId,
+    turnFeedback,
+    isCompleted,
+  ]);
+
+  const handleRestartMatch = () => {
+    if (isAudience) return;
+    setMatchState(buildInitialTimelineState(rawEvents));
+  };
+
+  // Evaluate chosen slot (Host only)
   const handleSelectSlot = (slotIndex) => {
-    if (turnFeedback || !currentEvent || isCompleted) return;
+    if (isAudience || turnFeedback || !currentEvent || isCompleted) return;
 
     let isCorrect = false;
     if (slotIndex === 0) {
@@ -116,41 +215,44 @@ export default function TimeLinePlay({ profiles = [], setupData = {}, onSelectWi
       isCorrect ? 'place_correct' : 'place_wrong',
       0.85
     );
-    if (!playedCustom && !soundManager.isMuted()) {
+    if (!playedCustom && soundManager.shouldOutputAudio()) {
       playChime(isCorrect);
     }
 
-    if (isCorrect) {
-      setTurnFeedback({
-        correct: true,
-        message: `CORRECT! ${currentEvent.title} occurred in ${formatYear(currentEvent.year)}. The host can award points in the Arena.`,
-        chosenSlot: slotIndex
-      });
-    } else {
-      setTurnFeedback({
-        correct: false,
-        message: `INCORRECT! ${currentEvent.title} occurred in ${formatYear(currentEvent.year)}.`,
-        chosenSlot: slotIndex
-      });
-    }
+    const feedback = isCorrect
+      ? {
+          correct: true,
+          message: `CORRECT! ${currentEvent.title} occurred in ${formatYear(currentEvent.year)}. The host can award points in the Arena.`,
+          chosenSlot: slotIndex
+        }
+      : {
+          correct: false,
+          message: `INCORRECT! ${currentEvent.title} occurred in ${formatYear(currentEvent.year)}.`,
+          chosenSlot: slotIndex
+        };
 
-    // Insert the card into its true sorted spot on the timeline and highlight it
     const updatedTimeline = [...timeline, currentEvent].sort((a, b) => a.year - b.year);
-    setTimeline(updatedTimeline);
-    setLastPlacedId(currentEvent.id);
-
-    // Remove current card from deck
     const updatedDeck = deck.slice(1);
-    setDeck(updatedDeck);
+
+    setMatchState((prev) => ({
+      ...prev,
+      turnFeedback: feedback,
+      timeline: updatedTimeline,
+      lastPlacedId: currentEvent.id,
+      deck: updatedDeck,
+    }));
   };
 
-  // Next Turn Advance
+  // Next Turn Advance (Host only)
   const handleNextTurn = () => {
-    setTurnFeedback(null);
+    if (isAudience) return;
 
     if (deck.length === 0) {
-      // Game finishes when ALL configured milestone elements have been placed!
-      setIsCompleted(true);
+      setMatchState((prev) => ({
+        ...prev,
+        turnFeedback: null,
+        isCompleted: true,
+      }));
       soundManager.playDynamicSfx('timeline', 'round_complete', 0.9);
       if (onSelectWinner) {
         onSelectWinner(activePlayer);
@@ -158,12 +260,191 @@ export default function TimeLinePlay({ profiles = [], setupData = {}, onSelectWi
       return;
     }
 
-    // Continuous turn rotation
     const nextPlayerIndex = (currentPlayerIndex + 1) % activeProfiles.length;
-    setCurrentPlayerIndex(nextPlayerIndex);
-    setCurrentEvent(deck[0] || null);
+    setMatchState((prev) => ({
+      ...prev,
+      turnFeedback: null,
+      currentPlayerIndex: nextPlayerIndex,
+      currentEvent: prev.deck[0] || null,
+    }));
   };
 
+  // =========================================================================
+  // AUDIENCE VIEW (STRICTLY READ-ONLY FROM syncedPublicState — ZERO SPOILERS)
+  // =========================================================================
+  if (isAudience) {
+    const pub = syncedPublicState?.game === 'timeline' ? syncedPublicState : null;
+
+    if (!pub) {
+      return (
+        <div className="w-full flex flex-col items-center justify-center p-8 text-center animate-fadeIn max-w-2xl mx-auto text-gsc-text-secondary">
+          <SvgEmoji name="hourglass" size={36} className="mb-3 text-gsc-gold-text" />
+          <p className="text-sm font-bold">Preparando TimeLine…</p>
+        </div>
+      );
+    }
+
+    const pubTimeline = Array.isArray(pub.timeline) ? pub.timeline : [];
+
+    return (
+      <div className="w-full flex flex-col items-center select-none text-gsc-text-primary py-2">
+        <div className="w-full max-w-4xl flex items-center justify-between gap-3 gsc-card px-6 py-3 mb-4">
+          <div className="flex items-center gap-2">
+            <span className="text-xl flex items-center justify-center"><SvgEmoji name="hourglass" /></span>
+            <span className="font-black text-gsc-gold-text text-lg uppercase tracking-wider">TimeLine</span>
+          </div>
+          <span className="text-xs bg-gsc-elevated border border-gsc-border-subtle px-3 py-1.5 rounded-full font-mono text-gsc-text-secondary font-bold">
+            {pub.remainingCount} milestones remaining
+          </span>
+        </div>
+
+        {!pub.isCompleted ? (
+          <div className="w-full max-w-5xl flex flex-col items-center gap-5">
+            {pub.currentEvent && (
+              <div className="w-full max-w-xl">
+                <div
+                  className={`relative overflow-hidden rounded-2xl p-6 border-2 transition-all duration-300 shadow-xl ${
+                    pub.turnFeedback
+                      ? pub.turnFeedback.correct
+                        ? 'bg-gsc-success-soft border-emerald-600'
+                        : 'bg-gsc-danger-soft border-rose-600'
+                      : 'bg-gsc-surface border-amber-500'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <span className="text-xs text-gsc-text-secondary font-bold">Milestone to place:</span>
+                    <div
+                      className={`font-mono text-base font-black px-3.5 py-1 rounded-xl border transition-all ${
+                        pub.turnFeedback && pub.currentEvent.revealedYear !== null
+                          ? 'bg-amber-400 text-[#1c170e] border-amber-500 scale-105'
+                          : 'bg-gsc-gold-soft text-gsc-gold-text border-amber-600/40 animate-pulse'
+                      }`}
+                    >
+                      {pub.turnFeedback && pub.currentEvent.revealedYear !== null
+                        ? formatYear(pub.currentEvent.revealedYear)
+                        : '??? Hidden Year'}
+                    </div>
+                  </div>
+
+                  <h3 className="text-xl md:text-2xl font-black text-gsc-text-primary mb-2">
+                    {pub.currentEvent.title}
+                  </h3>
+                  <p className="text-xs md:text-sm text-gsc-text-secondary leading-relaxed">
+                    {pub.currentEvent.description}
+                  </p>
+
+                  {pub.turnFeedback && (
+                    <div
+                      className={`mt-4 p-3 rounded-xl text-center text-xs md:text-sm font-black border ${
+                        pub.turnFeedback.correct
+                          ? 'bg-gsc-surface text-gsc-success-text border-emerald-600/50'
+                          : 'bg-gsc-surface text-gsc-danger-text border-rose-600/50'
+                      }`}
+                    >
+                      {pub.turnFeedback.message}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* RESPONSIVE CHRONOLOGICAL MATRIX (NO HORIZONTAL SCROLLBAR ON PROJECTOR) */}
+            <div className="w-full px-2 sm:px-4 pt-2 pb-4">
+              <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-gsc-text-muted mb-3 px-1">
+                <span className="inline-flex items-center gap-1.5">
+                  <SvgEmoji name="hourglass" size={13} /> Chronological Order ({pubTimeline.length})
+                </span>
+                <span className="font-mono text-gsc-gold-text">
+                  Oldest → Newest
+                </span>
+              </div>
+
+              <div className="w-full grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 items-stretch">
+                {pubTimeline.map((ev, idx) => {
+                  const isNewlyPlaced = ev.id === pub.lastPlacedId;
+
+                  return (
+                    <div
+                      key={ev.id || `${ev.title}_${idx}`}
+                      className="flex flex-col items-center h-full"
+                    >
+                      <div
+                        className={`w-full h-full min-h-[168px] rounded-2xl p-4 shadow-md flex flex-col justify-between gap-2.5 text-left transition-all duration-300 relative overflow-hidden ${
+                          isNewlyPlaced
+                            ? 'bg-gsc-surface border-2 border-amber-500 ring-4 ring-amber-400/35 shadow-xl'
+                            : 'bg-gsc-elevated border border-gsc-border-strong'
+                        }`}
+                      >
+                        {/* Subtle top chronological accent bar */}
+                        <div
+                          className={`absolute top-0 left-0 right-0 h-1 ${
+                            isNewlyPlaced ? 'bg-amber-400' : 'bg-amber-500/45'
+                          }`}
+                        />
+
+                        <div>
+                          <div className="flex items-center justify-between gap-2 mb-2 pt-0.5">
+                            <span
+                              className={`font-mono text-[10px] font-black px-2 py-0.5 rounded-md border ${
+                                isNewlyPlaced
+                                  ? 'bg-amber-400 text-[#1c170e] border-amber-500 animate-pulse'
+                                  : 'bg-gsc-inset text-gsc-text-muted border-gsc-border-subtle'
+                              }`}
+                            >
+                              {isNewlyPlaced ? (
+                                <span className="inline-flex items-center gap-1">
+                                  <SvgEmoji name="sparkles" size={11} /> #{idx + 1} New
+                                </span>
+                              ) : (
+                                `#${idx + 1}`
+                              )}
+                            </span>
+
+                            <span className="font-mono text-xs font-black text-gsc-gold-text bg-gsc-gold-soft px-2.5 py-0.5 rounded-lg border border-amber-600/35 gsc-tabular">
+                              {formatYear(ev.year)}
+                            </span>
+                          </div>
+
+                          <h4 className="text-sm sm:text-base font-extrabold text-gsc-text-primary leading-snug line-clamp-2">
+                            {ev.title}
+                          </h4>
+                        </div>
+
+                        {ev.description && (
+                          <p className="text-xs text-gsc-text-secondary line-clamp-3 leading-relaxed">
+                            {ev.description}
+                          </p>
+                        )}
+                      </div>
+
+                      {/* Subtle timeline node dot */}
+                      <div
+                        className={`w-3.5 h-3.5 rounded-full border-2 border-gsc-bg-canvas shadow-md -mt-2 z-10 ${
+                          isNewlyPlaced ? 'bg-amber-400 ring-2 ring-amber-500 scale-125' : 'bg-amber-500/85'
+                        }`}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="w-full max-w-lg gsc-panel border-2 border-amber-500 p-8 text-center animate-fadeIn">
+            <span className="text-5xl mb-3 flex items-center justify-center"><SvgEmoji name="scroll" size={48} /></span>
+            <h3 className="text-2xl font-black text-gsc-text-primary mb-1">Timeline Completed!</h3>
+            <p className="text-xs text-gsc-text-secondary">
+              All configured historical milestones have been placed in history successfully.
+            </p>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // HOST VIEW (FULL CONTROLS + SINGLE-SCREEN COMPATIBLE)
+  // =========================================================================
   return (
     <div className="w-full flex flex-col items-center select-none text-gsc-text-primary py-2">
       {/* Header Banner: Game Title & Milestones Remaining */}
@@ -173,7 +454,7 @@ export default function TimeLinePlay({ profiles = [], setupData = {}, onSelectWi
           <span className="font-black text-gsc-gold-text text-lg uppercase tracking-wider">TimeLine</span>
         </div>
         <span className="text-xs bg-gsc-elevated border border-gsc-border-subtle px-3 py-1.5 rounded-full font-mono text-gsc-text-secondary font-bold">
-          {deck.length + (currentEvent ? 1 : 0)} milestones remaining
+          {deck.length + (currentEvent && !turnFeedback ? 1 : 0)} milestones remaining
         </span>
       </div>
 
@@ -340,7 +621,7 @@ export default function TimeLinePlay({ profiles = [], setupData = {}, onSelectWi
 
           <button
             type="button"
-            onClick={initMatch}
+            onClick={handleRestartMatch}
             className="gsc-btn-gold w-full py-3 text-sm"
           >
             Play Again ↺
