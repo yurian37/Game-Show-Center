@@ -73,6 +73,8 @@ export default function TopicTakedownPlay({
   const [activeQuestion, setActiveQuestion] = useState(null);
   // Is answer revealed in current active question view
   const [showAnswerInView, setShowAnswerInView] = useState(false);
+  // Local toggle so the presenter can hide/show the private answer guide inside the modal
+  const [hideHostPreview, setHideHostPreview] = useState(false);
 
   const onSyncStateRef = useRef(onSyncState);
   useEffect(() => {
@@ -156,6 +158,7 @@ export default function TopicTakedownPlay({
       audioUrl: qData.audioUrl || qData.audio_url || null
     });
     setShowAnswerInView(false);
+    setHideHostPreview(false);
   };
 
   const handleRevealAnswer = () => {
@@ -185,6 +188,7 @@ export default function TopicTakedownPlay({
     setRevealedSet(new Set());
     setActiveQuestion(null);
     setShowAnswerInView(false);
+    setHideHostPreview(false);
   };
 
   // =========================================================================
@@ -527,19 +531,42 @@ export default function TopicTakedownPlay({
               </h3>
             </div>
 
-            {/* Hidden / Revealed Answer Section */}
+            {/* Hidden / Revealed Answer Section (Host Modal: shows private presenter guide before reveal) */}
             <div className="w-full max-w-md gsc-inset p-4 sm:p-5 z-10 transition-all">
-              <span className="text-[10px] font-black text-gsc-gold-text uppercase tracking-widest block mb-2 text-center">
-                Answer
-              </span>
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                <span className="text-[10px] font-black text-gsc-gold-text uppercase tracking-widest">
+                  {showAnswerInView ? 'Answer (Revealed to Audience)' : 'Guía del Anfitrión'}
+                </span>
+                {!showAnswerInView && (
+                  <button
+                    type="button"
+                    onClick={() => setHideHostPreview((prev) => !prev)}
+                    className="text-[11px] font-bold text-gsc-text-secondary hover:text-gsc-text-primary inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <SvgEmoji name={hideHostPreview ? 'eye' : 'eye-off'} size={12} />
+                    <span>{hideHostPreview ? 'Mostrar' : 'Ocultar'}</span>
+                  </button>
+                )}
+              </div>
 
               {showAnswerInView ? (
                 <div className="text-base sm:text-lg font-black text-gsc-success-text animate-fadeIn bg-gsc-success-soft border border-emerald-600/40 py-3 px-4 rounded-xl text-center">
                   <SvgEmoji name="bulb" className="mr-1.5 inline" /> {activeQuestion.answer}
                 </div>
               ) : (
-                <div className="py-3 px-4 rounded-xl bg-gsc-surface border border-gsc-border-subtle text-gsc-text-muted text-xs sm:text-sm font-bold flex items-center justify-center gap-2 select-none">
-                  <span className="inline-flex items-center gap-1.5"><SvgEmoji name="lock" /> Hidden Answer</span>
+                <div className="flex flex-col gap-2">
+                  <span className="text-[10px] font-bold px-2.5 py-1 rounded-md bg-gsc-gold-soft border border-amber-500/35 text-gsc-gold-text inline-flex items-center justify-center gap-1 self-center">
+                    <SvgEmoji name="lock" size={11} /> Solo visible para el anfitrión — oculto al público
+                  </span>
+                  {hideHostPreview ? (
+                    <div className="py-3 px-4 rounded-xl bg-gsc-surface border border-gsc-border-subtle text-gsc-text-muted text-xs sm:text-sm font-bold flex items-center justify-center gap-2 select-none">
+                      <span className="inline-flex items-center gap-1.5"><SvgEmoji name="lock" /> Vista previa oculta</span>
+                    </div>
+                  ) : (
+                    <div className="text-base sm:text-lg font-black text-gsc-gold-text animate-fadeIn bg-gsc-gold-soft border border-amber-500/45 py-3 px-4 rounded-xl text-center">
+                      <SvgEmoji name="key" className="mr-1.5 inline" /> {activeQuestion.answer}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
