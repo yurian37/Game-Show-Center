@@ -18,7 +18,7 @@ function AudienceBootstrapFallback() {
       <div className="gsc-panel px-8 py-6 flex items-center gap-3 text-gsc-text-secondary">
         <div className="w-6 h-6 rounded-full border-2 border-gsc-border-strong border-t-gsc-accent animate-spin" />
         <span className="text-xs font-semibold tracking-wide uppercase font-mono">
-          Cargando Pantalla del Público…
+          Loading Audience Screen…
         </span>
       </div>
     </div>

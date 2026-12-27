@@ -34,6 +34,7 @@ export default function TopicTakedownPlay({
   profiles: _profiles = [],
   setupData = {},
   viewRole = 'host',
+  isAudienceConnected = false,
   syncedPublicState = null,
   onSyncState,
 }) {
@@ -73,8 +74,11 @@ export default function TopicTakedownPlay({
   const [activeQuestion, setActiveQuestion] = useState(null);
   // Is answer revealed in current active question view
   const [showAnswerInView, setShowAnswerInView] = useState(false);
-  // Local toggle so the presenter can hide/show the private answer guide inside the modal
-  const [hideHostPreview, setHideHostPreview] = useState(false);
+  // Local override so the presenter can hide/show the private answer guide inside the modal
+  // Defaults to visible when Screen 2 is connected, hidden in 1-screen mode to avoid spoilers
+  const [hostPreviewOverride, setHostPreviewOverride] = useState(null);
+  const isHostPreviewVisible =
+    hostPreviewOverride !== null ? hostPreviewOverride : isAudienceConnected;
 
   const onSyncStateRef = useRef(onSyncState);
   useEffect(() => {
@@ -113,8 +117,8 @@ export default function TopicTakedownPlay({
           answer: activeQuestion.answer,
           hint: null,
           details: showAnswerInView
-            ? 'Respuesta revelada en la Pantalla del Público.'
-            : 'Oculta en la Pantalla del Público hasta que pulses "Reveal Answer".',
+            ? 'Answer revealed on the Audience Screen.'
+            : 'Hidden on the Audience Screen until you click "Reveal Answer".',
         }
       : null;
 
@@ -158,7 +162,7 @@ export default function TopicTakedownPlay({
       audioUrl: qData.audioUrl || qData.audio_url || null
     });
     setShowAnswerInView(false);
-    setHideHostPreview(false);
+    setHostPreviewOverride(null);
   };
 
   const handleRevealAnswer = () => {
@@ -188,7 +192,7 @@ export default function TopicTakedownPlay({
     setRevealedSet(new Set());
     setActiveQuestion(null);
     setShowAnswerInView(false);
-    setHideHostPreview(false);
+    setHostPreviewOverride(null);
   };
 
   // =========================================================================
@@ -201,7 +205,7 @@ export default function TopicTakedownPlay({
       return (
         <div className="w-full flex flex-col items-center justify-center p-8 text-center animate-fadeIn max-w-2xl mx-auto text-gsc-text-secondary">
           <SvgEmoji name="target" size={36} className="mb-3 text-gsc-gold-text" />
-          <p className="text-sm font-bold">Preparando Topic Takedown…</p>
+          <p className="text-sm font-bold">Preparing Topic Takedown…</p>
         </div>
       );
     }
@@ -535,16 +539,16 @@ export default function TopicTakedownPlay({
             <div className="w-full max-w-md gsc-inset p-4 sm:p-5 z-10 transition-all">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
                 <span className="text-[10px] font-black text-gsc-gold-text uppercase tracking-widest">
-                  {showAnswerInView ? 'Answer (Revealed to Audience)' : 'Guía del Anfitrión'}
+                  {showAnswerInView ? 'Answer (Revealed to Audience)' : 'Host Answer Guide'}
                 </span>
                 {!showAnswerInView && (
                   <button
                     type="button"
-                    onClick={() => setHideHostPreview((prev) => !prev)}
+                    onClick={() => setHostPreviewOverride(!isHostPreviewVisible)}
                     className="text-[11px] font-bold text-gsc-text-secondary hover:text-gsc-text-primary inline-flex items-center gap-1 cursor-pointer"
                   >
-                    <SvgEmoji name={hideHostPreview ? 'eye' : 'eye-off'} size={12} />
-                    <span>{hideHostPreview ? 'Mostrar' : 'Ocultar'}</span>
+                    <SvgEmoji name={isHostPreviewVisible ? 'eye-off' : 'eye'} size={12} />
+                    <span>{isHostPreviewVisible ? 'Hide' : 'Show'}</span>
                   </button>
                 )}
               </div>
@@ -556,11 +560,11 @@ export default function TopicTakedownPlay({
               ) : (
                 <div className="flex flex-col gap-2">
                   <span className="text-[10px] font-bold px-2.5 py-1 rounded-md bg-gsc-gold-soft border border-amber-500/35 text-gsc-gold-text inline-flex items-center justify-center gap-1 self-center">
-                    <SvgEmoji name="lock" size={11} /> Solo visible para el anfitrión — oculto al público
+                    <SvgEmoji name="lock" size={11} /> Host only — hidden from audience
                   </span>
-                  {hideHostPreview ? (
+                  {!isHostPreviewVisible ? (
                     <div className="py-3 px-4 rounded-xl bg-gsc-surface border border-gsc-border-subtle text-gsc-text-muted text-xs sm:text-sm font-bold flex items-center justify-center gap-2 select-none">
-                      <span className="inline-flex items-center gap-1.5"><SvgEmoji name="lock" /> Vista previa oculta</span>
+                      <span className="inline-flex items-center gap-1.5"><SvgEmoji name="lock" /> Hidden Answer</span>
                     </div>
                   ) : (
                     <div className="text-base sm:text-lg font-black text-gsc-gold-text animate-fadeIn bg-gsc-gold-soft border border-amber-500/45 py-3 px-4 rounded-xl text-center">

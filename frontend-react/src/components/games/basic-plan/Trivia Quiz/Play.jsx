@@ -101,8 +101,8 @@ export default function TriviaQuizPlay({
             answer: currentQuestion.answer || '',
             hint: currentQuestion.hint || null,
             details: showAnswer
-              ? 'Respuesta ya revelada en la Pantalla del Público.'
-              : 'Oculta en la Pantalla del Público hasta que pulses "Show Answer".',
+              ? 'Answer is now revealed on the Audience Screen.'
+              : 'Hidden on the Audience Screen until you click "Show Answer".',
           }
         : null;
 
@@ -177,7 +177,7 @@ export default function TriviaQuizPlay({
       return (
         <div className="w-full flex flex-col items-center justify-center p-8 text-center animate-fadeIn max-w-2xl mx-auto text-gsc-text-secondary">
           <SvgEmoji name="question" size={36} className="mb-3 text-gsc-accent-text" />
-          <p className="text-sm font-bold">Preparando Trivia Quiz…</p>
+          <p className="text-sm font-bold">Preparing Trivia Quiz…</p>
         </div>
       );
     }

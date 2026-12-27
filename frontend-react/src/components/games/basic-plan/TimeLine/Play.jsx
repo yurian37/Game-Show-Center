@@ -67,15 +67,15 @@ function buildInitialTimelineState(rawEvents) {
 function buildPositionHint(timeline, currentEvent) {
   if (!currentEvent || !Array.isArray(timeline) || timeline.length === 0) return '';
   if (currentEvent.year <= timeline[0].year) {
-    return `Antes de ${formatYear(timeline[0].year)} (${timeline[0].title})`;
+    return `Before ${formatYear(timeline[0].year)} (${timeline[0].title})`;
   }
   const last = timeline[timeline.length - 1];
   if (currentEvent.year >= last.year) {
-    return `Después de ${formatYear(last.year)} (${last.title})`;
+    return `After ${formatYear(last.year)} (${last.title})`;
   }
   for (let i = 0; i < timeline.length - 1; i += 1) {
     if (currentEvent.year >= timeline[i].year && currentEvent.year <= timeline[i + 1].year) {
-      return `Entre ${formatYear(timeline[i].year)} y ${formatYear(timeline[i + 1].year)}`;
+      return `Between ${formatYear(timeline[i].year)} and ${formatYear(timeline[i + 1].year)}`;
     }
   }
   return '';
@@ -167,11 +167,11 @@ export default function TimeLinePlay({
         : [...timeline, currentEvent].sort((a, b) => a.year - b.year);
 
       hostSecret = {
-        title: `TimeLine · Turno de ${activePlayer?.name || 'Player'}`,
+        title: `TimeLine · ${activePlayer?.name || 'Player'}'s Turn`,
         answer: `${currentEvent.title} — ${formatYear(currentEvent.year)}`,
         hint: isVerified
-          ? 'Verificado y revelado en la Pantalla del Público.'
-          : `Ubicación correcta: ${buildPositionHint(timeline, currentEvent)}`,
+          ? 'Verified and revealed on the Audience Screen.'
+          : `Correct placement: ${buildPositionHint(timeline, currentEvent)}`,
         details: combinedSorted.map(
           (ev, idx) => `${idx + 1}. ${formatYear(ev.year)} — ${ev.title}`
         ),
@@ -279,7 +279,7 @@ export default function TimeLinePlay({
       return (
         <div className="w-full flex flex-col items-center justify-center p-8 text-center animate-fadeIn max-w-2xl mx-auto text-gsc-text-secondary">
           <SvgEmoji name="hourglass" size={36} className="mb-3 text-gsc-gold-text" />
-          <p className="text-sm font-bold">Preparando TimeLine…</p>
+          <p className="text-sm font-bold">Preparing TimeLine…</p>
         </div>
       );
     }

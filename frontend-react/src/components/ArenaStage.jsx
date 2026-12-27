@@ -24,9 +24,9 @@ import {
 } from '../utils/scorePresets';
 
 const AUDIO_TARGET_OPTIONS = [
-  { id: STAGE_AUDIO_TARGETS.AUDIENCE, label: 'Solo Público' },
-  { id: STAGE_AUDIO_TARGETS.HOST, label: 'Solo Anfitrión' },
-  { id: STAGE_AUDIO_TARGETS.BOTH, label: 'Ambos' },
+  { id: STAGE_AUDIO_TARGETS.AUDIENCE, label: 'Audience Only' },
+  { id: STAGE_AUDIO_TARGETS.HOST, label: 'Host Only' },
+  { id: STAGE_AUDIO_TARGETS.BOTH, label: 'Both' },
 ];
 
 export default function ArenaStage({ matchData, theme = STAGE_THEMES.DARK, onNavigate }) {
@@ -43,7 +43,7 @@ export default function ArenaStage({ matchData, theme = STAGE_THEMES.DARK, onNav
   const [activeChanceOverlay, setActiveChanceOverlay] = useState(null);
   const [activeGamePublicState, setActiveGamePublicState] = useState(null);
   const [hostSecret, setHostSecret] = useState(null);
-  const [isSecretCollapsed, setIsSecretCollapsed] = useState(false);
+  const [secretVisibilityOverride, setSecretVisibilityOverride] = useState(null);
 
   const [scoreFx, setScoreFx] = useState({});
   const prevLeaderIdRef = useRef(null);
@@ -359,6 +359,8 @@ export default function ArenaStage({ matchData, theme = STAGE_THEMES.DARK, onNav
   };
 
   const activeProfile = profiles.find(p => p.id === selectedProfileId) || profiles[0] || null;
+  const isSecretVisible =
+    secretVisibilityOverride !== null ? secretVisibilityOverride : isAudienceConnected;
   const hasHostSecretContent = Boolean(
     hostSecret &&
       (hostSecret.title ||
@@ -370,18 +372,18 @@ export default function ArenaStage({ matchData, theme = STAGE_THEMES.DARK, onNav
   return (
     <div className="w-full max-w-6xl gsc-panel p-6 md:p-8 flex flex-col animate-fadeIn text-gsc-text-primary relative">
 
-      {/* BARRA COMPACTA: CABINA DE PRESENTADOR (DOBLE PANTALLA) */}
+      {/* COMPACT PRESENTER DECK BAR (DUAL SCREEN) */}
       <section
-        aria-label="Cabina de Presentador"
+        aria-label="Presenter Deck"
         className="mb-5 gsc-card border-gsc-border-strong p-3.5 sm:p-4 flex flex-col gap-3"
       >
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-extrabold uppercase tracking-wider text-gsc-accent-text inline-flex items-center gap-1.5">
-              <SvgEmoji name="desktop" size={14} /> Cabina de Presentador
+              <SvgEmoji name="desktop" size={14} /> Presenter Deck
             </span>
 
-            {/* INDICADOR DE ESTADO PANTALLA 2 */}
+            {/* SCREEN 2 CONNECTION STATUS */}
             <span
               role="status"
               className={`text-xs font-bold px-2.5 py-1 rounded-full border inline-flex items-center gap-1.5 ${
@@ -395,18 +397,18 @@ export default function ArenaStage({ matchData, theme = STAGE_THEMES.DARK, onNav
                   isAudienceConnected ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'
                 }`}
               />
-              {isAudienceConnected ? 'Público conectado' : 'Esperando pantalla'}
+              {isAudienceConnected ? 'Audience Connected' : 'Waiting for Screen'}
             </span>
           </div>
 
-          {/* SELECTOR DE AUDIO SFX */}
+          {/* SFX AUDIO TARGET SELECTOR */}
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-[11px] font-bold text-gsc-text-muted uppercase font-mono inline-flex items-center gap-1 mr-1">
-              <SvgEmoji name="speaker" size={13} /> Audio SFX:
+              <SvgEmoji name="speaker" size={13} /> SFX Audio:
             </span>
             <div
               role="group"
-              aria-label="Selector de salida de audio SFX"
+              aria-label="SFX audio output target"
               className="inline-flex rounded-xl bg-gsc-inset p-1 border border-gsc-border-subtle gap-1"
             >
               {AUDIO_TARGET_OPTIONS.map((opt) => {
@@ -448,7 +450,7 @@ export default function ArenaStage({ matchData, theme = STAGE_THEMES.DARK, onNav
               className="gsc-btn-secondary py-2 px-3.5 text-xs flex-1 sm:flex-initial"
             >
               <SvgEmoji name={urlCopied ? 'check-circle' : 'clipboard'} size={14} />
-              <span>{urlCopied ? '¡URL copiada!' : 'Copiar URL'}</span>
+              <span>{urlCopied ? 'URL Copied!' : 'Copy URL'}</span>
             </button>
 
             <a
@@ -458,7 +460,7 @@ export default function ArenaStage({ matchData, theme = STAGE_THEMES.DARK, onNav
               className="gsc-btn-primary py-2 px-4 text-xs flex-1 sm:flex-initial no-underline"
             >
               <SvgEmoji name="desktop" size={14} />
-              <span>Abrir Pantalla Público</span>
+              <span>Open Audience Screen</span>
             </a>
           </div>
         </div>
@@ -493,7 +495,7 @@ export default function ArenaStage({ matchData, theme = STAGE_THEMES.DARK, onNav
             onClick={() => setShowEndMatchModal(true)}
             className="gsc-btn-gold py-2 px-4 text-xs"
           >
-            <SvgEmoji name="flag" size={15} /> Finalizar Partida
+            <SvgEmoji name="flag" size={15} /> End Match
           </button>
           <button
             type="button"
@@ -671,37 +673,39 @@ export default function ArenaStage({ matchData, theme = STAGE_THEMES.DARK, onNav
         </section>
       )}
 
-      {/* RECUADRO EXCLUSIVO DEL ANFITRIÓN (NUNCA VIAJA A PANTALLA 2) */}
+      {/* HOST-ONLY SECRET GUIDE BOX (NEVER SENT TO SCREEN 2) */}
       <section
-        aria-label="Guía y Respuesta del Anfitrión"
+        aria-label="Host Answer Guide"
         className="mb-6 gsc-card border-amber-500/40 p-4 flex flex-col gap-3"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-extrabold uppercase tracking-wider text-gsc-gold-text inline-flex items-center gap-1.5">
-              <SvgEmoji name="key" size={14} /> Guía / Respuesta del Anfitrión
+              <SvgEmoji name="key" size={14} /> Host Answer Guide
             </span>
             <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-md bg-gsc-gold-soft border border-amber-500/35 text-gsc-gold-text inline-flex items-center gap-1">
-              <SvgEmoji name="lock" size={11} /> Solo visible para el anfitrión — oculto al público
+              <SvgEmoji name="lock" size={11} /> Host only — hidden from audience
             </span>
           </div>
 
           {hasHostSecretContent && (
             <button
               type="button"
-              onClick={() => setIsSecretCollapsed((prev) => !prev)}
+              onClick={() => setSecretVisibilityOverride(!isSecretVisible)}
               className="gsc-btn-secondary py-1 px-2.5 !min-h-[32px] text-xs"
             >
-              <SvgEmoji name={isSecretCollapsed ? 'eye' : 'eye-off'} size={13} />
-              <span>{isSecretCollapsed ? 'Mostrar' : 'Ocultar'}</span>
+              <SvgEmoji name={isSecretVisible ? 'eye-off' : 'eye'} size={13} />
+              <span>{isSecretVisible ? 'Hide' : 'Show'}</span>
             </button>
           )}
         </div>
 
         {hasHostSecretContent ? (
-          isSecretCollapsed ? (
+          !isSecretVisible ? (
             <p className="text-xs text-gsc-text-muted italic">
-              Respuesta oculta temporalmente en esta cabina. Pulsa &quot;Mostrar&quot; para consultarla.
+              {isAudienceConnected
+                ? 'Answer temporarily hidden in this deck. Click "Show" to view it.'
+                : 'Automatically hidden in single-screen mode to prevent spoilers. Connect the Audience Screen or click "Show".'}
             </p>
           ) : (
             <div className="gsc-inset p-3.5 flex flex-col gap-2 text-left animate-fadeIn">
@@ -712,7 +716,7 @@ export default function ArenaStage({ matchData, theme = STAGE_THEMES.DARK, onNav
               )}
               {hostSecret.answer && (
                 <div className="flex flex-wrap items-baseline gap-2">
-                  <span className="text-xs font-semibold text-gsc-text-muted">Respuesta:</span>
+                  <span className="text-xs font-semibold text-gsc-text-muted">Answer:</span>
                   <strong className="text-sm sm:text-base font-extrabold font-mono text-gsc-gold-text bg-gsc-gold-soft px-2.5 py-0.5 rounded-lg border border-amber-500/30">
                     {hostSecret.answer}
                   </strong>
@@ -720,7 +724,7 @@ export default function ArenaStage({ matchData, theme = STAGE_THEMES.DARK, onNav
               )}
               {hostSecret.hint && (
                 <div className="text-xs text-gsc-text-secondary">
-                  <span className="font-bold text-gsc-text-primary">Pista: </span>
+                  <span className="font-bold text-gsc-text-primary">Hint: </span>
                   <span>{hostSecret.hint}</span>
                 </div>
               )}
@@ -741,7 +745,7 @@ export default function ArenaStage({ matchData, theme = STAGE_THEMES.DARK, onNav
           )
         ) : (
           <p className="text-xs text-gsc-text-muted">
-            Cuando la actividad activa reporte una respuesta, palabra o pista secreta, aparecerá aquí exclusivamente para ti.
+            Whenever the active game reports a secret answer, word, or hint, it will appear here exclusively for the host.
           </p>
         )}
       </section>
@@ -797,6 +801,7 @@ export default function ArenaStage({ matchData, theme = STAGE_THEMES.DARK, onNav
             profiles={profiles}
             matchData={matchData}
             viewRole="host"
+            isAudienceConnected={isAudienceConnected}
             syncedPublicState={activeGamePublicState}
             onSyncState={handleGameSyncState}
             onSelectWinner={(winnerComp) => {
@@ -840,12 +845,12 @@ export default function ArenaStage({ matchData, theme = STAGE_THEMES.DARK, onNav
         </div>
         <div>
           <h3 id="end-match-title" className="text-xl font-extrabold text-gsc-text-primary">
-            ¿Finalizar Partida?
+            End Match?
           </h3>
           <p id="end-match-desc" className="text-sm text-gsc-text-secondary mt-2 leading-relaxed">
             {isAudienceConnected || hasAudienceEverConnected
-              ? 'El Podio de Campeones se proyectará en la Pantalla del Público y esta cabina regresará al Menú Principal.'
-              : '¿Estás seguro de finalizar la partida y anunciar al campeón en el Podio?'}
+              ? 'The Championship Podium will be displayed on the Audience Screen and this Host Deck will return to the Main Menu.'
+              : 'Are you sure you want to finish the match and declare the final champion?'}
           </p>
         </div>
         <div className="flex gap-3 justify-center w-full">
@@ -854,7 +859,7 @@ export default function ArenaStage({ matchData, theme = STAGE_THEMES.DARK, onNav
             onClick={() => setShowEndMatchModal(false)}
             className="gsc-btn-secondary flex-1 py-2.5 text-xs"
           >
-            Cancelar
+            Cancel
           </button>
           <button
             type="button"
@@ -864,7 +869,7 @@ export default function ArenaStage({ matchData, theme = STAGE_THEMES.DARK, onNav
             }}
             className="gsc-btn-primary flex-1 py-2.5 text-xs"
           >
-            Sí, Finalizar
+            Yes, End Match
           </button>
         </div>
       </Modal>

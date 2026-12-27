@@ -369,7 +369,7 @@ export default function ZeroMarginPlay({
       return (
         <div className="w-full flex flex-col items-center justify-center p-8 text-center animate-fadeIn max-w-2xl mx-auto text-gsc-text-secondary">
           <SvgEmoji name="stopwatch" size={36} className="mb-3 text-gsc-accent-text" />
-          <p className="text-sm font-bold">Preparando Zero Margin…</p>
+          <p className="text-sm font-bold">Preparing Zero Margin…</p>
         </div>
       );
     }

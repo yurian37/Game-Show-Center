@@ -133,7 +133,7 @@ export default function HangmanPlay({
       title: `Hangman · Round ${currentRoundNumber} of ${totalRounds}`,
       answer: currentWord,
       hint: currentHint || null,
-      details: `${currentWord.length} letras · ${livesLeft}/${maxLives} vidas restantes`,
+      details: `${currentWord.length} letters · ${livesLeft}/${maxLives} lives remaining`,
     };
 
     onSyncStateRef.current?.({ publicState, hostSecret });
@@ -301,7 +301,7 @@ export default function HangmanPlay({
       return (
         <div className="w-full flex flex-col items-center justify-center p-8 text-center animate-fadeIn max-w-2xl mx-auto text-gsc-text-secondary">
           <SvgEmoji name="letters-abc" size={36} className="mb-3 text-gsc-accent-text" />
-          <p className="text-sm font-bold">Preparando Hangman…</p>
+          <p className="text-sm font-bold">Preparing Hangman…</p>
         </div>
       );
     }

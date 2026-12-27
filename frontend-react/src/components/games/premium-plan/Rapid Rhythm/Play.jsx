@@ -171,11 +171,11 @@ export default function RapidRhythmPlay({
       !isMatchFinished && currentTrack
         ? {
             title: `Rapid Rhythm · Song ${Math.min(roundNumber, totalMatchRounds)} of ${totalMatchRounds}`,
-            answer: currentTrack.answer || currentTrack.name || 'Sin respuesta configurada',
-            hint: `Fragmento: ${startSec}s → ${endSec}s (${spanSec}s)`,
+            answer: currentTrack.answer || currentTrack.name || 'No answer configured',
+            hint: `Clip: ${startSec}s → ${endSec}s (${spanSec}s)`,
             details: isAnswerRevealed
-              ? 'Título ya revelado en la Pantalla del Público.'
-              : 'Oculto en la Pantalla del Público hasta pulsar "Reveal Answer".',
+              ? 'Song title is now revealed on the Audience Screen.'
+              : 'Hidden on the Audience Screen until you click "Reveal Answer".',
           }
         : null;
 
@@ -402,7 +402,7 @@ export default function RapidRhythmPlay({
       return (
         <div className="w-full flex flex-col items-center justify-center p-8 text-center animate-fadeIn max-w-2xl mx-auto text-gsc-text-secondary">
           <SvgEmoji name="music" size={36} className="mb-3 text-gsc-gold-text" />
-          <p className="text-sm font-bold">Preparando Rapid Rhythm…</p>
+          <p className="text-sm font-bold">Preparing Rapid Rhythm…</p>
         </div>
       );
     }

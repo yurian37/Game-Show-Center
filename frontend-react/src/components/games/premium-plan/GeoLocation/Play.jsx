@@ -184,12 +184,12 @@ export default function GeoLocationPlay({
         ? {
             title: `GeoLocation · Round ${Math.min(roundNumber, totalMatchRounds)} of ${totalMatchRounds}`,
             answer: currentLocation.location_name || 'Unknown Location',
-            hint: `Pista visual ${currentImageIndex + 1} de ${imagesCount}`,
+            hint: `Visual clue ${currentImageIndex + 1} of ${imagesCount}`,
             details: !isRoundActive
-              ? 'Pantalla del Público en espera hasta pulsar "Start Round".'
+              ? 'Audience Screen is waiting until you click "Start Round".'
               : isAnswerRevealed
-                ? 'Ubicación ya revelada en la Pantalla del Público.'
-                : 'Oculta en la Pantalla del Público hasta pulsar "Reveal Answer".',
+                ? 'Location is now revealed on the Audience Screen.'
+                : 'Hidden on the Audience Screen until you click "Reveal Answer".',
           }
         : null;
 
@@ -259,7 +259,7 @@ export default function GeoLocationPlay({
       return (
         <div className="w-full flex flex-col items-center justify-center p-8 text-center animate-fadeIn max-w-2xl mx-auto text-gsc-text-secondary">
           <SvgEmoji name="globe" size={36} className="mb-3 text-gsc-gold-text" />
-          <p className="text-sm font-bold">Preparando GeoLocation…</p>
+          <p className="text-sm font-bold">Preparing GeoLocation…</p>
         </div>
       );
     }

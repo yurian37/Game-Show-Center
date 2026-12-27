@@ -223,14 +223,14 @@ export default function AudienceStageApp({ sessionId: sessionIdProp }) {
               <div>
                 <div className="flex flex-wrap items-center gap-2 mb-0.5">
                   <span className="text-xs font-bold text-gsc-accent-text bg-gsc-accent-soft px-2.5 py-0.5 rounded-md border border-gsc-border-strong inline-flex items-center gap-1.5">
-                    <SvgEmoji name="circle-dot" size={12} /> Arena en Vivo
+                    <SvgEmoji name="circle-dot" size={12} /> Live Arena
                   </span>
                   <span className="text-xs font-semibold font-mono uppercase text-gsc-text-secondary bg-gsc-inset px-2.5 py-0.5 rounded-md border border-gsc-border-subtle">
-                    Modo: {gameMode}
+                    Mode: {gameMode}
                   </span>
                 </div>
                 <h1 className="text-xl md:text-2xl font-extrabold tracking-tight text-gsc-text-primary">
-                  {activeGame ? activeGame.name : 'Escenario Principal'}
+                  {activeGame ? activeGame.name : 'Main Stage'}
                 </h1>
               </div>
             </div>
@@ -238,7 +238,7 @@ export default function AudienceStageApp({ sessionId: sessionIdProp }) {
             <div className="flex flex-wrap items-center gap-2.5">
               {selectedGames.length > 0 && (
                 <span className="text-xs font-bold font-mono gsc-tabular text-gsc-text-secondary bg-gsc-elevated px-3 py-1.5 rounded-lg border border-gsc-border-subtle">
-                  Actividad {Math.min(currentGameIndex + 1, selectedGames.length)} de {selectedGames.length}
+                  Game {Math.min(currentGameIndex + 1, selectedGames.length)} of {selectedGames.length}
                 </span>
               )}
               <span
@@ -253,14 +253,14 @@ export default function AudienceStageApp({ sessionId: sessionIdProp }) {
                     isHostConnected ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'
                   }`}
                 />
-                {isHostConnected ? 'En vivo' : 'Reconectando…'}
+                {isHostConnected ? 'Live' : 'Reconnecting…'}
               </span>
             </div>
           </header>
 
           {/* COMPETITORS BENCH (LIVE PUBLIC SCOREBOARD WITH SCOREFX & LEADER CROWN) */}
           {profiles.length > 0 && (
-            <section className="gsc-panel p-5" aria-label="Banca de competidores">
+            <section className="gsc-panel p-5" aria-label="Competitors scoreboard">
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-8 gap-3 pt-2">
                 {profiles.map((p, idx) => {
                   const currentScore = scores[p.id] || 0;
@@ -426,41 +426,41 @@ export default function AudienceStageApp({ sessionId: sessionIdProp }) {
         {/* CONNECTION STATUS BADGE */}
         {!resolvedSessionId ? (
           <span className="text-xs font-bold px-3.5 py-1.5 rounded-full border bg-gsc-danger-soft border-gsc-danger text-gsc-danger-text inline-flex items-center gap-2">
-            <SvgEmoji name="warning" size={14} /> Falta identificador de sesión
+            <SvgEmoji name="warning" size={14} /> Missing Session ID
           </span>
         ) : isClosedPhase ? (
           <span className="text-xs font-bold px-3.5 py-1.5 rounded-full border bg-gsc-elevated border-gsc-border-strong text-gsc-text-secondary inline-flex items-center gap-2">
-            <SvgEmoji name="flag" size={14} /> Sesión finalizada por el anfitrión
+            <SvgEmoji name="flag" size={14} /> Session Ended by Host
           </span>
         ) : isHostConnected ? (
           <span className="text-xs font-bold px-3.5 py-1.5 rounded-full border bg-gsc-success-soft border-emerald-500/40 text-gsc-success-text inline-flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            Conectado con Cabina del Anfitrión
+            Connected to Presenter Deck
           </span>
         ) : (
           <span className="text-xs font-bold px-3.5 py-1.5 rounded-full border bg-gsc-accent-soft border-gsc-accent/40 text-gsc-accent-text inline-flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-indigo-400 animate-pulse" />
-            Esperando conexión del Anfitrión…
+            Waiting for Host Connection…
           </span>
         )}
 
         <div className="space-y-2.5">
           <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-gsc-text-primary">
-            {isClosedPhase ? 'Transmisión Finalizada' : 'Pantalla del Público'}
+            {isClosedPhase ? 'Broadcast Ended' : 'Audience Screen'}
           </h1>
           <p className="text-sm md:text-base text-gsc-text-secondary max-w-md mx-auto">
             {!resolvedSessionId
-              ? 'Abre esta ventana desde el enlace "Abrir Pantalla Público" dentro de la Cabina de Presentador.'
+              ? 'Open this window using the "Open Audience Screen" link inside the Presenter Deck.'
               : isClosedPhase
-                ? 'El anfitrión cerró la sesión activa. Puedes cerrar esta pantalla o esperar una nueva transmisión.'
-                : 'Proyecta esta ventana para los participantes. La arena comenzará automáticamente en cuanto el anfitrión inicie la partida.'}
+                ? 'The host closed the active session. You can close this screen or wait for a new broadcast.'
+                : 'Project this window for participants. The live arena will appear automatically as soon as the host starts the match.'}
           </p>
         </div>
 
         {resolvedSessionId && (
           <div className="gsc-inset px-4 py-2.5 flex items-center justify-center gap-2 text-xs font-mono gsc-tabular text-gsc-text-muted">
             <SvgEmoji name="desktop" size={14} />
-            <span>Sesión:</span>
+            <span>Session:</span>
             <strong className="text-gsc-text-primary font-bold">{resolvedSessionId}</strong>
           </div>
         )}
@@ -472,14 +472,14 @@ export default function AudienceStageApp({ sessionId: sessionIdProp }) {
               onClick={handleCloseScreen}
               className="gsc-btn-primary px-6 py-2.5 text-xs"
             >
-              <SvgEmoji name="close" size={14} /> Cerrar Pantalla
+              <SvgEmoji name="close" size={14} /> Close Screen
             </button>
             {closeBlockedNotice && (
               <p
                 role="status"
                 className="text-xs font-semibold text-gsc-text-secondary bg-gsc-inset border border-gsc-border-subtle px-3.5 py-2 rounded-xl animate-fadeIn"
               >
-                El navegador impidió el cierre automático. Ya puedes cerrar esta pestaña manualmente.
+                The browser blocked automatic closing. You can now safely close this tab manually.
               </p>
             )}
           </div>

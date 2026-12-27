@@ -245,11 +245,11 @@ export default function SnapSolvePlay({
       !isWaiting && !isMatchFinished && currentItem?.image
         ? {
             title: `Snap Solve · Round ${Math.min(roundNumber, totalMatchRounds)} of ${totalMatchRounds}`,
-            answer: currentItem.text || 'Sin texto configurado',
-            hint: `Filtro: ${filterMeta.name} · ${diffMeta.text} (${difficulty + 1}/4)`,
+            answer: currentItem.text || 'No text configured',
+            hint: `Filter: ${filterMeta.name} · ${diffMeta.text} (${difficulty + 1}/4)`,
             details: isAnswerRevealed
-              ? 'Respuesta ya revelada en la Pantalla del Público.'
-              : 'Oculta en la Pantalla del Público hasta pulsar "Reveal Answer".',
+              ? 'Answer is now revealed on the Audience Screen.'
+              : 'Hidden on the Audience Screen until you click "Reveal Answer".',
           }
         : null;
 
@@ -383,7 +383,7 @@ export default function SnapSolvePlay({
       return (
         <div className="w-full flex flex-col items-center justify-center p-8 text-center animate-fadeIn max-w-2xl mx-auto text-gsc-text-secondary">
           <SvgEmoji name="lightning" size={36} className="mb-3 text-gsc-gold-text" />
-          <p className="text-sm font-bold">Preparando Snap Solve…</p>
+          <p className="text-sm font-bold">Preparing Snap Solve…</p>
         </div>
       );
     }

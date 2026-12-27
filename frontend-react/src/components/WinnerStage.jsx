@@ -200,7 +200,7 @@ export default function WinnerStage({
             onClick={handleCloseAudienceWindow}
             className="gsc-btn-primary px-8 py-3.5 text-sm"
           >
-            <SvgEmoji name="close" size={16} /> Cerrar Pantalla
+            <SvgEmoji name="close" size={16} /> Close Screen
           </button>
 
           {closeBlockedNotice && (
@@ -208,7 +208,7 @@ export default function WinnerStage({
               role="status"
               className="text-xs font-semibold text-gsc-text-secondary bg-gsc-inset border border-gsc-border-subtle px-4 py-2.5 rounded-xl animate-fadeIn"
             >
-              Ya puedes cerrar esta pestaña o ventana del proyector manualmente.
+              You can now safely close this projector tab or window manually.
             </p>
           )}
         </div>

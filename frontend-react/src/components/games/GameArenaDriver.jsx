@@ -18,6 +18,7 @@ export default function GameArenaDriver({
   matchData = {},
   onSelectWinner,
   viewRole = 'host',
+  isAudienceConnected = false,
   syncedPublicState = null,
   onSyncState,
 }) {
@@ -49,7 +50,7 @@ export default function GameArenaDriver({
   if (!activeGame) {
     return (
       <div className="py-12 text-center text-gsc-text-muted text-sm font-semibold">
-        {isAudience ? 'Esperando actividad en curso…' : 'No active game selected.'}
+        {isAudience ? 'Waiting for active game…' : 'No active game selected.'}
       </div>
     );
   }
@@ -93,6 +94,7 @@ export default function GameArenaDriver({
               setupData={setupData}
               onSelectWinner={isAudience ? undefined : onSelectWinner}
               viewRole={viewRole}
+              isAudienceConnected={isAudienceConnected}
               syncedPublicState={syncedPublicState}
               onSyncState={isAudience ? undefined : onSyncState}
             />

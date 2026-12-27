@@ -212,13 +212,13 @@ export default function GuessCharacterPlay({
       !isMatchFinished && currentCharacter?.image
         ? {
             title: `Guess The Character · Turn ${Math.min(roundNumber, totalMatchRounds)} of ${totalMatchRounds}`,
-            answer: currentCharacter.text || 'Sin nombre configurado',
-            hint: enableTimer ? `Reloj: ${timeRemaining}s restantes` : 'Temporizador desactivado',
+            answer: currentCharacter.text || 'No name configured',
+            hint: enableTimer ? `Timer: ${timeRemaining}s remaining` : 'Timer disabled',
             details: !isRoundActive
-              ? 'Pantalla del Público en espera hasta pulsar "Start Turn".'
+              ? 'Audience Screen is waiting until you click "Start Turn".'
               : isAnswerRevealed
-                ? 'Nombre del personaje ya revelado al público.'
-                : 'Oculto al público hasta pulsar "Reveal Answer" o finalizar el tiempo.',
+                ? 'Character name is now revealed to the audience.'
+                : 'Hidden from the audience until you click "Reveal Answer" or the timer expires.',
           }
         : null;
 
@@ -299,7 +299,7 @@ export default function GuessCharacterPlay({
       return (
         <div className="w-full flex flex-col items-center justify-center p-8 text-center animate-fadeIn max-w-2xl mx-auto text-gsc-text-secondary">
           <SvgEmoji name="masks" size={36} className="mb-3 text-gsc-gold-text" />
-          <p className="text-sm font-bold">Preparando Guess The Character…</p>
+          <p className="text-sm font-bold">Preparing Guess The Character…</p>
         </div>
       );
     }
