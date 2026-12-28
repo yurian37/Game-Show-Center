@@ -34,7 +34,7 @@ export default function TopicTakedownPlay({
   profiles: _profiles = [],
   setupData = {},
   viewRole = 'host',
-  isAudienceConnected = false,
+  isAudienceConnected: _isAudienceConnected = false,
   syncedPublicState = null,
   onSyncState,
 }) {
@@ -74,11 +74,9 @@ export default function TopicTakedownPlay({
   const [activeQuestion, setActiveQuestion] = useState(null);
   // Is answer revealed in current active question view
   const [showAnswerInView, setShowAnswerInView] = useState(false);
-  // Local override so the presenter can hide/show the private answer guide inside the modal
-  // Defaults to visible when Screen 2 is connected, hidden in 1-screen mode to avoid spoilers
-  const [hostPreviewOverride, setHostPreviewOverride] = useState(null);
-  const isHostPreviewVisible =
-    hostPreviewOverride !== null ? hostPreviewOverride : isAudienceConnected;
+  // Local toggle so the presenter can privately peek/hide the answer inside the modal.
+  // Always hidden by default when opening a question card.
+  const [isHostPreviewVisible, setIsHostPreviewVisible] = useState(false);
 
   const onSyncStateRef = useRef(onSyncState);
   useEffect(() => {
@@ -162,7 +160,7 @@ export default function TopicTakedownPlay({
       audioUrl: qData.audioUrl || qData.audio_url || null
     });
     setShowAnswerInView(false);
-    setHostPreviewOverride(null);
+    setIsHostPreviewVisible(false);
   };
 
   const handleRevealAnswer = () => {
@@ -192,7 +190,7 @@ export default function TopicTakedownPlay({
     setRevealedSet(new Set());
     setActiveQuestion(null);
     setShowAnswerInView(false);
-    setHostPreviewOverride(null);
+    setIsHostPreviewVisible(false);
   };
 
   // =========================================================================
@@ -544,7 +542,7 @@ export default function TopicTakedownPlay({
                 {!showAnswerInView && (
                   <button
                     type="button"
-                    onClick={() => setHostPreviewOverride(!isHostPreviewVisible)}
+                    onClick={() => setIsHostPreviewVisible((prev) => !prev)}
                     className="text-[11px] font-bold text-gsc-text-secondary hover:text-gsc-text-primary inline-flex items-center gap-1 cursor-pointer"
                   >
                     <SvgEmoji name={isHostPreviewVisible ? 'eye-off' : 'eye'} size={12} />

@@ -337,25 +337,14 @@ export default function ArenaStage({ matchData, theme = STAGE_THEMES.DARK, onNav
       notifyHostClosed: false,
     });
 
-    const usedDualScreen = isAudienceConnected || hasAudienceEverConnected;
-    if (usedDualScreen) {
-      onNavigate('home', {
-        matchCompleted: true,
-        profiles,
-        scores,
-        gameMode,
-        selectedGames,
-      });
-    } else {
-      // Preserve single-screen mode intact when Host never opened Screen 2
-      onNavigate('winner', {
-        ...matchData,
-        profiles,
-        scores,
-        gameMode,
-        selectedGames,
-      });
-    }
+    // Navigate Host naturally to the Championship Podium as well (so JSON export & results remain available)
+    onNavigate('winner', {
+      ...matchData,
+      profiles,
+      scores,
+      gameMode,
+      selectedGames,
+    });
   };
 
   const activeProfile = profiles.find(p => p.id === selectedProfileId) || profiles[0] || null;
@@ -849,7 +838,7 @@ export default function ArenaStage({ matchData, theme = STAGE_THEMES.DARK, onNav
           </h3>
           <p id="end-match-desc" className="text-sm text-gsc-text-secondary mt-2 leading-relaxed">
             {isAudienceConnected || hasAudienceEverConnected
-              ? 'The Championship Podium will be displayed on the Audience Screen and this Host Deck will return to the Main Menu.'
+              ? 'The Championship Podium will be displayed on both the Audience Screen and this Host Deck, where you can export the match JSON.'
               : 'Are you sure you want to finish the match and declare the final champion?'}
           </p>
         </div>
