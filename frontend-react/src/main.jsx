@@ -4,6 +4,12 @@ import App from './App.jsx';
 import { parseStageQueryParams } from './services/stageSync.js';
 import './index.css';
 
+// Recover cleanly if a fresh Vercel deployment invalidated an older lazy chunk hash
+window.addEventListener('vite:preloadError', (event) => {
+  event.preventDefault();
+  window.location.reload();
+});
+
 const AudienceStageApp = lazy(() => import('./components/stage/AudienceStageApp.jsx'));
 
 const { isPublicStage, sessionId } = parseStageQueryParams();

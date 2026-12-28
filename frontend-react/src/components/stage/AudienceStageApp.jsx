@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import SvgEmoji from '../SvgEmoji';
 import GameArenaDriver from '../games/GameArenaDriver';
+import WinnerStage from '../WinnerStage';
 import soundManager from '../../services/soundManager';
 import {
   STAGE_PHASES,
@@ -15,7 +16,6 @@ import {
   resolveParticipantAvatar,
 } from '../../utils/avatarGenerator';
 
-const WinnerStage = lazy(() => import('../WinnerStage'));
 const CinematicGameTransition = lazy(() => import('../cinematic/CinematicGameTransition'));
 const ArenaRouletteModal = lazy(() => import('../ArenaRouletteModal'));
 const ArenaDiceModal = lazy(() => import('../chance/ArenaDiceModal'));

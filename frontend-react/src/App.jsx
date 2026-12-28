@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import LoadPage from './components/LoadPage';
+import WinnerStage from './components/WinnerStage';
 
 const LOGO_URL = `${import.meta.env.BASE_URL}logo.webp`;
 import AdsterraBanner from './components/AdsterraBanner';
@@ -9,7 +10,6 @@ import SvgEmoji from './components/SvgEmoji';
 const Settings = lazy(() => import('./components/Settings'));
 const OnGameHost = lazy(() => import('./components/OnGameHost'));
 const ArenaStage = lazy(() => import('./components/ArenaStage'));
-const WinnerStage = lazy(() => import('./components/WinnerStage'));
 const LegalModal = lazy(() => import('./components/LegalModal'));
 const AuthModal = lazy(() => import('./components/AuthModal'));
 
