@@ -153,6 +153,17 @@ export function parseImportedMatchConfig(rawText, allGames = [], options = {}) {
   const warnings = [];
   let premiumCount = 0;
 
+  // 1. Always load ALL saved game setups from the file (even for games that won't be
+  // auto-selected due to rank/Premium limits or mode), so the user can swap to any
+  // activity later and still keep its imported configuration instead of defaults.
+  Object.entries(rawSetups).forEach(([rawName, setupObj]) => {
+    if (!setupObj || typeof setupObj !== 'object') return;
+    const matched = gameByName.get(String(rawName).toLowerCase());
+    const canonicalName = matched ? matched.name : rawName;
+    resolvedSetups[canonicalName] = deepClone(setupObj);
+  });
+
+  // 2. Resolve selectedGames respecting mode compatibility and Premium slot limits
   rawSelected.forEach((entry) => {
     const entryName = typeof entry === 'string' ? entry : entry?.name;
     if (!entryName) return;
@@ -163,14 +174,21 @@ export function parseImportedMatchConfig(rawText, allGames = [], options = {}) {
       return;
     }
 
+    // Preserve any inline setup attached directly on the entry even if the game is not selected
+    const inlineSetup =
+      typeof entry === 'object' ? (entry.setupData || entry.setup) : null;
+    if (!resolvedSetups[matchedGame.name] && inlineSetup && typeof inlineSetup === 'object') {
+      resolvedSetups[matchedGame.name] = deepClone(inlineSetup);
+    }
+
     if (gameMode && !isGameAvailableForMode(matchedGame, gameMode)) {
-      warnings.push(`"${matchedGame.name}" is not compatible with mode "${gameMode}" and was skipped.`);
+      warnings.push(`"${matchedGame.name}" is not compatible with mode "${gameMode}" and was not selected.`);
       return;
     }
 
     if (matchedGame.plan === 'premium' && !isAdmin) {
       if (premiumCount >= maxPremiumAllowed) {
-        warnings.push(`"${matchedGame.name}" (Premium) skipped: your current rank allows ${maxPremiumAllowed} Premium game(s).`);
+        warnings.push(`"${matchedGame.name}" (Premium) was not auto-selected (rank allows ${maxPremiumAllowed} Premium game(s)), but its saved setup was loaded.`);
         return;
       }
       premiumCount += 1;
@@ -178,15 +196,6 @@ export function parseImportedMatchConfig(rawText, allGames = [], options = {}) {
 
     if (!resolvedGames.some((g) => g.name === matchedGame.name)) {
       resolvedGames.push(matchedGame);
-    }
-
-    const setupObj =
-      rawSetups[matchedGame.name] ||
-      rawSetups[entryName] ||
-      (typeof entry === 'object' ? (entry.setupData || entry.setup) : null);
-
-    if (setupObj && typeof setupObj === 'object') {
-      resolvedSetups[matchedGame.name] = deepClone(setupObj);
     }
   });
 
